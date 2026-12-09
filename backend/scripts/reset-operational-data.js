@@ -64,6 +64,15 @@ const OPERATIONAL_TABLES_IN_DELETE_ORDER = [
   "attendance_records",
   "attendance_sessions",
   "attendance_eligibility",
+  // Entitlement ledger and request conversation (QA records); policies,
+  // leave rules and reminder settings below are preserved.
+  "entitlement_allocations",
+  "entitlement_lots",
+  "entitlement_adjustments",
+  "rotation_enrollments",
+  "module_event_cursors",
+  "leave_request_attachments",
+  "leave_request_messages",
   "employee_rotation_ledger",
   "leave_requests",
   "employee_compensation_records",
@@ -115,6 +124,7 @@ const PRESERVED_TABLES = [
   "leave_types", "employee_document_types", "employee_profile_sections",
   "employee_custom_fields", "cms_settings", "module_states", "user_mfa",
   "attendance_policies", "attendance_statuses", "public_holidays",
+  "rotation_policy_versions", "leave_type_versions", "entitlement_settings",
   "cloud_storage_active", "cloud_storage_connections",
 ];
 
@@ -123,6 +133,13 @@ const PRESERVED_TABLES = [
 const TABLES_WITH_PROTECTIVE_TRIGGERS = [
   "attendance_amendments",
   "attendance_events",
+  "entitlement_adjustments",
+  "entitlement_allocations",
+  "entitlement_lots",
+  "leave_request_attachments",
+  "leave_request_messages",
+  "leave_type_versions",
+  "rotation_policy_versions",
   "carry_forward_allocations",
   "delivery_challans",
   "delivery_challan_lines",
@@ -299,6 +316,12 @@ async function main() {
     for (const table of TABLES_WITH_PROTECTIVE_TRIGGERS) {
       await client.query(`ALTER TABLE public.${table} DISABLE TRIGGER USER`);
     }
+
+    // Preserved policy versions keep their rules but not removed authors
+    // (their append-only triggers are disabled just above).
+    await client.query("UPDATE rotation_policy_versions SET created_by_user_id=NULL WHERE created_by_user_id<>$1",[originalCeo.id]);
+    await client.query("UPDATE leave_type_versions SET created_by_user_id=NULL WHERE created_by_user_id<>$1",[originalCeo.id]);
+    await client.query("UPDATE entitlement_settings SET updated_by_user_id=NULL WHERE updated_by_user_id<>$1",[originalCeo.id]);
 
     // All organization rows survive. The CEO identity and scope stay intact.
 

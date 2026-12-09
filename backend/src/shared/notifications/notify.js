@@ -1,7 +1,7 @@
-import { enqueue } from "../../shared/notifications/outbox.repository.js";
-import { resolveEligibleRecipients } from "../../shared/notifications/recipient-resolver.js";
+import { enqueue } from "./outbox.repository.js";
+import { resolveEligibleRecipients } from "./recipient-resolver.js";
 
-// Attendance notifications go through the shared durable outbox (IN_APP).
+// Module notifications go through the shared durable outbox (IN_APP).
 // Idempotency keys make every notice safe to re-send on retry: the outbox
 // ignores a duplicate key.
 export async function notifyUsers(client, userIds, { eventType, entityType, entityId, siteId, payload, key }) {

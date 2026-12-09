@@ -168,7 +168,7 @@ TO esdms_runtime;
 
 GRANT SELECT, UPDATE ON TABLE public.cms_settings, public.cloud_storage_connections, public.cloud_storage_active TO esdms_runtime;
 -- Module lifecycle rows are updated in place on re-enable, never deleted.
-GRANT SELECT, INSERT, UPDATE ON TABLE public.cloud_storage_objects, public.module_states, public.it_authority_requests, public.password_recovery_tokens, public.attendance_policies, public.attendance_statuses, public.attendance_eligibility, public.public_holidays, public.attendance_sessions, public.attendance_records, public.attendance_correction_requests, public.attendance_amendments, public.attendance_events TO esdms_runtime;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.cloud_storage_objects, public.module_states, public.it_authority_requests, public.password_recovery_tokens, public.attendance_policies, public.attendance_statuses, public.attendance_eligibility, public.public_holidays, public.attendance_sessions, public.attendance_records, public.attendance_correction_requests, public.attendance_amendments, public.attendance_events, public.rotation_policy_versions, public.rotation_enrollments, public.leave_type_versions, public.entitlement_adjustments, public.entitlement_lots, public.entitlement_allocations, public.leave_request_messages, public.leave_request_attachments, public.module_event_cursors, public.entitlement_settings TO esdms_runtime;
 -- attendance_amendments/attendance_events are append-only: a trigger refuses UPDATE/DELETE whatever the grant.
 
 -- Capability definitions are migration-owned reference data. Runtime may
@@ -324,6 +324,16 @@ ALTER TABLE public.attendance_records ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.attendance_correction_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.attendance_amendments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.attendance_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.rotation_policy_versions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.rotation_enrollments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.leave_type_versions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.entitlement_adjustments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.entitlement_lots ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.entitlement_allocations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.leave_request_messages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.leave_request_attachments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.module_event_cursors ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.entitlement_settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.departments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.document_number_counters ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.document_number_settings ENABLE ROW LEVEL SECURITY;
@@ -412,6 +422,16 @@ BEGIN
     'attendance_correction_requests',
     'attendance_amendments',
     'attendance_events',
+    'rotation_policy_versions',
+    'rotation_enrollments',
+    'leave_type_versions',
+    'entitlement_adjustments',
+    'entitlement_lots',
+    'entitlement_allocations',
+    'leave_request_messages',
+    'leave_request_attachments',
+    'module_event_cursors',
+    'entitlement_settings',
     'cloud_storage_connections',
     'cloud_storage_active',
     'cloud_storage_oauth_states',
@@ -630,6 +650,16 @@ expected_privileges(table_name, privilege_type) AS (
     ('attendance_correction_requests', 'SELECT'), ('attendance_correction_requests', 'INSERT'), ('attendance_correction_requests', 'UPDATE'),
     ('attendance_amendments', 'SELECT'), ('attendance_amendments', 'INSERT'), ('attendance_amendments', 'UPDATE'),
     ('attendance_events', 'SELECT'), ('attendance_events', 'INSERT'), ('attendance_events', 'UPDATE'),
+    ('rotation_policy_versions', 'SELECT'), ('rotation_policy_versions', 'INSERT'), ('rotation_policy_versions', 'UPDATE'),
+    ('rotation_enrollments', 'SELECT'), ('rotation_enrollments', 'INSERT'), ('rotation_enrollments', 'UPDATE'),
+    ('leave_type_versions', 'SELECT'), ('leave_type_versions', 'INSERT'), ('leave_type_versions', 'UPDATE'),
+    ('entitlement_adjustments', 'SELECT'), ('entitlement_adjustments', 'INSERT'), ('entitlement_adjustments', 'UPDATE'),
+    ('entitlement_lots', 'SELECT'), ('entitlement_lots', 'INSERT'), ('entitlement_lots', 'UPDATE'),
+    ('entitlement_allocations', 'SELECT'), ('entitlement_allocations', 'INSERT'), ('entitlement_allocations', 'UPDATE'),
+    ('leave_request_messages', 'SELECT'), ('leave_request_messages', 'INSERT'), ('leave_request_messages', 'UPDATE'),
+    ('leave_request_attachments', 'SELECT'), ('leave_request_attachments', 'INSERT'), ('leave_request_attachments', 'UPDATE'),
+    ('module_event_cursors', 'SELECT'), ('module_event_cursors', 'INSERT'), ('module_event_cursors', 'UPDATE'),
+    ('entitlement_settings', 'SELECT'), ('entitlement_settings', 'INSERT'), ('entitlement_settings', 'UPDATE'),
     ('cms_settings', 'SELECT'),
     ('cms_settings', 'UPDATE'),
     ('permission_bundles', 'SELECT'),

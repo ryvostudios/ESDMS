@@ -5,7 +5,7 @@ import pool from "../src/config/database.js";
 import { startTestServer, seedUsers, TEST_PASSWORD } from "./setup.js";
 import { authHeader, apiRequest, withStepUp } from "./gate-pass-helpers.js";
 import { finalizedAttendance, eventsAfter } from "../src/modules/attendance/attendance.read-model.js";
-import { notifyUsers } from "../src/modules/attendance/attendance.notify.js";
+import { notifyUsers } from "../src/shared/notifications/notify.js";
 
 // Synthetic data only. Dates are fixed in November 2026 (past dates relative
 // to the suite's run date), so marking is always allowed.

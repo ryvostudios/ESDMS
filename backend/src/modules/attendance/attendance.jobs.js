@@ -5,7 +5,7 @@ import { restrictedStateRows } from "../../shared/modules/module-state.repositor
 import { withTransaction } from "../../shared/db/with-transaction.js";
 import { addDays, effectivePolicy, today } from "./attendance.policy.js";
 import { roster } from "./attendance-sheet.service.js";
-import { notifyCapability } from "./attendance.notify.js";
+import { notifyCapability } from "../../shared/notifications/notify.js";
 
 // Missing-sheet reminders (opt-in per site via attendance policy). For
 // YESTERDAY's company date: a site with enrolled employees and no finalized

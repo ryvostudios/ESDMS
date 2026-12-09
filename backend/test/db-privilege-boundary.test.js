@@ -149,6 +149,16 @@ const RUNTIME_APPLICATION_TABLES = [
   "attendance_correction_requests",
   "attendance_amendments",
   "attendance_events",
+  "rotation_policy_versions",
+  "rotation_enrollments",
+  "leave_type_versions",
+  "entitlement_adjustments",
+  "entitlement_lots",
+  "entitlement_allocations",
+  "leave_request_messages",
+  "leave_request_attachments",
+  "module_event_cursors",
+  "entitlement_settings",
   "user_mfa",
   "cloud_storage_connections",
   "cloud_storage_active",
@@ -512,7 +522,7 @@ test("runtime provisioning SQL is secret-safe, explicit, and contains no legacy 
 
   const explicitGrant = sql.match(/GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE([\s\S]*?)TO esdms_runtime;/i)?.[1];
   assert.ok(explicitGrant, "expected one explicit runtime table grant");
-  for (const table of RUNTIME_APPLICATION_TABLES.filter((name) => !["cms_settings", "cloud_storage_connections", "cloud_storage_active", "cloud_storage_oauth_states", "cloud_storage_objects", "module_states", "it_authority_requests", "password_recovery_tokens", "attendance_policies", "attendance_statuses", "attendance_eligibility", "public_holidays", "attendance_sessions", "attendance_records", "attendance_correction_requests", "attendance_amendments", "attendance_events"].includes(name) && !CAPABILITY_BUNDLE_TABLES.includes(name))) {
+  for (const table of RUNTIME_APPLICATION_TABLES.filter((name) => !["cms_settings", "cloud_storage_connections", "cloud_storage_active", "cloud_storage_oauth_states", "cloud_storage_objects", "module_states", "it_authority_requests", "password_recovery_tokens", "attendance_policies", "attendance_statuses", "attendance_eligibility", "public_holidays", "attendance_sessions", "attendance_records", "attendance_correction_requests", "attendance_amendments", "attendance_events", "rotation_policy_versions", "rotation_enrollments", "leave_type_versions", "entitlement_adjustments", "entitlement_lots", "entitlement_allocations", "leave_request_messages", "leave_request_attachments", "module_event_cursors", "entitlement_settings"].includes(name) && !CAPABILITY_BUNDLE_TABLES.includes(name))) {
     assert.match(explicitGrant, new RegExp(`public\\.${table}\\b`));
   }
   assert.match(sql, /GRANT SELECT ON TABLE\s+public\.permission_bundles,\s+public\.permission_bundle_permissions\s+TO esdms_runtime/is);
@@ -585,7 +595,7 @@ test("psql provisioning suppresses echo and converges twice to the verified leas
     for (const row of directTablePrivileges.rows) {
       const expected = ["cms_settings", "cloud_storage_connections", "cloud_storage_active"].includes(row.table_name)
         ? ["SELECT", "UPDATE"]
-        : ["cloud_storage_objects", "module_states", "it_authority_requests", "password_recovery_tokens", "attendance_policies", "attendance_statuses", "attendance_eligibility", "public_holidays", "attendance_sessions", "attendance_records", "attendance_correction_requests", "attendance_amendments", "attendance_events"].includes(row.table_name)
+        : ["cloud_storage_objects", "module_states", "it_authority_requests", "password_recovery_tokens", "attendance_policies", "attendance_statuses", "attendance_eligibility", "public_holidays", "attendance_sessions", "attendance_records", "attendance_correction_requests", "attendance_amendments", "attendance_events", "rotation_policy_versions", "rotation_enrollments", "leave_type_versions", "entitlement_adjustments", "entitlement_lots", "entitlement_allocations", "leave_request_messages", "leave_request_attachments", "module_event_cursors", "entitlement_settings"].includes(row.table_name)
         ? ["INSERT", "SELECT", "UPDATE"]
         : ["user_permission_bundle_assignments", "cloud_storage_oauth_states"].includes(row.table_name)
         ? ["DELETE", "INSERT", "SELECT"]

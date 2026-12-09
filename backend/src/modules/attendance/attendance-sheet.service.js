@@ -10,7 +10,7 @@ import { employeesPlacedAt } from "../workforce/workforce.read-model.js";
 import { approvedLeave } from "../leave/leave.read-model.js";
 import { assertActAtSite, readScope } from "./attendance.authorization.js";
 import { DATE, effectivePolicy, enrolledOn, holidays, isLocked, listStatuses, parse, today } from "./attendance.policy.js";
-import { notifyCapability } from "./attendance.notify.js";
+import { notifyCapability } from "../../shared/notifications/notify.js";
 
 // The daily attendance sheet for one site and one local calendar date
 // (docs/v2/ATTENDANCE.md §Daily sheet).

@@ -1,11 +1,11 @@
 import ExcelJS from "exceljs";
 import { z } from "zod";
 import pool from "../../config/database.js";
-import config from "../../config/env.js";
 import { recordGovernanceAudit } from "../../shared/audit/governance-audit.repository.js";
 import { ForbiddenError, ValidationError } from "../../shared/errors/app-error.js";
 import { sanitizeCell, safeExportFilename } from "../../shared/reports/excel-safety.js";
 import { formatDateTime } from "../../shared/time/app-timezone.js";
+import { addRow, addSheet, branding } from "../../shared/reports/workbook.js";
 import { readScope } from "./attendance.authorization.js";
 import { DATE, addDays, parse } from "./attendance.policy.js";
 import { roster } from "./attendance-sheet.service.js";
@@ -27,46 +27,6 @@ const querySchema = z.object({
 const CATEGORY_LABEL = { PRESENT: "Present", ABSENT: "Absent", LEAVE: "Leave", ROTATION: "Rotation", OFF_DUTY: "Off duty", PUBLIC_HOLIDAY: "Public holiday", HALF_DAY: "Half day", OTHER: "Other" };
 const CATEGORY_FILL = { PRESENT: "FFDDF2E3", ABSENT: "FFF8DADA", LEAVE: "FFDCE6F8", ROTATION: "FFE9E0F7", OFF_DUTY: "FFE6E9EC", PUBLIC_HOLIDAY: "FFD8F0F0", HALF_DAY: "FFFBEBD0", OTHER: "FFF2EAD8" };
 const CATEGORIES = Object.keys(CATEGORY_LABEL);
-const HEADER_FILL = "FF15191E";
-
-async function branding() {
-  const { rows } = await pool.query("SELECT key, value FROM cms_settings WHERE key IN ('document.company_name','company.display_name','company.contact_details')");
-  const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
-  return { name: map["document.company_name"] || map["company.display_name"] || "E-Set", contact: map["company.contact_details"] || "" };
-}
-
-// Title block + styled header + frozen panes + filter + print layout.
-function addSheet(workbook, name, { brand, title, context, columns, freezeColumns = 0 }) {
-  const sheet = workbook.addWorksheet(name.slice(0, 31), {
-    pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9, printTitlesRow: "5:5" },
-    headerFooter: { oddFooter: `&L${brand.name}&C${title}&RPage &P of &N` },
-  });
-  sheet.columns = columns.map((c) => ({ key: c.key, width: c.width ?? 14 }));
-  sheet.getCell("A1").value = sanitizeCell(brand.name);
-  sheet.getCell("A1").font = { bold: true, size: 14 };
-  sheet.getCell("A2").value = sanitizeCell(title);
-  sheet.getCell("A2").font = { bold: true, size: 12 };
-  sheet.getCell("A3").value = sanitizeCell(context);
-  sheet.getCell("A4").value = `Generated ${formatDateTime(new Date())} (${config.appTimezone})${brand.contact ? ` · ${brand.contact}` : ""}`;
-  sheet.getCell("A4").font = { italic: true, size: 9, color: { argb: "FF616A74" } };
-  const header = sheet.getRow(5);
-  columns.forEach((c, i) => {
-    const cell = header.getCell(i + 1);
-    cell.value = c.header;
-    cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
-    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: HEADER_FILL } };
-    cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
-  });
-  header.height = 30;
-  sheet.views = [{ state: "frozen", xSplit: freezeColumns, ySplit: 5 }];
-  sheet.autoFilter = { from: { row: 5, column: 1 }, to: { row: 5, column: columns.length } };
-  return sheet;
-}
-
-function addRow(sheet, values) {
-  return sheet.addRow(values.map((value) => sanitizeCell(value)));
-}
-
 function addLegend(workbook, brand, statuses) {
   const sheet = addSheet(workbook, "Legend", {
     brand, title: "Status legend", context: "Blank day = not recorded or not finalized yet.",

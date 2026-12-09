@@ -5,7 +5,7 @@ import { recordGovernanceAudit } from "../../shared/audit/governance-audit.repos
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../../shared/errors/app-error.js";
 import { assertActAtSite, assertNotOwnRecord, hasCompanyWideAttendance } from "./attendance.authorization.js";
 import { DATE, effectivePolicy, isLocked, listStatuses, parse } from "./attendance.policy.js";
-import { notifyCapability, notifyUsers } from "./attendance.notify.js";
+import { notifyCapability, notifyUsers } from "../../shared/notifications/notify.js";
 
 // Corrections and amendments of FINALIZED attendance (docs/v2/ATTENDANCE.md
 // §Corrections). Every change is an append-only amendment row; the original

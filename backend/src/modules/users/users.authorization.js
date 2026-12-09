@@ -114,7 +114,15 @@ export function isReservedDelegationPermission(code) {
 // the IT Manager can't delegate it at all, so it can't reach it through a
 // proxy account or a custom role (docs/v2/DECISIONS.md V2-ADR-009).
 const CONFIDENTIAL_PREFIXES = ["compensation.", "contract.", "employee_documents.", "business_history."];
-const CONFIDENTIAL_CODES = new Set(["workforce.export", "procurement.view_prices", "procurement.pricing", "procurement.purchase"]);
+const CONFIDENTIAL_CODES = new Set([
+  "workforce.export", "procurement.view_prices", "procurement.pricing", "procurement.purchase",
+  // Employee leave, rotation and entitlement data (reasons, medical
+  // documents, balances): V2 Phase 4. Self-service and policy configuration
+  // stay ordinary.
+  "leave.view", "leave.review", "leave.review_department", "leave.approve", "leave.transfer", "leave.review_transferred",
+  "leave.allocate", "leave.opening_balance.manage", "leave.adjust", "leave.export", "leave.audit.view",
+  "rotation.view", "rotation.assign", "rotation.opening_balance.manage", "rotation.adjust", "rotation.export", "rotation.audit.view",
+]);
 export function isConfidentialDataPermission(code) {
   return CONFIDENTIAL_CODES.has(code) || CONFIDENTIAL_PREFIXES.some((prefix) => code.startsWith(prefix));
 }
