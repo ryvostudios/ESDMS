@@ -81,15 +81,25 @@ database. Nothing executable is ever uploaded or loaded from the database.
 
 ```
 fleet ← gate_pass
-workforce ← leave, rotation, attendance
+workforce ← leave, rotation, attendance, workforce_insights
   optional reads (no dependency): attendance → leave; rotation → attendance;
-  leave → rotation (setup only), attendance (facts, holidays)
+  leave → rotation (setup only), attendance (facts, holidays), workforce_insights (staffing thresholds)
+  workforce_insights → attendance, leave, rotation (read models only)
 material_catalog ← material_demand ⇄ ipo
 material_demand ← procurement ← ipo ← delivery_challan ← receiving
 ```
 
 The platform components (authentication, access_governance, organization,
 system_administration, notifications) are always on.
+
+## Dashboard widgets
+
+Declare widgets in the manifest's `dashboard` array (`id`, `title`,
+`permissions`, `requiresEmployee`, `scopes`, `optional`, `priority`,
+`drillDown`, `quickActions`). Optionally map the id to a component in
+`frontend/src/core/dashboard/widget-registry.js`; without one, the widget
+shows its permitted links. Attention counters go in `<module>.attention.js`
+and are listed in `shared/dashboard/attention.js`. See `DASHBOARDS.md`.
 
 ## Adding a module (checklist)
 

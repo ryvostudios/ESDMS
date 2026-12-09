@@ -25,7 +25,7 @@ export default Object.freeze({
   ],
   notifications: { entityTypes: [] },
   dashboard: [
-    { id: "workforce_insights.summary", title: "Workforce today", permissions: ["workforce_insights.overview"], scopes: ["site", "company"], optional: true,
+    { id: "workforce_insights.summary", priority: 20, title: "Workforce today", permissions: ["workforce_insights.overview"], scopes: ["site", "company"], optional: true,
       drillDown: "/workforce/overview", quickActions: [{ label: "Workforce overview", to: "/workforce/overview" }] },
     { id: "workforce_insights.setup", title: "Workforce setup", permissions: ["workforce_insights.setup"], scopes: ["site", "company"], optional: true,
       drillDown: "/workforce/setup" },

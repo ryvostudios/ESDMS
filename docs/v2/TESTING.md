@@ -83,6 +83,7 @@ CI never deploys.
 
 | 2026-12-09 | Phase 2 follow-up (`050e79c`) | 928/929 → deliberate `/auth/me` contract update, re-run 15/15 | 443/443 | Delegation classes, MFA policy |
 | 2026-12-09 | Phase 3 Attendance | 946/946 (clean full run, no parallel load) | 448/448, lint, build | `attendance.test.js` (13), `attendance-reports.test.js` (4), `attendance.test.jsx` (5) |
+| 2026-12-10 | Phase 4 follow-up + Phase 5 Dashboards | 986/986 (clean full run, servers stopped) | 468/468, lint, build | `entitlement-lifecycle.test.js` (4, found 3 defects, fixed), `dashboards.test.js` (11), `dashboards.test.jsx` (9). Deliberate updates: CMS area count 14 → 15; lifecycle batch includes Workforce Insights; the dashboards suite retires its synthetic IT Manager |
 | 2026-12-09 | Phase 4 Rotation & Leave | 971/971 (clean full run after browser checks; servers stopped) | 458/458, lint, build | `rotation-entitlements.test.js` (12), `leave-requests.test.js` (13), `leave.test.jsx` (12), `rotation.test.jsx` (4). Three exact pins updated on purpose (self-service permissions; Leave in maintenance in the lifecycle batch); six ADV-P1-03 leave-tab tests moved to `leave.test.jsx` with the same guarantees |
 
 ## Browser verification (Chrome via the Claude-in-Chrome extension; production preview build; synthetic dev data)
@@ -128,6 +129,25 @@ CI never deploys.
   - No horizontal overflow at 390 or 768px on My Workforce Leave/Rotation, Leave Review (with detail), Leave Settings (all tabs) or Rotation (all tabs). The existing My Workforce tab strip scrolls horizontally by design.
   - No console errors.
   - **Found and fixed:** misaligned textarea row in the request form; the staff view showed employee-facing status help.
+- **Phase 5:**
+  - **Setup.** Synthetic employee, Admin Lead, HR, Upper Management, CEO (signed in through its two-step verification) and IT Manager on the isolated dev DB. Measured in same-origin iframes at 390, 768, 1280 and 1440px; the automation window itself stays 500px.
+  - **Homepage by role:**
+    - employee: personal widgets only;
+    - Admin Lead: today's attendance sheet right after attention;
+    - HR: overview, setup, review and who's away;
+    - Upper Management: overview, review and calendar, with Setup access-denied;
+    - CEO: all 16 widgets;
+    - IT Manager: administration only, with no HR or workforce data.
+  - **Layout:** no horizontal overflow and no errors on Home, Overview, Calendar, Setup or Dashboards settings at any measured width. The calendar shows an agenda on phones.
+  - **Module states:**
+    - Attendance off: the Admin Lead's attendance widgets disappear, the Overview shows "attendance unavailable" (not unmarked) with no attendance section, and rotation reports accrual paused.
+    - Leave off: the leave widgets disappear, rotation keeps working, and leave figures show as unavailable (null, not zero).
+    - Both re-enabled afterwards.
+  - **Console:** no errors.
+  - **Found and fixed:**
+    - the export buttons sat in the header row (moved to their own row);
+    - the Admin Lead's attendance widget was ordered after personal widgets (widget priority added);
+    - "Available 0" department label was misleading next to expected availability (relabelled).
 - **Not covered:** real iOS/Android/Safari devices, and the native install prompt.
 
 ## Phase 2G verification matrix

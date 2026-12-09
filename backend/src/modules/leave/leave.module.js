@@ -53,7 +53,7 @@ export default Object.freeze({
     { id: "leave.my-requests", title: "My leave and rotation", permissions: ["leave.self.view"], requiresEmployee: true, scopes: ["self"],
       drillDown: "/workforce/me?tab=Leave", quickActions: [{ label: "Request leave", to: "/workforce/me?tab=Leave&apply=LEAVE", primary: true, permissions: ["leave.self.create"] },
         { label: "Request rotation", to: "/workforce/me?tab=Leave&apply=ROTATION", permissions: ["leave.self.create"] }, { label: "My requests", to: "/workforce/me?tab=Leave" }] },
-    { id: "leave.review", title: "Leave review", permissions: ["leave.review", "leave.review_department", "leave.approve", "leave.review_transferred"], scopes: ["site"], optional: true,
+    { id: "leave.review", priority: 20, title: "Leave review", permissions: ["leave.review", "leave.review_department", "leave.approve", "leave.review_transferred"], scopes: ["site"], optional: true,
       drillDown: "/workforce/leave-review", quickActions: [{ label: "Leave review", to: "/workforce/leave-review" }] },
   ],
 });

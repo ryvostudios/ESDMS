@@ -44,7 +44,7 @@ export async function dashboardFor(actor) {
   const visible = widgets
     .filter((w) => !w.optional || !settings.disabled_widgets.includes(w.id))
     .sort((a, b) => Number(Boolean(a.optional)) - Number(Boolean(b.optional))
-      || (order.get(a.id) ?? 1000 + a.index) - (order.get(b.id) ?? 1000 + b.index));
+      || (order.get(a.id) ?? 1000 + (a.priority ?? 50)) - (order.get(b.id) ?? 1000 + (b.priority ?? 50)) || a.index - b.index);
   const quickActions = [];
   const seen = new Set();
   for (const w of visible) {

@@ -442,10 +442,48 @@ Full design: `docs/v2/ENTITLEMENTS.md`. Key decisions:
   - file signatures (`shared/http/file-signatures.js`);
   - notify helpers (`shared/notifications/notify.js`).
 
+## V2-ADR-012 — Dashboards and Workforce Insights (Phase 5)
+
+Full design: `docs/v2/DASHBOARDS.md`. Key decisions:
+
+- **A registry, not a page builder.** Widgets are declared in module
+  manifests and composed by the server from effective permissions (DENY
+  applied), the user's employee link and module state. Personal layouts only
+  hide optional widgets or reorder them. App-wide settings are ordinary
+  `dashboard.configure` authority (IT Manager/CEO) and grant no data.
+- **Each widget uses its own module's authorized API.** The frontend
+  registry lazily loads one component per widget, inside an error boundary,
+  so a failing module never breaks the page.
+- **Workforce Insights is a separate module.** It depends only on
+  Workforce and reads Attendance, Leave and Rotation through their
+  extended read models, only while each is available. It never writes their
+  data. Rotation exposes a progress snapshot written by its own accrual, so
+  dashboards don't recompute cycles.
+- **One exclusive classification per employee and date**, shared by every
+  chart, drill-down and export, with published definitions. Confirmed
+  attendance wins over plans; unknown is never shown as zero.
+- **No chart library.** Small SVG/CSS charts with text legends, values,
+  tables and patterns for planned states. This adds no dependency or attack
+  surface, and the dashboard code is split into small lazy chunks.
+- **Confidentiality.** Names and dates only; never reasons, documents or
+  pay. Calendar access alone doesn't reveal pending requests or attendance.
+  All insights data permissions are in the confidential delegation class.
+- **Staffing thresholds are advisory and audited.** Leave Review shows the
+  warning; approval is never blocked (P-09).
+- **One homepage for everyone.** It replaces the old redirects; the Gate
+  Pass office dashboard moved to `/gate-pass-dashboard`, and the guard desk
+  and Workforce pages are unchanged.
+- **Phase 4 follow-up fixes:**
+  - a confirmed employee's policy change can't be backdated;
+  - a change to an approved request can't be approved once the original has
+    started;
+  - rotation progress is withheld while accrual is paused.
+
 ## Migration notes
 
 | Migration | Phase | Notes |
 |---|---|---|
+| `1787446000000_dashboards-and-insights` | 5 | `dashboard_preferences` (per user, cascades with the user, cleared by the reset), `dashboard_settings` (single row, preserved), `staffing_thresholds` (preserved, advisory), `rotation_enrollments.progress_units/progress_as_of`; 6 permissions; audit actions `DASHBOARD_SETTINGS_CHANGED`, `STAFFING_THRESHOLD_CHANGED`. All three tables have RLS and runtime SELECT/INSERT/UPDATE. Verified clean (test runs) and upgraded (dev 56 → 57). |
 | `1787445000000_entitlements-foundation` | 4 | 10 new tables, all with RLS and runtime SELECT/INSERT/UPDATE via provisioning: rotation/leave rule versions, rotation enrollments, entitlement lots/allocations/adjustments, request messages/attachments, event cursors, reminder settings. Ledger rows are delete-protected by triggers, and lots are amount/date-immutable. `leave_requests` gains kind/stage/reviewer/revision etc. Status widened to `varchar(24)`, with new states INFO_REQUESTED and CANCELLATION_REQUESTED; legacy rows get `duration_units`. 17 permissions plus audit actions. Policies, versions and settings are preserved by the QA reset; ledger and requests are cleared. Verified clean (every test run) and upgraded (dev 55 → 56; schema diffed against a scratch DB). |
 | `1787438000000_schema-state-search-path` | 0 | `ALTER FUNCTION … SET search_path`; metadata only, safe online, needs `db:release` |
 | `1787442000000_privileged-security` | 2E | `user_mfa` (sealed secret, last step, recovery-code digests; runtime full DML; the CEO's row survives the QA reset), `password_recovery_tokens` (digest, 60-min max 24 h, single use; runtime SELECT/INSERT/UPDATE; cleared by the reset); `security.recovery.initiate`/`security.mfa.manage` (CEO, IT Manager); MFA/recovery/step-up audit actions. |

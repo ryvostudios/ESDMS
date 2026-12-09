@@ -14,14 +14,15 @@ stays open here until the owner answers.
 | P-04 | Does entitlement expire one year after the earned date or on the calendar anniversary (and what about 29 Feb)? | Phase 4 | Implemented: per-policy/category months (default 12, blank = never). Expiry = earned date + N months, day clamped (29 Feb + 12 → 28 Feb); usable through the day before. Confirm. |
 | P-05 | Which leave categories, allowances and year basis apply (and which must NOT expire)? | Phase 4 | Implemented as configuration; nothing seeded. Categories without rules behave as before (unmetered). |
 | P-06 | Opening rotation/leave balances for existing employees (source and cut-over date) | Phase 4 go-live | Implemented: per-employee entry and Excel import, each with its real earned/expiry dates, source and reason. Pre-V2 rotation ledger entries are kept and flagged "needs reconciliation" until HR confirms the opening balance. |
-| P-19 | On a rotation policy change, should progress toward the next cycle carry over? | Phase 4 go-live | Current: progress restarts with the new policy; earned entitlement is kept. HR can adjust with a reason. |
+| P-19 | On a rotation policy change, should progress toward the next cycle carry over? | Phase 4 go-live | **Awaiting company decision.** Current: progress restarts with the new policy; earned entitlement is kept; changes for confirmed employees start today or later (never backdated). HR can adjust with a reason. |
 | P-20 | Upper Management's default authority over leave | Phase 4 | Current: UM decides requests **transferred to them** (`leave.review_transferred`) and views leave; the pre-V2 default `leave.approve` for UM was removed so decisions follow HR → UM transfer. CEO can grant it back. Confirm. |
-| P-21 | Pro-rating leave allowance for employees who join mid-year | Phase 4 go-live | Not pro-rated; the full allowance is allocated (or HR adjusts with a reason). |
-| P-22 | Are rotation days counted as calendar days? | Phase 4 | Current: yes (every day of a rotation request is charged). |
+| P-21 | Pro-rating leave allowance for employees who join mid-year | Phase 4 go-live | **Awaiting company decision.** Not pro-rated: the full allowance is allocated, and allocation preview shows it per employee so HR can adjust with a reason. |
+| P-22 | Are rotation days counted as calendar days? | Phase 4 | **Awaiting company decision.** Current: yes (every day of a rotation request is charged). |
+| P-24 | What counts as "approaching rotation eligibility" on dashboards? | Phase 5 | Current: within the last quarter of the cycle, as of the last accrual run. Informational only. |
 | P-23 | Default reminders: expiry 30/7/1 days before; employee reminder the day before approved absence; HR notice the day after it ends | Phase 4 | On, HR-configurable in Leave Settings → Reminders. |
 | P-07 | Is Half Day used, and where? | Phase 3 | Implemented: per-site policy toggle, off by default; credit fixed at 0.5; rotation treatment is Phase 4 policy |
 | P-08 | Attendance correction window | Phase 3 | Implemented: optional days per site/company; unset = no age lock, but every change to finalized attendance is an audited amendment with a reason |
-| P-09 | Minimum staffing levels per department/site | Phase 5 | Optional configuration; warnings only, never blocking |
+| P-09 | Minimum staffing levels per department/site | Phase 5 | Implemented: optional per site/department, advisory warnings in Leave Review and the calendar; nothing seeded; never blocking. Provide figures to configure. |
 | P-10 | Who is the IT Manager? | Phase 2 go-live | Implemented: HR requests → CEO approves in System Administration → IT Manager Authority; or the one-time `user:bootstrap-it-manager` operator script (refuses if one exists). |
 | P-15 | How broad may the IT Manager's delegation be? | Phase 2 go-live | Implemented (V2-ADR-009): ordinary and administrative permissions yes; protected authority and confidential business data (pay, contracts, employee documents, business history, workforce exports, procurement prices, field audiences) no. So roles containing those (e.g. the HR system role) are assigned by the CEO, or by holders. Confirm. |
 | P-11 | Backup retention period and destination ownership (company Dropbox / Google Drive / OneDrive account) | Phase 8 | Configurable; no live destination connected |
@@ -43,3 +44,10 @@ stays open here until the owner answers.
 | X-05 | A verified channel (email) for security notices and recovery links. Today: in-app notices to the owner and all CEO/IT accounts; the initiator hands the recovery link over manually. | Fully self-service recovery and out-of-band notice |
 | X-06 | Meta WhatsApp Cloud API credentials and templates | Real WhatsApp delivery (deferred, unchanged) |
 | X-07 | **Blocking push.** Render settings could not be verified: no Render CLI/API credentials on this machine, and dashboard.render.com shows an error page in the automated browser. Needed: confirm (or give read access to confirm) that the ESDMS Render services auto-deploy only from `main`, that PR previews are off for each service, and that the Blueprint has no preview environments. `render.yaml` declares no `previews:` key. | Pushing the feature branch and opening the draft PR |
+
+## C. Engineering follow-ups (not company policy)
+
+| ID | Item | Status |
+|---|---|---|
+| T-01 | Inspect dashboard query plans with a realistic employee count (hundreds to thousands) and add indexes only where justified | Open |
+| T-02 | Test on real iPhone, Android and Safari devices | Open |

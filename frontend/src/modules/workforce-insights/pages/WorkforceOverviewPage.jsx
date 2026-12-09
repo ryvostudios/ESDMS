@@ -42,9 +42,9 @@ export function WorkforceOverviewPage() {
           <h1 className={styles.title}>Workforce overview</h1>
           {data && <p className={styles.subtitle}>{formatDate(data.filters.date)} · {data.filters.siteId ? "selected site" : "all sites in your scope"}{data.filters.departmentId ? " · one department" : ""}</p>}
         </div>
-        {data && <Exports filters={data.filters} />}
       </div>
       <InsightFilters value={filters} onChange={setFilters} />
+      {data && <Exports filters={data.filters} />}
       {error && <ErrorState message={error} onRetry={load} />}
       {!data && !error && <LoadingState message="Loading the workforce overview…" />}
       {data && <Overview data={data} onDrill={(bucket, label) => setDrill({ bucket, label })} />}
@@ -88,9 +88,9 @@ function Overview({ data, onDrill }) {
         </section>
         <section className={styles.card}>
           <h2 className={styles.cardTitle}>Availability by department</h2>
-          <StackedBars caption="Expected available vs away (confirmed or planned) and not marked. A black line marks an advisory minimum."
-            rows={data.departments.map((d) => ({ label: d.department, total: d.total, marker: d.minimum, note: d.shortage ? "below minimum" : null,
-              segments: [{ key: "present", label: "Available", value: d.available - d.unmarked }, { key: "unmarked", label: "Not marked", value: d.unmarked }, { key: "absent", label: "Away", value: d.away }] }))} />
+          <StackedBars caption="Expected available = here (marked present, or not in attendance) + not marked yet. Away = confirmed or approved absence. A black line marks an advisory minimum."
+            rows={data.departments.map((d) => ({ label: `${d.department} — ${d.available} of ${d.total} expected available`, total: d.total, marker: d.minimum, note: d.shortage ? "below minimum" : null,
+              segments: [{ key: "present", label: "Here", value: d.available - d.unmarked }, { key: "unmarked", label: "Not marked yet", value: d.unmarked }, { key: "absent", label: "Away", value: d.away }] }))} />
         </section>
         {data.leave && <LeaveSection leave={data.leave} />}
         {data.rotation && <RotationSection rotation={data.rotation} />}

@@ -111,11 +111,17 @@ Design: `ENTITLEMENTS.md`, V2-ADR-011. Company figures stay open (P-01–P-06, P
 
 | ID | Requirement | Phase | Status | Existing basis |
 |---|---|---|---|---|
-| R9.1 | HR/UM workforce dashboard (real data, accessible charts) | 5 | Open | — |
-| R9.2 | Workforce calendar + staffing warnings (P-09) | 5 | Open | — |
-| R9.3 | My Workforce self-service | 5 | Partial (leave/rotation entitlement dashboards done in Phase 4) | `/me/*` profile, documents, leave, rotation endpoints |
+| R9.1 | HR/UM workforce dashboard (real data, accessible charts) | 5 | Done | `workforce-insights/overview.service.js`, `WorkforceOverviewPage.jsx`, `shared/components/charts`; `dashboards.test.js` |
+| R9.2 | Workforce calendar + staffing warnings (P-09) | 5 | Done (advisory only) | `calendar.service.js`, `WorkforceCalendarPage.jsx`, `staffing_thresholds`, Leave Review warning |
+| R9.3 | My Workforce self-service / My Workspace | 5 | Done | Homepage employee widgets (attendance, leave, rotation, records, personal reports) + My Workforce tabs |
+| R9.4 | Role-aware homepage and module widget registry | 5 | Done | `shared/dashboard/*`, manifests' `dashboard`, `core/dashboard/*`, `HomePage.jsx` |
+| R9.5 | Admin Lead workspace | 5 | Done | `attendance.sheet-today` widget |
+| R9.6 | HR setup and exceptions | 5 | Done | `setup.service.js`, `WorkforceSetupPage.jsx` |
+| R9.7 | Dashboard personalization + app-wide settings | 5 | Done (no page builder) | `dashboard_preferences`, `dashboard_settings`, Customize dialog, System Administration → Dashboards |
+| R9.8 | Contextual dashboard exports | 5 | Done | Overview exports; insights summary/department reports; leave `expiring` |
+| R9.9 | Query plans at realistic company size | 5 | Open (T-01) | Only small synthetic data examined |
 | R10.1 | Notification events + bell/unread/history/preferences | 6 | Partial | `notification_outbox`, NotificationBell |
-| R10.2 | Action Center with module-registered action types | 6 | Open (Leave and Rotation manifests already declare `actions`) | — |
+| R10.2 | Action Center with module-registered action types | 6 | Partial (attention counters registered by Attendance, Gate Pass, Leave, Rotation, Insights; full Action Center Phase 6) | `shared/dashboard/attention.js` |
 | R11.1 | Reports & Exports Center with module-registered reports | 7 | Partial (Attendance, Leave, Rotation register reports in manifests) | `reports/*.service.js` (ExcelJS, ZIP) |
 | R11.2 | Excel quality + formula-injection protection + backend confidentiality + export audit | 7 | Partial | Existing exports |
 | R12.1 | Management archive vs encrypted DR backup | 8 | Open | — |
@@ -130,3 +136,4 @@ Design: `ENTITLEMENTS.md`, V2-ADR-011. Company figures stay open (P-01–P-06, P
 | ID | Requirement | Phase | Status | Existing basis |
 |---|---|---|---|---|
 | R13.1 | Company Mail: Microsoft Outlook / 365 integration as an independent module | 10 | Open (not started by instruction) | — |
+| R13.2 | Real-device testing (iPhone, Android, Safari) | 9 | Open | Only Chrome desktop + iframe widths so far |

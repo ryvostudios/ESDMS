@@ -5,8 +5,8 @@ _Update this file at every checkpoint. Keep it short._
 | | |
 |---|---|
 | Active branch | `feature/esdms-v2-platform` (from `main` @ `03552e0`) |
-| Completed | Phases 0–2 (`b8b6b4d` … `c3d3cc1`), Phase 2 security follow-up (`050e79c`), Phase 3 Attendance, Phase 4 Rotation & Leave (`abc46d2` … see `git log`) |
-| In progress | Nothing. Phase 5 (dashboards) waits for owner go-ahead |
+| Completed | Phases 0–2 (`b8b6b4d` … `c3d3cc1`), Phase 2 security follow-up (`050e79c`), Phase 3 Attendance, Phase 4 Rotation & Leave (`abc46d2` …), Phase 4 follow-up (`2737cda`), Phase 5 Dashboards (`c54449d` … see `git log`) |
+| In progress | Nothing. Phase 6 (notifications and Action Center) waits for owner go-ahead |
 | Push status | **Not pushed**: blocked by X-07 (Render settings unverified) |
 | Last updated | 2026-12-09 |
 
@@ -101,6 +101,34 @@ _Update this file at every checkpoint. Keep it short._
 - **Browser:** MFA enrollment (QR, recovery codes); step-up prompt with
   password + code, then the module change retried; two-step sign-in;
   `/recover` invalid link.
+
+## Phase 5 results (Dashboards), details in `DASHBOARDS.md`
+
+- **Phase 4 follow-up:** lifecycle tests found 3 defects, all fixed:
+  - a backdated policy switch reversed earned days;
+  - approving a change after the original had started could double-charge;
+  - progress was misleading while accrual was paused.
+- **Migration** `1787446000000_dashboards-and-insights` (level 57).
+- **5A homepage:** for everyone, composed by the server's widget registry
+  (permissions, DENY, employee link, module state). Quick actions,
+  attention counts, and failure-isolated lazy widgets.
+- **5B/5C Workforce Overview:**
+  - an exclusive per-employee classification with definitions, and
+    drill-downs without reasons;
+  - leave, rotation and attendance sections;
+  - accessible charts with no library.
+- **5D Calendar:** month/week grids, phone agenda, department staffing,
+  employee timeline, and advisory thresholds with a warning in Leave Review.
+- **5E My Workspace** and **5F Admin Lead workspace:** homepage widgets.
+- **5G Setup exceptions:** each issue links to the existing workflow.
+- **5H Personalization:** hide/reorder optional widgets and a default
+  period; app-wide settings for IT Manager and CEO.
+- **5I Contextual exports and attention counters:** the counters are Phase 6
+  preparation.
+- **5J:** backend 986/986, frontend 468/468, lint, build, browser for 6
+  roles at 4 widths plus module on/off checks. See `TESTING.md`.
+- **Not pushed** (X-07). Query plans at realistic size (T-01) and real
+  devices (T-02) are open.
 
 ## Phase 4 results (Rotation & Leave), details in `ENTITLEMENTS.md`
 
