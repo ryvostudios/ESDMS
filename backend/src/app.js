@@ -38,6 +38,7 @@ import { ForbiddenError } from "./shared/errors/app-error.js";
 import { moduleGate } from "./shared/modules/module-gate.js";
 import moduleRoutes from "./shared/modules/modules.routes.js";
 import roleRoutes from "./modules/users/roles.routes.js";
+import itAuthorityRoutes from "./modules/users/it-authority.routes.js";
 
 const app = express();
 
@@ -95,6 +96,7 @@ app.use("/api/v1/cms", cmsRoutes);
 app.use("/api/v1/departments", departmentRoutes);
 app.use("/api/v1/users", userRoutes);
 app.use("/api/v1/roles", roleRoutes);
+app.use("/api/v1/it-authority", itAuthorityRoutes);
 app.use("/api/v1/positions", positionRoutes);
 app.use("/api/v1/drivers", moduleGate("fleet"), driverRouter);
 app.use("/api/v1/vehicles", moduleGate("fleet"), vehicleRouter);

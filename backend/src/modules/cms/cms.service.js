@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { hasCompanyWideAdministration } from '../../shared/authorization/platform-authority.js';
 import { SETTINGS } from './cms.config.js';
 import { plainText } from './cms.validation.js';
 import * as repo from './cms.repository.js';
@@ -68,7 +69,8 @@ export async function updatePermission(actor, code, input) {
   });
 }
 export async function audit(actor, query) {
-  const ceo = actor.role === 'CEO';
+  // Company-wide audit is a company-wide administration authority (CEO, IT Manager).
+  const ceo = hasCompanyWideAdministration(actor);
   if (!ceo && query.siteId && query.siteId !== actor.siteId) throw new ForbiddenError('Audit is limited to your assigned site.');
   if (query.from && query.to && Date.parse(query.from) > Date.parse(query.to)) throw new ValidationError('Invalid date range.');
   const result = await repo.audit({scope:actor.siteId,ceo,query});

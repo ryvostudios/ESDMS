@@ -20,6 +20,7 @@
     "report:duplicate-company-items": "node scripts/report-duplicate-company-items.js",
     "user:create-admin": "node scripts/create-admin-user.js",
     "user:create-ceo": "node scripts/create-ceo-user.js",
+    "user:bootstrap-it-manager": "node scripts/bootstrap-it-manager.js",
     "test": "DOTENV_CONFIG_PATH=.env.test node scripts/run-tests-with-disposable-db.js",
     "test:provided": "ESDMS_TEST_DATABASE_MODE=provided DOTENV_CONFIG_PATH=.env.test node scripts/run-tests-with-disposable-db.js"
   },

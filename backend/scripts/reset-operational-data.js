@@ -76,6 +76,7 @@ const OPERATIONAL_TABLES_IN_DELETE_ORDER = [
   // exactly the demo activity being removed; keeping them would leave an
   // audit trail pointing at users and records that no longer exist.
   "governance_audit_log",
+  "it_authority_requests",
   "procurement_audit_log",
   "notification_outbox",
   "user_permission_bundle_assignments",

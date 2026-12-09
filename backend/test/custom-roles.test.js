@@ -40,7 +40,7 @@ test("existing roles become read-only system roles with an exact field-audience 
   const { rows } = await pool.query("SELECT name, is_system, field_audience FROM roles WHERE is_system ORDER BY name");
   const audience = Object.fromEntries(rows.map((row) => [row.name, row.field_audience]));
   assert.deepEqual(audience, {
-    ADMIN: "NONE", CEO: "ALL", EMPLOYEE: "NONE", GATE_GUARD: "NONE", HR: "HR", SITE_MANAGER: "NONE", TEAM_LEAD: "NONE", UPPER_MANAGEMENT: "MANAGEMENT",
+    ADMIN: "NONE", CEO: "ALL", EMPLOYEE: "NONE", GATE_GUARD: "NONE", HR: "HR", IT_MANAGER: "NONE", SITE_MANAGER: "NONE", TEAM_LEAD: "NONE", UPPER_MANAGEMENT: "MANAGEMENT",
   });
   await assert.rejects(pool.query("UPDATE roles SET name = 'Chief' WHERE name = 'CEO'"), /system roles cannot be renamed/);
   await assert.rejects(pool.query("DELETE FROM roles WHERE name = 'EMPLOYEE'"), /archived, never deleted/);
@@ -57,7 +57,7 @@ test("by default HR and UM can view roles but not manage them; managing is CEO-d
     `SELECT r.name, p.code FROM role_permissions rp JOIN roles r ON r.id = rp.role_id JOIN permissions p ON p.id = rp.permission_id
       WHERE p.code LIKE 'roles.%' ORDER BY r.name, p.code`,
   );
-  assert.deepEqual(rows.map((row) => `${row.name}:${row.code}`), ["CEO:roles.manage", "CEO:roles.view", "HR:roles.view", "UPPER_MANAGEMENT:roles.view"]);
+  assert.deepEqual(rows.map((row) => `${row.name}:${row.code}`), ["CEO:roles.manage", "CEO:roles.view", "HR:roles.view", "IT_MANAGER:roles.manage", "IT_MANAGER:roles.view", "UPPER_MANAGEMENT:roles.view"]);
   const plainUmToken = await authHeader(server.baseUrl, "um@test.eset.local");
   assert.equal((await call(tokens.hr, "GET", "/roles")).status, 200);
   assert.equal((await call(plainUmToken, "GET", "/roles")).status, 200);

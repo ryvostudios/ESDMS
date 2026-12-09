@@ -60,8 +60,8 @@ database. Nothing executable is ever uploaded or loaded from the database.
 ## Transition rules (server-side, in `planChanges`)
 
 1. **Core and planned modules can't be changed.**
-2. **Scope:** company-wide changes need company-wide authority (currently the
-   CEO; the IT Manager in Phase 2D). Other holders of `modules.manage` can
+2. **Scope:** company-wide changes need company-wide administration authority
+   (CEO or IT Manager). Other holders of `modules.manage` can
    change only their own site.
 3. **Dependencies:** the whole resulting configuration must be coherent, for
    the company and for every site that has rows:

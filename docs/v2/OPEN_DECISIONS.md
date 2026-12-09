@@ -17,7 +17,8 @@ stays open here until the owner answers.
 | P-07 | Is Half Day a supported attendance status? | Phase 3 | Configurable status, off by default |
 | P-08 | Attendance correction window and lock period | Phase 3 | Configurable; no default lock until confirmed |
 | P-09 | Minimum staffing levels per department/site | Phase 5 | Optional configuration; warnings only, never blocking |
-| P-10 | Who is the IT Manager, and who approves the one-time protected-role bootstrap? | Phase 2 go-live | Bootstrap through an explicit, audited operator step plus CEO approval in the UI |
+| P-10 | Who is the IT Manager? | Phase 2 go-live | Implemented: HR requests → CEO approves in System Administration → IT Manager Authority; or the one-time `user:bootstrap-it-manager` operator script (refuses if one exists). |
+| P-15 | How broad may the IT Manager's delegation be? | Phase 2 go-live | Implemented default: IT may grant any permission except IT authority itself, never to itself, the CEO or other IT Managers. Alternative: restrict IT to permissions it holds (then HR/CEO assign business roles). Confirm. |
 | P-11 | Backup retention period and destination ownership (company Dropbox / Google Drive / OneDrive account) | Phase 8 | Configurable; no live destination connected |
 | P-12 | MFA method for privileged operations (authenticator-app TOTP proposed) | Phase 2 | TOTP (RFC 6238), no SMS. Confirm before go-live. |
 | P-13 | Which statuses besides the listed ones count as "other authorized attendance statuses"? | Phase 3 | Configurable status catalogue |

@@ -1,4 +1,5 @@
 import argon2 from "argon2";
+import { hasCompanyWideAdministration } from "../../shared/authorization/platform-authority.js";
 import crypto from "node:crypto";
 import { withTransaction } from "../../shared/db/with-transaction.js";
 import { ValidationError, ConflictError, NotFoundError, ForbiddenError } from "../../shared/errors/app-error.js";
@@ -34,6 +35,7 @@ import {
   canDelegatePermissions,
   isReservedDelegationPermission,
   PROTECTED_ROLES,
+  isProtectedTarget,
   isAssignableRole,
   guardGovernanceTarget,
   guardUmCreateAuthority,
@@ -57,7 +59,7 @@ const ORDINARY_ROLE_PERMISSIONS = new Set([
 // believed they were targeting a different site should see that, not have
 // it silently discarded). CEO is company-wide, so may target any site.
 function resolveCreateSiteId(actor, requestedSiteId) {
-  if (actor.role === CEO_ROLE) {
+  if (hasCompanyWideAdministration(actor)) {
     return requestedSiteId || actor.siteId;
   }
 
@@ -128,7 +130,7 @@ export async function createUser(actor, input) {
 }
 
 export async function listUsers(actor) {
-  const siteId = actor.role === CEO_ROLE ? null : actor.siteId;
+  const siteId = hasCompanyWideAdministration(actor) ? null : actor.siteId;
   return listUsersForSite(siteId);
 }
 
@@ -136,7 +138,7 @@ export async function getUser(actor, targetUserId) {
   const target = await findUserById(targetUserId);
   if (!target) throw new NotFoundError("User not found.");
 
-  if (actor.role !== CEO_ROLE && target.site_id !== actor.siteId) {
+  if (!hasCompanyWideAdministration(actor) && target.site_id !== actor.siteId) {
     // Same data-minimization posture as Gate Pass record-level checks:
     // a wrong-site id looks identical to a nonexistent one.
     throw new NotFoundError("User not found.");
@@ -252,12 +254,12 @@ export async function regenerateTemporaryPassword(actor, targetUserId) {
     // caught escalation attempt) — which also avoids the deadlock risk
     // described above of writing an audit row over a second pool
     // connection while this row's lock is held.
-    if (actor.role !== CEO_ROLE && locked.site_id !== actor.siteId) {
+    if (!hasCompanyWideAdministration(actor) && locked.site_id !== actor.siteId) {
       throw new NotFoundError("User not found.");
     }
 
     if (
-      locked.role === CEO_ROLE ||
+      isProtectedTarget(actor, locked.role) ||
       locked.id === actor.id ||
       ((locked.role === UM_ROLE || target.role === UM_ROLE) && !actor.permissions.has(UM_MANAGE_PERMISSION))
     ) {
@@ -309,7 +311,7 @@ export async function getPermissionOverview(actor, targetUserId) {
   }
 
   return {
-    canManage: actor.role === CEO_ROLE || !profile.permissions.some(isReservedDelegationPermission),
+    canManage: hasCompanyWideAdministration(actor) || !profile.permissions.some(isReservedDelegationPermission),
     assignableRoles,
     userId: target.id,
     role: target.role,

@@ -7,6 +7,7 @@ import {
   MODULES, STATES, dependencyProblems, dependentsOf, effectiveStates, getModule, isManageable,
 } from "./module-registry.js";
 import { allStateRows, restrictedStateRows, upsertState } from "./module-state.repository.js";
+import { hasCompanyWideAdministration } from "../authorization/platform-authority.js";
 
 const changeSchema = z.object({
   moduleId: z.string().min(1).max(64),
@@ -29,7 +30,7 @@ export function parse(schema, body) {
 // Company-wide module control is a company-wide authority; anyone else with
 // modules.manage is limited to their own site.
 export function canManageCompanyWide(actor) {
-  return actor.role === "CEO";
+  return hasCompanyWideAdministration(actor);
 }
 
 function publicModule(module) {

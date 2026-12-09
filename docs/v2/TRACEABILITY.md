@@ -58,7 +58,7 @@ commit or doc).
 
 | ID | Requirement | Status | Existing basis |
 |---|---|---|---|
-| R6.1 | Protected IT Manager authority; bootstrap + approval; no self-promotion; designation ≠ authority | Open | CEO bootstrap pattern (`create-ceo-user.js`), governance roles |
+| R6.1 | Protected IT Manager authority; bootstrap + approval; no self-promotion; designation ≠ authority | 2D | Done | `it-authority.service.js`, `bootstrap-it-manager.js`, `ItAuthorityPanel.jsx`; `it-authority.test.js` (4), `ItAuthorityPanel.test.jsx` (2) |
 | R6.2 | Privileged password recovery (step-up, MFA, reason, expiring token, forced change, session revocation, owner notice, audit, rate limit) | Open | Temp-password regeneration, session revocation, rate limiter |
 | R6.3 | Dynamic custom roles + graphical editor + delegation ceilings + DENY precedence | 2C | Done | `roles.service.js`, `RolesPanel.jsx`, `custom-roles.test.js` (7), `RolesPanel.test.jsx` (2): templates, duplication, archival, assigned users, history, preview, grouped/searchable catalog with grantable/protected reasons |
 | R6.3a | Review hardcoded role checks → capability checks | 2C | Done | Field-visibility checks → `field_audience`; company-wide/CEO-protection checks kept as documented invariants (V2-ADR-006) |

@@ -5,8 +5,8 @@ _Update this file at every checkpoint. Keep it short._
 | | |
 |---|---|
 | Active branch | `feature/esdms-v2-platform` (from `main` @ `03552e0`) |
-| Completed | Phase 0 (`b8b6b4d`), Phase 1 (`da4d56c`), 2A/2B (`67bbfa9`, `e1ccb9c`), 2C dynamic roles (see `git log`) |
-| In progress | Phase 2D — protected IT Manager authority |
+| Completed | Phase 0 (`b8b6b4d`), Phase 1 (`da4d56c`), 2A/2B (`67bbfa9`, `e1ccb9c`), 2C (`c8c5253`), 2D IT Manager authority (see `git log`) |
+| In progress | Phase 2E — MFA (TOTP), step-up and privileged recovery |
 | Push status | **Not pushed**: blocked by X-07 (Render settings unverified) |
 | Last updated | 2026-12-09 |
 
@@ -60,6 +60,25 @@ _Update this file at every checkpoint. Keep it short._
 - **Browser (Chrome, 500px):** created "Admin Lead" from its template. It
   appeared in the list with an audit entry.
 
+## Phase 2D results (IT Manager authority)
+
+- **Migration** `1787441000000_it-manager-authority`: a protected
+  administration-only `IT_MANAGER` role, the request/approve permissions,
+  and the `it_authority_requests` table, wired into provisioning, readiness
+  and the reset tool.
+- **Workflow:** HR requests and the CEO approves, rejects or revokes.
+  Nobody acts on their own account. Each grant signs out the target's
+  sessions. Everything is audited.
+- **Bootstrap:** the one-time script `npm run user:bootstrap-it-manager`.
+- **Authority:** the IT Manager administers company-wide through
+  `hasCompanyWideAdministration()`. It gets no business data, and it can't
+  touch the CEO, other IT Managers or IT authority itself. Its delegation
+  breadth is open decision P-15.
+- **Tests:** backend 916/916 (`it-authority.test.js`: 4); frontend 438/438
+  (`ItAuthorityPanel.test.jsx`: 2).
+- **Browser (500px):** request → approve → listed as the current IT
+  Manager.
+
 ## Baseline follow-up
 
 - **unzipper:** it's loaded at exceljs import but never exercised, because
@@ -100,12 +119,19 @@ _Update this file at every checkpoint. Keep it short._
 
 ## Exact next action
 
-Phase 2D: the protected IT Manager authority.
-- **Design:** a protected `IT_MANAGER` system role, plus a position flag
-  that marks the IT Manager designation.
-- **Assignment workflow:** HR proposes, and the CEO approves (or a one-time
-  bootstrap script runs) before the role is granted. Never self-approval.
-- **Authority:** `canManageCompanyWide()` and the protected-role checks
-  must include IT_MANAGER where the spec grants IT company-wide
-  administration. It must never get CEO protections or CEO scope over
-  business data.
+Phase 2E: MFA and privileged recovery.
+- **TOTP:** RFC 6238 with the standard library (`crypto.createHmac`). No
+  new dependency.
+- **Storage:** TOTP secrets encrypted with the existing cloud-credential
+  encryption (AES-GCM via `CLOUD_STORAGE_MASTER_KEY`, or a dedicated
+  `MFA_MASTER_KEY`). Hashed recovery codes.
+- **Step-up:** a short-lived re-verification claim (password + TOTP) that
+  `requireStepUp` checks on IT authority approval, module changes, role
+  changes and recovery.
+- **Recovery:** the IT Manager or CEO starts it for any account (the CEO
+  account included) with a mandatory reason. It issues a single-use,
+  expiring reset token (hashed); the owner sets their own password; all
+  sessions are revoked; an in-app security notice is sent (email/WhatsApp
+  delivery stays pending under X-05); it's rate-limited and audited.
+- **Rollout:** MFA enrollment stays optional until a rollout plan is
+  approved.

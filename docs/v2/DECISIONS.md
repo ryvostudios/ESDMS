@@ -181,10 +181,49 @@ CI fails on critical advisories and prints the full report for review.
 - **Effective preview:** role ∪ individual GRANTs ∪ bundles − DENYs, the
   same rule as `effectivePermissionExists`.
 
+## V2-ADR-007 — Protected IT Manager authority (Phase 2D)
+
+- **`IT_MANAGER` is a protected system role.** It isn't assignable through
+  ordinary user management (400 at validation, like CEO).
+  - Its permissions are administration only: `cms.*`, `modules.*`,
+    `roles.*`, `users.*`, `permission_overrides.*`, departments and
+    positions.
+  - It has no business-data permission (employees, compensation, contracts,
+    procurement, gate pass, IT authority).
+- **Designation ≠ authority.**
+  - HR (`it_authority.request`) asks for an employee's linked login. The
+    current position is shown to the CEO for review.
+  - Only the CEO (`it_authority.approve`, CEO-only and reserved) approves,
+    rejects or revokes.
+  - Nobody can request, approve or revoke for their own account. A DB CHECK
+    also stops the target being the requester or the decider.
+  - One pending request per user (partial unique index).
+  - Approval and revocation bump `session_version`, so existing sessions
+    sign in again.
+- **Bootstrap:** `npm run user:bootstrap-it-manager -- --confirm=<email>`
+  designates the first IT Manager on behalf of the permanent CEO. It
+  refuses if any IT Manager already exists, and it's audited
+  (`via: bootstrap-script`).
+- **Company-wide administration:** the IT Manager has it through one helper,
+  `hasCompanyWideAdministration()`. It covers user lists and site scope,
+  module states, company-wide roles and the Audit Center. CEO business-data
+  scope checks (`workforce.authorization`, demand/catalog/supply-chain
+  scope) are deliberately unchanged.
+- **Protections:**
+  - CEO accounts stay protected from everyone.
+  - IT Manager accounts are protected from everyone except the CEO.
+  - CEO-authored DENY overrides can still only be replaced by the CEO.
+- **Delegation:** as the delegated application administrator, the IT
+  Manager may grant any permission except `it_authority.*`. It can't act on
+  its own account, on the CEO, or on other IT Managers. This is broader
+  than the "only what you hold" rule for other administrators, and the
+  company must confirm it (OPEN_DECISIONS P-15).
+
 ## Migration notes
 
 | Migration | Phase | Notes |
 |---|---|---|
 | `1787438000000_schema-state-search-path` | 0 | `ALTER FUNCTION … SET search_path`; metadata only, safe online, needs `db:release` |
+| `1787441000000_it-manager-authority` | 2D | `IT_MANAGER` system role + admin-only grants; `it_authority.request` (CEO, HR) and `it_authority.approve` (CEO); `it_authority_requests` (+RLS, runtime SELECT/INSERT/UPDATE via provisioning; cleared by the QA reset); IT_AUTHORITY_* audit actions. |
 | `1787440000000_custom-roles` | 2C | `roles` gains description/is_system/field_audience/site_id/created_by/revision; system-role protection trigger; case-insensitive unique names; `roles.view` (CEO/HR/UM) and `roles.manage` (CEO); ROLE_* audit actions. No provisioning change (roles already runtime DML). Verified clean + upgraded (50 → 51). |
 | `1787439000000_module-registry` | 2A | `module_states` table (+RLS, runtime SELECT/INSERT/UPDATE via provisioning), `modules.view`/`modules.manage` (CEO), audit action `MODULE_STATE_CHANGED` and the scope-snapshot trigger function extended. Verified on a clean DB (test suite) and an upgraded DB (dev cluster `db:release`). |

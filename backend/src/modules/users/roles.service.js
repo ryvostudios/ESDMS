@@ -4,7 +4,8 @@ import { withTransaction } from "../../shared/db/with-transaction.js";
 import { recordGovernanceAudit } from "../../shared/audit/governance-audit.repository.js";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../../shared/errors/app-error.js";
 import { moduleForPermission } from "../../shared/modules/module-registry.js";
-import { CEO_ROLE, PROTECTED_ROLES, canDelegatePermissions, isReservedDelegationPermission } from "./users.authorization.js";
+import { PROTECTED_ROLES, canDelegatePermissions, isReservedDelegationPermission } from "./users.authorization.js";
+import { hasCompanyWideAdministration } from "../../shared/authorization/platform-authority.js";
 import { ROLE_TEMPLATES } from "./role-templates.js";
 
 // Company-defined roles (docs/v2/DECISIONS.md V2-ADR-006).
@@ -34,7 +35,7 @@ export function parse(schema, body) {
   return result.data;
 }
 
-const companyWide = (actor) => actor.role === CEO_ROLE;
+const companyWide = (actor) => hasCompanyWideAdministration(actor);
 
 // Which audiences an editor may hand out: their own, or none. CEO: HR or MANAGEMENT.
 function assertAudience(actor, audience) {
