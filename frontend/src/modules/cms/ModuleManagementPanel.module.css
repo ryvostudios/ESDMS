@@ -1,0 +1,25 @@
+.wrap { display: flex; flex-direction: column; gap: var(--space-3); }
+.heading { margin: 0; font-size: var(--text-lg); }
+.lead, .meta { margin: 0; color: var(--color-text-muted); font-size: var(--text-sm); }
+.group { display: flex; flex-direction: column; gap: var(--space-2); }
+.category { margin: var(--space-3) 0 0; font-size: var(--text-sm); text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-text-muted); }
+.list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
+.row { display: flex; gap: var(--space-4); align-items: flex-start; justify-content: space-between; padding: var(--space-3) var(--space-4); }
+.row + .row { border-top: 1px solid var(--color-border); }
+.main { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: var(--space-1); }
+.titleLine { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.name { font-weight: 600; }
+.tag { padding: 0 var(--space-2); border: 1px solid var(--color-border-strong); border-radius: var(--radius-full); font-size: var(--text-xs); color: var(--color-text-muted); }
+.description { margin: 0; font-size: var(--text-sm); }
+.control { flex: 0 0 200px; }
+.actions { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: flex-end; gap: var(--space-3); padding: var(--space-3) 0; background: var(--color-bg); }
+.actions .meta { margin-right: auto; }
+.history { margin: 0; padding-left: var(--space-5); font-size: var(--text-sm); display: flex; flex-direction: column; gap: var(--space-1); }
+.impacts { margin: 0; padding-left: var(--space-5); font-size: var(--text-sm); display: flex; flex-direction: column; gap: var(--space-2); }
+.error { margin: 0; padding: var(--space-2) var(--space-3); background: var(--color-danger-bg); border: 1px solid var(--color-danger-border); border-radius: var(--radius-md); font-size: var(--text-sm); }
+.error ul { margin: var(--space-1) 0; padding-left: var(--space-5); }
+.dialogActions { display: flex; justify-content: flex-end; gap: var(--space-3); }
+@media (max-width: 640px) {
+  .row { flex-direction: column; }
+  .control { flex: none; width: 100%; }
+}

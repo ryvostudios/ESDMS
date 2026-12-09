@@ -172,3 +172,12 @@
   z-index: 1;
   margin-top: auto;
 }
+
+.navBadge {
+  margin-left: auto;
+  padding: 0 var(--space-2);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: var(--radius-full);
+  font-size: var(--text-xs);
+  color: var(--color-text-inverse-muted);
+}
