@@ -4,7 +4,7 @@ import { withTransaction } from "../../shared/db/with-transaction.js";
 import { recordGovernanceAudit } from "../../shared/audit/governance-audit.repository.js";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../../shared/errors/app-error.js";
 import { moduleForPermission } from "../../shared/modules/module-registry.js";
-import { PROTECTED_ROLES, canDelegatePermissions, isReservedDelegationPermission } from "./users.authorization.js";
+import { PROTECTED_ROLES, canDelegatePermissions, isConfidentialDataPermission, isProtectedAuthorityPermission, isReservedDelegationPermission } from "./users.authorization.js";
 import { hasCompanyWideAdministration } from "../../shared/authorization/platform-authority.js";
 import { ROLE_TEMPLATES } from "./role-templates.js";
 
@@ -37,9 +37,11 @@ export function parse(schema, body) {
 
 const companyWide = (actor) => hasCompanyWideAdministration(actor);
 
-// Which audiences an editor may hand out: their own, or none. CEO: HR or MANAGEMENT.
+// Which audiences an editor may hand out: their own, or none. Only the CEO
+// may give any audience: field visibility is confidential-data authority,
+// which the IT Manager's administration role doesn't include.
 function assertAudience(actor, audience) {
-  if (audience === "NONE" || companyWide(actor)) return;
+  if (audience === "NONE" || actor.role === "CEO") return;
   if (audience !== actor.fieldAudience) {
     throw new ForbiddenError("You can only give a role your own field visibility, or none.");
   }
@@ -110,11 +112,16 @@ export async function permissionCatalog(actor) {
       held: actor.permissions.has(row.code),
       grantable: canDelegatePermissions(actor, [row.code]),
       protected: reserved,
+      confidential: isConfidentialDataPermission(row.code),
       reason: canDelegatePermissions(actor, [row.code])
         ? null
-        : reserved && !companyWide(actor)
-          ? "Governance and company-wide authority can only be granted by the CEO."
-          : "You can only grant permissions you hold yourself.",
+        : isProtectedAuthorityPermission(row.code)
+          ? "Protected authority: only the CEO can grant it."
+          : isConfidentialDataPermission(row.code) && companyWide(actor)
+            ? "Confidential business data (pay, contracts, documents, prices) can only be granted by the CEO or by someone who holds it."
+            : reserved && !companyWide(actor)
+              ? "Governance and company-wide authority can only be granted by the CEO."
+              : "You can only grant permissions you hold yourself.",
     });
   }
   return [...groups.values()].sort((a, b) => a.category.localeCompare(b.category) || a.moduleName.localeCompare(b.moduleName));

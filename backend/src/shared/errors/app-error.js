@@ -71,3 +71,10 @@ export class MfaRequiredError extends AppError {
     super(403, "MFA_REQUIRED", "This action requires two-step verification. Turn it on in Security settings first.");
   }
 }
+
+// Mandatory MFA policy: the account must enroll before protected actions.
+export class MfaEnrollmentRequiredError extends AppError {
+  constructor() {
+    super(403, "MFA_ENROLLMENT_REQUIRED", "Your account must use two-step verification. Turn it on in Security settings to continue.");
+  }
+}

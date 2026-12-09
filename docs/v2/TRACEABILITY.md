@@ -59,11 +59,18 @@ commit or doc).
 | ID | Requirement | Status | Existing basis |
 |---|---|---|---|
 | R6.1 | Protected IT Manager authority; bootstrap + approval; no self-promotion; designation ≠ authority | 2D | Done | `it-authority.service.js`, `bootstrap-it-manager.js`, `ItAuthorityPanel.jsx`; `it-authority.test.js` (4), `ItAuthorityPanel.test.jsx` (2) |
-| R6.2 | Privileged password recovery (step-up, MFA, reason, expiring token, forced change, session revocation, owner notice, audit, rate limit) | 2E | Done (email channel pending X-05) | `security.service.js`, `require-step-up.js`, `totp.js`, `StepUpProvider`, `SecuritySettingsPage`, `RecoverPage`, `RecoveryAdminPanel`; `privileged-security.test.js` (6), `security.test.jsx` (4); browser: enroll, step-up, MFA sign-in, recover page |
+| R6.2 | Privileged password recovery (step-up, MFA, reason, expiring token, forced change, session revocation, owner notice, audit, rate limit) | 2E | Done (manual link delivery is interim; verified email channel pending X-05) | `security.service.js`, `require-step-up.js`, `totp.js`, `StepUpProvider`, `SecuritySettingsPage`, `RecoverPage`, `RecoveryAdminPanel`; `privileged-security.test.js` (6), `security.test.jsx` (4); browser: enroll, step-up, MFA sign-in, recover page |
+| R6.2a | Mandatory MFA for CEO/IT Manager | 2E/follow-up | Built, not enforced | `mfa-policy.js`, `MFA_REQUIRED_ROLES`; no-lockout test in `phase2-followup.test.js`; enforcement awaits P-16 |
 | R6.3 | Dynamic custom roles + graphical editor + delegation ceilings + DENY precedence | 2C | Done | `roles.service.js`, `RolesPanel.jsx`, `custom-roles.test.js` (7), `RolesPanel.test.jsx` (2): templates, duplication, archival, assigned users, history, preview, grouped/searchable catalog with grantable/protected reasons |
+| R6.3b | IT delegation can't reach protected or confidential authority (incl. proxy accounts); CEO-delegated HR/UM role management | follow-up | Done | V2-ADR-009; `phase2-followup.test.js` |
 | R6.3a | Review hardcoded role checks → capability checks | 2C | Done | Field-visibility checks → `field_audience`; company-wide/CEO-protection checks kept as documented invariants (V2-ADR-006) |
 | R6.4 | Module Management UI | 2B/2F | Done (step-up auth pending 2E) | `ModuleManagementPanel.jsx` (+ test); browser-verified at 500px |
-| R6.5 | Structured CMS extensions (theme, help, nav order, notification templates, maintenance notice…) | 2F | Partial | Maintenance notice done (`1787443000000_maintenance-notice`, shown in app + sign-in). Existing: branding, content, support help, integrations. Deferred: theme colours, navigation ordering, notification templates, PDF templates, help content editor (no approved requirement yet; module visibility already via Module Management) |
+| R6.5 | Structured CMS extensions | 2F | Partial | Done: maintenance notice (`1787443000000_maintenance-notice`), branding, content, support help, integrations. The open items are tracked separately below |
+| R6.5a | Supported theme colour editing | later checkpoint | Open (deferred) | — |
+| R6.5b | Navigation ordering | later checkpoint | Open (deferred) | Module visibility already via Module Management |
+| R6.5c | Notification template editor | Phase 6 | Open (deferred) | — |
+| R6.5d | Supported PDF template editing | later checkpoint | Open (deferred) | Document branding exists (issuer name, contact, logo) |
+| R6.5e | Help content editor | later checkpoint | Open (deferred) | Support text exists (`support.help`) |
 | R6.6 | IT dashboard with genuine status values | 2F | Done | System Overview (`overview.service.js`, `OverviewPanel.jsx`): readiness, migration, revision, storage (unverified, said so), job queue, module counts, privileged MFA coverage, security events, warnings; backups reported as not implemented; `cms-overview.test.js` (2), `OverviewPanel.test.jsx` |
 
 ## §7 Phase 3 — Attendance

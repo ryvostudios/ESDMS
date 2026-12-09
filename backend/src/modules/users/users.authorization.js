@@ -108,12 +108,32 @@ export function isReservedDelegationPermission(code) {
     code.endsWith(".all_departments");
 }
 
-// CEO: unrestricted. IT Manager: the delegated application administrator,
-// may grant anything except the CEO-only IT-authority and recovery capabilities.
+// Confidential business-data authority (pay, contracts, employee documents,
+// business history, workforce exports, procurement prices). Administering
+// access is not the same as being entitled to hand out access to this data:
+// the IT Manager can't delegate it at all, so it can't reach it through a
+// proxy account or a custom role (docs/v2/DECISIONS.md V2-ADR-009).
+const CONFIDENTIAL_PREFIXES = ["compensation.", "contract.", "employee_documents.", "business_history."];
+const CONFIDENTIAL_CODES = new Set(["workforce.export", "procurement.view_prices", "procurement.pricing", "procurement.purchase"]);
+export function isConfidentialDataPermission(code) {
+  return CONFIDENTIAL_CODES.has(code) || CONFIDENTIAL_PREFIXES.some((prefix) => code.startsWith(prefix));
+}
+
+// Protected administrative authority: never delegable by anyone but the CEO.
+export function isProtectedAuthorityPermission(code) {
+  return code.startsWith("it_authority.") || code.startsWith("security.");
+}
+
+// CEO: unrestricted.
+// IT Manager (the delegated application administrator): ordinary and
+//   administrative permissions, but never protected authority and never
+//   confidential business-data authority.
 // Everyone else: only what they hold, never reserved governance authority.
 export function canDelegatePermissions(actor, codes) {
   if (actor.role === CEO_ROLE) return true;
-  if (actor.role === IT_MANAGER_ROLE) return codes.every((code) => !code.startsWith("it_authority.") && !code.startsWith("security."));
+  if (actor.role === IT_MANAGER_ROLE) {
+    return codes.every((code) => !isProtectedAuthorityPermission(code) && !isConfidentialDataPermission(code));
+  }
   return codes.every((code) => actor.permissions.has(code) && !isReservedDelegationPermission(code));
 }
 

@@ -18,10 +18,10 @@ stays open here until the owner answers.
 | P-08 | Attendance correction window and lock period | Phase 3 | Configurable; no default lock until confirmed |
 | P-09 | Minimum staffing levels per department/site | Phase 5 | Optional configuration; warnings only, never blocking |
 | P-10 | Who is the IT Manager? | Phase 2 go-live | Implemented: HR requests → CEO approves in System Administration → IT Manager Authority; or the one-time `user:bootstrap-it-manager` operator script (refuses if one exists). |
-| P-15 | How broad may the IT Manager's delegation be? | Phase 2 go-live | Implemented default: IT may grant any permission except IT authority itself, never to itself, the CEO or other IT Managers. Alternative: restrict IT to permissions it holds (then HR/CEO assign business roles). Confirm. |
+| P-15 | How broad may the IT Manager's delegation be? | Phase 2 go-live | Implemented (V2-ADR-009): ordinary and administrative permissions yes; protected authority and confidential business data (pay, contracts, employee documents, business history, workforce exports, procurement prices, field audiences) no. So roles containing those (e.g. the HR system role) are assigned by the CEO, or by holders. Confirm. |
 | P-11 | Backup retention period and destination ownership (company Dropbox / Google Drive / OneDrive account) | Phase 8 | Configurable; no live destination connected |
 | P-12 | MFA method for privileged operations | Phase 2 | Implemented: authenticator-app TOTP (RFC 6238) + 10 single-use recovery codes; no SMS. Confirm. |
-| P-16 | Make MFA mandatory for CEO/IT Manager (and others)? Rollout date and helpdesk process? | Go-live | Not activated: enrollment is optional; recovery initiation already requires the initiator's MFA. |
+| P-16 | Mandatory MFA rollout for CEO/IT Manager (target policy) | Go-live | Built and tested: set `MFA_REQUIRED_ROLES=CEO,IT_MANAGER` (no lockout; enroll-then-continue). Not enabled. Needs: rollout date, helpdesk/recovery owner, confirmation that CEO/IT have stored recovery codes. |
 | P-13 | Which statuses besides the listed ones count as "other authorized attendance statuses"? | Phase 3 | Configurable status catalogue |
 | P-14 | Should in-flight records block turning a module off? | Phase 2 | Implemented default: DISABLED is refused while a module has in-progress work (gate passes pending/outside, demands in review, IPOs purchasing, DCs being received, receipts pending, leave awaiting decision); READ_ONLY/MAINTENANCE stay allowed. Confirm or adjust. |
 

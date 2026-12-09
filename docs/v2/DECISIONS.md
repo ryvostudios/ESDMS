@@ -292,6 +292,50 @@ and recovery plan is approved (OPEN_DECISIONS P-12, P-16).
 the initiator hands the link over manually. The design already limits what
 that exposes: owner proof for MFA accounts, revoked sessions and notices.
 
+## V2-ADR-009 — Phase 2 security follow-up: delegation classes and the MFA policy
+
+**Three permission classes.**
+
+| Class | Examples | Who may grant |
+|---|---|---|
+| Protected authority | `it_authority.*`, `security.*`, and the CEO/IT_MANAGER roles themselves | CEO only (roles: CEO approval workflow / bootstrap) |
+| Confidential business data | `compensation.*`, `contract.*`, `employee_documents.*`, `business_history.*`, `workforce.export`, `procurement.view_prices/pricing/purchase`, and non-NONE field audiences | CEO; others only if they hold it (standard rule); **never the IT Manager** |
+| Ordinary and administrative | Everything else (operational modules, `users.*`, `roles.*`, `modules.*`, CMS) | CEO; IT Manager; others only what they hold and that isn't reserved |
+
+**Why the IT Manager is limited.** Administering access is not the same as
+being entitled to business data. Without this line, the IT Manager could
+create an account (a proxy) or a custom role and route pay, contract,
+document or price access to it. Every grant path goes through
+`canDelegatePermissions`: overrides, bundles, role creation/editing, role
+assignment and account creation. So no proxy route remains.
+
+**Still true:**
+- An explicit DENY wins over roles, and a CEO-authored DENY can't be changed
+  by the IT Manager.
+- CEO/IT accounts are out of the IT Manager's reach.
+- IT_MANAGER/CEO roles are invalid in ordinary assignment (400).
+- Test: `phase2-followup.test.js`.
+
+**Mandatory MFA (built, not enforced).**
+- `MFA_REQUIRED_ROLES` (e.g. `CEO,IT_MANAGER`) makes affected accounts
+  enroll before any permission-protected action (`MFA_ENROLLMENT_REQUIRED`;
+  the client redirects to `/security`).
+- It never blocks sign-in, so the policy itself can't lock anyone out.
+- Lost devices are covered by recovery codes, CEO-only reset for IT, and the
+  operator procedure for the CEO (V2-ADR-008).
+- Default empty; the production rollout needs owner approval (P-16).
+
+**TOTP review.**
+- Codes are replay-protected (stored last step); secrets are AES-256-GCM
+  with the user id as AAD.
+- RFC 6238 vectors verified; standard `otpauth://` URI.
+- Rate limits: per user on step-up and enrollment, per IP on sign-in, and
+  now **per account** on the second sign-in step (10 failures / 15 min,
+  whatever the source IP).
+
+**Interim limitation.** A manually delivered recovery link is not a
+verified owner-notification channel (X-05 stays open).
+
 ## Migration notes
 
 | Migration | Phase | Notes |

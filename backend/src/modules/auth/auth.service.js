@@ -5,6 +5,7 @@ import config from "../../config/env.js";
 import { getUserProfileById, isProfileActive } from "../../shared/users/user-profile.repository.js";
 import { withTransaction } from "../../shared/db/with-transaction.js";
 import { MFA_CHALLENGE_AUDIENCE, mfaEnabled, verifySecondFactor } from "./security.service.js";
+import { mfaEnrollmentRequired } from "../../shared/security/mfa-policy.js";
 
 // A fixed, valid Argon2id hash of an arbitrary string — never a real
 // password, never derived from any secret. Used only so a missing or
@@ -118,6 +119,7 @@ function issueSession(profile, rememberMe) {
       siteId: profile.site_id,
       employeeId: profile.employee_id,
       mustChangePassword: profile.must_change_password,
+      mfaEnrollmentRequired: mfaEnrollmentRequired(profile.role, profile.mfa_enabled),
       permissions: profile.permissions,
     },
   };

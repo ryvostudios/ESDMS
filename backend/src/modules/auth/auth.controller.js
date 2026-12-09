@@ -122,6 +122,7 @@ export const me = asyncHandler(async (req, res) => {
         siteId: req.user.siteId,
         employeeId: req.user.employeeId,
         mustChangePassword: req.user.mustChangePassword,
+        mfaEnrollmentRequired: req.user.mfaEnrollmentRequired,
         permissions: Array.from(req.user.permissions),
       },
     },

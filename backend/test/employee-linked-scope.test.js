@@ -478,7 +478,8 @@ test("/auth/me exposes the effective department without leaking HR-sensitive dat
   // called. Deriving department from the Employee must not drag HR data along.
   assert.deepEqual(
     Object.keys(profile).sort(),
-    ["departmentId", "email", "employeeId", "fullName", "id", "mustChangePassword", "permissions", "role", "siteId"],
+    // mfaEnrollmentRequired (V2-ADR-009) is a security-policy boolean, not HR data.
+    ["departmentId", "email", "employeeId", "fullName", "id", "mfaEnrollmentRequired", "mustChangePassword", "permissions", "role", "siteId"],
     "the /auth/me contract is unchanged",
   );
 

@@ -5,6 +5,7 @@ import { UnauthorizedError } from "../shared/errors/app-error.js";
 import { extractToken } from "../shared/http/extract-token.js";
 import { apiUserRateLimiter } from "./rate-limit.js";
 import { siteGateRefusal } from "../shared/modules/module-gate.js";
+import { mfaEnrollmentRequired } from "../shared/security/mfa-policy.js";
 
 // Re-exported for existing callers (e.g. auth.controller.js's logout) —
 // the implementation itself lives in shared/http/extract-token.js so
@@ -59,6 +60,7 @@ export async function authenticate(req, res, next) {
     // request parameter.
     employeeId: user.employee_id,
     mustChangePassword: user.must_change_password,
+    mfaEnrollmentRequired: mfaEnrollmentRequired(user.role, user.mfa_enabled),
     // Binds step-up claims to this exact session generation.
     sessionVersion: user.session_version,
     permissions: new Set(user.permissions),
