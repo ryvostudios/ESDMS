@@ -11,18 +11,19 @@ import { formatDate } from "../../../shared/utilities/datetime.js";
 import styles from "./MyWorkforcePage.module.css";
 import * as api from "../api.js";
 import { ProfilePhoto } from "../components/ProfilePhoto.jsx";
+import { MyLeaveTab } from "../../leave/components/MyLeaveTab.jsx";
+import { MyRotationTab } from "../../rotation/components/MyRotationTab.jsx";
 
 // ESDMS-018: each child is gated by its OWN capability, never by
-// profile.self.view as an umbrella. Documents/Rotation/Contracts/
-// Compensation self-access is identity-based on the backend (no permission
-// code exists or is required for it — see documents/rotation/contracts/
-// compensation .service.js's isSelfActor checks); only Profile and Leave
-// have an actual self permission gate.
+// profile.self.view as an umbrella. Documents/Contracts/Compensation
+// self-access is identity-based on the backend; Profile, Leave and (since V2
+// Phase 4) Rotation have an actual self permission gate. Leave and Rotation
+// render their own modules' components.
 const TAB_CONFIG = [
   { key: "Profile", allowed: (hasPermission) => hasPermission("profile.self.view") },
   { key: "Documents", allowed: () => true },
   { key: "Leave", allowed: (hasPermission) => hasPermission("leave.self.view") || hasPermission("leave.self.create") },
-  { key: "Rotation", allowed: () => true },
+  { key: "Rotation", allowed: (hasPermission) => hasPermission("rotation.self.view") },
   { key: "Contracts", allowed: () => true },
   { key: "Compensation", allowed: () => true },
 ];
@@ -122,8 +123,8 @@ export function MyWorkforcePage() {
 
       {tab === "Profile" && profile && <ProfileTab profile={profile} onChanged={load} />}
       {tab === "Documents" && <DocumentsTab />}
-      {tab === "Leave" && <LeaveTab />}
-      {tab === "Rotation" && <RotationTab />}
+      {tab === "Leave" && <MyLeaveTab />}
+      {tab === "Rotation" && <MyRotationTab />}
       {tab === "Contracts" && <ContractsTab />}
       {tab === "Compensation" && <MyCompensationTab />}
     </div>
@@ -380,133 +381,6 @@ function DocumentsTab() {
   );
 }
 
-function LeaveTab() {
-  const { hasPermission } = useAuth();
-  // ADV-P1-03: leave.self.view (own history), leave.self.create (fetch
-  // application dependencies + submit), and leave.self.cancel (cancel an
-  // own request) are independent — a view-only user must never trigger
-  // the leave-types request at all (that endpoint requires
-  // create/manage/approve — see leave.routes.js), and a coupled
-  // Promise.all previously meant that 403 broke history loading for
-  // everyone who couldn't create.
-  const canCreate = hasPermission("leave.self.create");
-  const canCancel = hasPermission("leave.self.cancel");
-
-  const [types, setTypes] = useState([]);
-  const [requests, setRequests] = useState([]);
-  const [leaveTypeId, setLeaveTypeId] = useState("");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
-  const [requestedDays, setRequestedDays] = useState(1);
-  const [reason, setReason] = useState("");
-  const [message, setMessage] = useState(null);
-  const [error, setError] = useState(null);
-
-  const load = useCallback(async () => {
-    setError(null);
-
-    try {
-      const requestsRes = await api.getMyLeave();
-      setRequests(requestsRes.data);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Unable to load your leave history.");
-    }
-
-    if (!canCreate) return;
-
-    try {
-      const typesRes = await api.listLeaveTypes();
-      setTypes(typesRes.data);
-      if (typesRes.data[0]) setLeaveTypeId((current) => current || typesRes.data[0].id);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Unable to load leave application options.");
-    }
-  }, [canCreate]);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    load();
-  }, [load]);
-
-  async function handleSubmit(event) {
-    event.preventDefault();
-    setMessage(null);
-    try {
-      await api.submitMyLeave({ leaveTypeId, startDate, endDate, requestedDays: Number(requestedDays), reason });
-      setMessage("Leave request submitted.");
-      load();
-    } catch (err) {
-      setMessage(err instanceof ApiError ? err.message : "Unable to submit leave.");
-    }
-  }
-
-  return (
-    <div>
-      {error && <ErrorState message={error} onRetry={load} />}
-
-      {canCreate && (
-        <div className={styles.section}>
-          <h3 className={styles.sectionTitle}>Apply for leave</h3>
-          {message && <p role="status" className={styles.statusMessage}>{message}</p>}
-          <form onSubmit={handleSubmit}>
-            <div className={styles.grid}>
-              <FormField label="Leave type" htmlFor="leaveType">
-                <Select id="leaveType" value={leaveTypeId} onChange={(e) => setLeaveTypeId(e.target.value)}>
-                  {types.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </Select>
-              </FormField>
-              <FormField label="Start date" htmlFor="startDate">
-                <Input id="startDate" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
-              </FormField>
-              <FormField label="End date" htmlFor="endDate">
-                <Input id="endDate" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
-              </FormField>
-              <FormField label="Days" htmlFor="requestedDays">
-                <Input id="requestedDays" type="number" min="0.5" step="0.5" value={requestedDays} onChange={(e) => setRequestedDays(e.target.value)} />
-              </FormField>
-              <FormField label="Reason" htmlFor="reason">
-                <Textarea id="reason" value={reason} onChange={(e) => setReason(e.target.value)} />
-              </FormField>
-            </div>
-            <div className={styles.formActions}>
-              <Button type="submit">Submit</Button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      <div className={styles.section}>
-        <h3 className={styles.sectionTitle}>My requests</h3>
-        {requests.length === 0 && <p className={styles.emptyText}>No leave requests yet.</p>}
-        <ul className={styles.list}>
-          {requests.map((r) => (
-            <li key={r.id} className={styles.row}>
-              <span className={styles.rowMain}>
-                <span className={styles.rowTitle}>{r.leave_type_name}</span>
-                <span className={styles.rowMeta}>
-                  {formatDate(r.start_date)} – {formatDate(r.end_date)}
-                </span>
-              </span>
-              <StatusBadge tone={statusTone(r.status)} label={r.status} />
-              {r.status === "SUBMITTED" && canCancel && (
-                <span className={styles.rowActions}>
-                  <Button variant="danger" onClick={async () => { await api.cancelMyLeave(r.id); load(); }}>
-                    Cancel
-                  </Button>
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
-  );
-}
-
 function MyCompensationTab() {
   const [current, setCurrent] = useState(undefined);
   useEffect(() => { api.getMyCompensation().then((result) => setCurrent(result.data)).catch(() => setCurrent(null)); }, []);
@@ -522,42 +396,6 @@ function MyCompensationTab() {
       ) : (
         <p className={styles.emptyText}>No current compensation record.</p>
       )}
-    </div>
-  );
-}
-
-function RotationTab() {
-  const [status, setStatus] = useState(null);
-
-  useEffect(() => {
-    api.getMyRotation().then((res) => setStatus(res.data));
-  }, []);
-
-  if (!status) return <LoadingState />;
-
-  return (
-    <div>
-      <div className={styles.section}>
-        <h3 className={styles.sectionTitle}>Rotation status</h3>
-        <p className={styles.rowMeta}>Policy: {status.policy ? `${status.policy.name} (${status.policy.work_days}/${status.policy.off_days})` : "Not assigned"}</p>
-        <p className={styles.rowMeta}>Off-day balance: {status.balance}</p>
-      </div>
-
-      <div className={styles.section}>
-        <h3 className={styles.sectionTitle}>History</h3>
-        {status.ledger.length === 0 && <p className={styles.emptyText}>No rotation history yet.</p>}
-        <ul className={styles.list}>
-          {status.ledger.map((entry) => (
-            <li key={entry.id} className={styles.row}>
-              <span className={styles.rowMain}>
-                <span className={styles.rowTitle}>{entry.entry_type}</span>
-                <span className={styles.rowMeta}>{formatDate(entry.effective_date)}</span>
-              </span>
-              <span className={styles.rowTitle}>{entry.days > 0 ? `+${entry.days}` : entry.days}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
     </div>
   );
 }

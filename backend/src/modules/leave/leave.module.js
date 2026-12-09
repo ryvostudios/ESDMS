@@ -14,8 +14,8 @@ export default Object.freeze({
   apiPrefixes: ["/leave-types", "/employees/:id/leave", "/me/leave", "/leave"],
   permissionPrefixes: ["leave."],
   navigation: [
-    { label: "Leave & Rotation", path: "/workforce/requests" },
-    { label: "Leave review", path: "/workforce/leave-review" },
+    { label: "Leave Review", path: "/workforce/leave-review" },
+    { label: "Leave Settings", path: "/workforce/leave-admin" },
   ],
   configuration: ["leave-types"],
   reports: [

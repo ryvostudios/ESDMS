@@ -13,7 +13,7 @@ export default Object.freeze({
   siteScoped: true,
   apiPrefixes: ["/rotation-policies", "/employees/:id/rotation", "/me/rotation", "/rotation"],
   permissionPrefixes: ["rotation."],
-  navigation: [{ label: "Rotation", path: "/workforce/entitlements" }],
+  navigation: [{ label: "Rotation", path: "/workforce/rotation" }],
   configuration: ["rotation-policies"],
   reports: [
     { id: "rotation.balances", name: "Rotation balances" },
