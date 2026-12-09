@@ -107,6 +107,7 @@ export async function up(pgm) {
       ADD CONSTRAINT leave_requests_half_day_check CHECK (NOT half_day OR start_date = end_date),
       ADD CONSTRAINT leave_requests_um_check CHECK (review_stage = 'HR' OR assigned_reviewer_user_id IS NOT NULL);
     ALTER TABLE leave_requests DROP CONSTRAINT leave_requests_status_check;
+    ALTER TABLE leave_requests ALTER COLUMN status TYPE varchar(24);
     ALTER TABLE leave_requests ADD CONSTRAINT leave_requests_status_check
       CHECK (status IN ('SUBMITTED','INFO_REQUESTED','APPROVED','REJECTED','CANCELLATION_REQUESTED','CANCELLED'));
     -- Legacy rows keep their meaning: whole-day spans, never metered.

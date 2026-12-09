@@ -4,6 +4,7 @@ import { checkDatabaseConnection } from "./config/database.js";
 import { startOutboxProcessor } from "./shared/notifications/outbox.processor.js";
 import { startAttendanceJobs } from "./modules/attendance/attendance.jobs.js";
 import { startRotationJobs } from "./modules/rotation/rotation.accrual.js";
+import { startLeaveJobs } from "./modules/leave/leave.jobs.js";
 
 async function startServer() {
   try {
@@ -17,6 +18,7 @@ async function startServer() {
     const stopOutboxProcessor = startOutboxProcessor();
     const stopAttendanceJobs = startAttendanceJobs();
     const stopRotationJobs = startRotationJobs();
+    const stopLeaveJobs = startLeaveJobs();
 
     function shutdown(signal) {
       console.log(`${signal} received. Shutting down.`);
@@ -24,6 +26,7 @@ async function startServer() {
       stopOutboxProcessor();
       stopAttendanceJobs();
       stopRotationJobs();
+      stopLeaveJobs();
       server.close(() => {
         process.exit(0);
       });

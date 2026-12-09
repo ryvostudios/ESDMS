@@ -79,12 +79,20 @@ test("a user with no overrides has exactly their role's permissions", async () =
       "gate_pass.submit",
       "gate_pass.view_own",
       "ipo.view",
+      // Own leave and rotation self-service (V2 Phase 4): own requests and
+      // balances only; never another employee's, never a decision.
+      "leave.self.cancel",
+      "leave.self.create",
+      "leave.self.request_cancellation",
+      "leave.self.respond",
+      "leave.self.view",
       "material_catalog.manage",
       "material_catalog.view",
       "procurement.export",
       "receiving.confirm",
       "receiving.receive",
       "receiving.view",
+      "rotation.self.view",
       "vehicle.view",
     ],
   );

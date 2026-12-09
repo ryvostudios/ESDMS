@@ -57,8 +57,10 @@ test("GATE_GUARD is restricted to verify/exit/return only", async () => {
 
   assert.deepEqual(
     [...permissions].sort(),
-    // Own-attendance self-service (V2 Phase 3) reaches only the guard's own
-    // records; operationally they still only verify/exit/return.
-    ["attendance.self.correct", "attendance.self.view", "gate_pass.exit", "gate_pass.return", "gate_pass.verify"],
+    // Own-attendance (V2 Phase 3) and own leave/rotation self-service (V2
+    // Phase 4) reach only the guard's own records; operationally they still
+    // only verify/exit/return.
+    ["attendance.self.correct", "attendance.self.view", "gate_pass.exit", "gate_pass.return", "gate_pass.verify",
+      "leave.self.cancel", "leave.self.create", "leave.self.request_cancellation", "leave.self.respond", "leave.self.view", "rotation.self.view"],
   );
 });

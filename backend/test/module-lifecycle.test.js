@@ -120,9 +120,10 @@ test("dependencies are explicit: no silent cascade, a coherent batch is accepted
   assert.equal(plan.status, 200);
   assert.equal(plan.body.data.valid, false);
 
-  // Attendance depends on Workforce. It may have draft sheets in progress
-  // (DISABLED would be refused), so it goes to MAINTENANCE in the same batch.
-  const batch = await apply(tokens.ceo, [...["workforce", "leave", "rotation"].map((id) => company(id, "DISABLED")), company("attendance", "MAINTENANCE")]);
+  // Attendance and Leave depend on Workforce. They may have work in progress
+  // (draft sheets; requests awaiting a decision — DISABLED would be refused),
+  // so they go to MAINTENANCE in the same batch.
+  const batch = await apply(tokens.ceo, [...["workforce", "rotation"].map((id) => company(id, "DISABLED")), company("attendance", "MAINTENANCE"), company("leave", "MAINTENANCE")]);
   assert.equal(batch.status, 200, JSON.stringify(batch.body));
   assert.equal((await call(tokens.hr, "GET", "/employees")).status, 503);
   assert.equal((await call(tokens.hr, "GET", "/leave-types")).status, 503);

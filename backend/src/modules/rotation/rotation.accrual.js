@@ -1,6 +1,7 @@
 import pool from "../../config/database.js";
 import { withTransaction } from "../../shared/db/with-transaction.js";
 import { addDays, balance, expiryFor, insertLot, lockLedger, lots, reverseOrFlag } from "../../shared/entitlements/ledger.js";
+import { remindExpiring } from "../../shared/entitlements/reminders.js";
 import { logServerError } from "../../shared/logging/safe-logger.js";
 import { effectiveStates } from "../../shared/modules/module-registry.js";
 import { restrictedStateRows } from "../../shared/modules/module-state.repository.js";
@@ -146,7 +147,14 @@ export async function lastAccrualRun(executor = pool) {
 }
 
 export function startRotationJobs(intervalMs = 5 * 60_000) {
-  const run = () => runAccrual().catch((error) => logServerError(error, undefined, { operation: "rotation.accrual" }));
+  const run = async () => {
+    try {
+      const result = await runAccrual();
+      if (!result.skipped) await remindExpiring("ROTATION", currentDateInAppTimezone());
+    } catch (error) {
+      logServerError(error, undefined, { operation: "rotation.accrual" });
+    }
+  };
   const timer = setInterval(run, intervalMs);
   timer.unref?.();
   return () => clearInterval(timer);

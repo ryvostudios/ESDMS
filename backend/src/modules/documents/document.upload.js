@@ -2,6 +2,7 @@ import multer from "multer";
 import { flatMultipartLimits } from "../../shared/http/multipart-limits.js";
 import { ValidationError } from "../../shared/errors/app-error.js";
 import { guardParsedBody } from "../../shared/http/text-safety.js";
+import { EXTENSION_BY_MIME, SIGNATURE_CHECKS } from "../../shared/http/file-signatures.js";
 
 // Signature-based validation, same approach as gate-pass.upload.js and
 // profile/photo.upload.js — a client-supplied Content-Type is only ever a
@@ -10,28 +11,6 @@ import { guardParsedBody } from "../../shared/http/text-safety.js";
 // documents (CV, degree, license) are commonly PDFs, unlike Gate Pass
 // evidence/profile photos which are always images.
 const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
-
-const EXTENSION_BY_MIME = {
-  "application/pdf": "pdf",
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-};
-
-const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-const PDF_SIGNATURE = Buffer.from("%PDF-", "ascii");
-
-const SIGNATURE_CHECKS = {
-  "application/pdf": (buffer) => buffer.length > 5 && buffer.subarray(0, 5).equals(PDF_SIGNATURE),
-  "image/jpeg": (buffer) =>
-    buffer.length > 4 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[buffer.length - 2] === 0xff && buffer[buffer.length - 1] === 0xd9,
-  "image/png": (buffer) => buffer.length > 16 && buffer.subarray(0, 8).equals(PNG_SIGNATURE) && buffer.toString("ascii", 12, 16) === "IHDR",
-  "image/webp": (buffer) =>
-    buffer.length > 16 &&
-    buffer.toString("ascii", 0, 4) === "RIFF" &&
-    buffer.toString("ascii", 8, 12) === "WEBP" &&
-    ["VP8 ", "VP8L", "VP8X"].includes(buffer.toString("ascii", 12, 16)),
-};
 
 const upload = multer({
   storage: multer.memoryStorage(),
