@@ -26,6 +26,7 @@ export default Object.freeze({
     { id: "leave.allocation", name: "Leave entitlement allocation" },
     { id: "leave.consumption", name: "Leave consumption" },
     { id: "leave.upcoming", name: "Upcoming approved leave and rotation" },
+    { id: "leave.expiring", name: "Upcoming leave entitlement expiry" },
     { id: "leave.opening", name: "Leave opening balances and adjustments" },
     { id: "leave.employee", name: "Employee leave history" },
   ],

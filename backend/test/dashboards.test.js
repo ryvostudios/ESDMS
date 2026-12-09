@@ -79,6 +79,8 @@ before(async () => {
 
 after(async () => {
   await pool.query("DELETE FROM module_states");
+  // Other suites require that no IT Manager exists: retire this synthetic one.
+  await pool.query("UPDATE users SET role_id = (SELECT id FROM roles WHERE name = 'EMPLOYEE'), is_active = false WHERE id = $1", [users.it]);
   await server.close();
   await pool.end();
 });

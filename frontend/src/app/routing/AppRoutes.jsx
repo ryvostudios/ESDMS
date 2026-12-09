@@ -54,6 +54,10 @@ import { LeaveAdminPage } from "../../modules/leave/pages/LeaveAdminPage.jsx";
 import { LEAVE_ADMIN_PERMISSIONS, REVIEW_PERMISSIONS } from "../../modules/leave/leave-format.js";
 import { RotationAdminPage } from "../../modules/rotation/pages/RotationAdminPage.jsx";
 import { ROTATION_ADMIN_PERMISSIONS } from "../../modules/rotation/api.js";
+import { WorkforceOverviewPage } from "../../modules/workforce-insights/pages/WorkforceOverviewPage.jsx";
+import { WorkforceCalendarPage } from "../../modules/workforce-insights/pages/WorkforceCalendarPage.jsx";
+import { WorkforceSetupPage } from "../../modules/workforce-insights/pages/WorkforceSetupPage.jsx";
+import { DashboardPage as GatePassDashboardPage } from "../../modules/gate-pass/pages/DashboardPage.jsx";
 import { NotFoundPage } from "./NotFoundPage.jsx";
 
 const GUARD_PERMISSIONS = ["gate_pass.verify", "gate_pass.exit", "gate_pass.return"];
@@ -84,6 +88,10 @@ export function AppRoutes() {
         <Route path="/workforce/leave-review" element={<PermissionRoute permissions={REVIEW_PERMISSIONS}><LeaveReviewPage /></PermissionRoute>} />
         <Route path="/workforce/leave-admin" element={<PermissionRoute permissions={LEAVE_ADMIN_PERMISSIONS}><LeaveAdminPage /></PermissionRoute>} />
         <Route path="/workforce/rotation" element={<PermissionRoute permissions={ROTATION_ADMIN_PERMISSIONS}><RotationAdminPage /></PermissionRoute>} />
+        <Route path="/workforce/overview" element={<PermissionRoute permissions={["workforce_insights.overview"]}><WorkforceOverviewPage /></PermissionRoute>} />
+        <Route path="/workforce/calendar" element={<PermissionRoute permissions={["workforce_insights.calendar"]}><WorkforceCalendarPage /></PermissionRoute>} />
+        <Route path="/workforce/setup" element={<PermissionRoute permissions={["workforce_insights.setup"]}><WorkforceSetupPage /></PermissionRoute>} />
+        <Route path="/gate-pass-dashboard" element={<PermissionRoute permissions={["gate_pass.view_own", "gate_pass.view_site"]}><GatePassDashboardPage /></PermissionRoute>} />
         <Route path="/attendance/me" element={<PermissionRoute permissions={["attendance.self.view"]}><MyAttendancePage /></PermissionRoute>} />
         <Route path="/workforce" element={<PermissionRoute permissions={["employees.view"]}><WorkforceDashboardPage /></PermissionRoute>} />
 

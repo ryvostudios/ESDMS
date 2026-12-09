@@ -23,6 +23,10 @@ export default Object.freeze({
       path: "/gate-passes"
     },
     {
+      label: "Gate Pass Dashboard",
+      path: "/gate-pass-dashboard"
+    },
+    {
       label: "Gate Approvals",
       path: "/approvals"
     },
@@ -43,8 +47,8 @@ export default Object.freeze({
     sql: "SELECT count(*)::int AS n FROM gate_passes WHERE status IN ('PENDING_APPROVAL','APPROVED','VEHICLE_OUTSIDE') AND ($1::uuid IS NULL OR site_id = $1)"
   },
   dashboard: [
-    { id: "gate_pass.office", title: "Gate passes", permissions: ["gate_pass.view_own", "gate_pass.view_site"], scopes: ["site"], optional: true, drillDown: "/gate-passes",
-      quickActions: [{ label: "New gate pass", to: "/gate-passes/new", permissions: ["gate_pass.create"] }, { label: "Approvals", to: "/approvals", permissions: ["gate_pass.approve"] }] },
+    { id: "gate_pass.office", title: "Gate passes", permissions: ["gate_pass.view_own", "gate_pass.view_site"], scopes: ["site"], optional: true, drillDown: "/gate-pass-dashboard",
+      quickActions: [{ label: "Gate pass dashboard", to: "/gate-pass-dashboard" }, { label: "New gate pass", to: "/gate-passes/new", permissions: ["gate_pass.create"] }, { label: "Approvals", to: "/approvals", permissions: ["gate_pass.approve"] }] },
     { id: "gate_pass.guard", title: "Gate desk", permissions: ["gate_pass.verify", "gate_pass.exit", "gate_pass.return"], scopes: ["site"], drillDown: "/guard",
       quickActions: [{ label: "Verify a gate pass", to: "/guard/verify", primary: true, permissions: ["gate_pass.verify"] }, { label: "Gate desk", to: "/guard" }] },
   ],

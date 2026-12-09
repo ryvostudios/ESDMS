@@ -1,0 +1,46 @@
+.page { display: flex; flex-direction: column; gap: var(--space-3); padding-bottom: var(--space-6); }
+.header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.title { margin: 0; font-size: var(--text-2xl); }
+.subtitle { margin: 0; color: var(--color-text-muted); font-size: var(--text-sm); }
+.filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: var(--space-2); align-items: end; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: var(--space-3); align-items: start; }
+.card { padding: var(--space-4); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.cardTitle { margin: 0; font-size: var(--text-lg); }
+.kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); gap: var(--space-2); }
+.kpi { padding: var(--space-3); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); display: flex; flex-direction: column; gap: 2px; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.kpi:hover, .kpi:focus-visible { border-color: var(--color-primary); }
+.kpiStatic { cursor: default; }
+.kpiValue { font-size: var(--text-xl); font-weight: 700; font-variant-numeric: tabular-nums; }
+.kpiLabel, .meta { font-size: var(--text-sm); color: var(--color-text-muted); }
+.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.item { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); font-size: var(--text-sm); padding-bottom: var(--space-2); border-bottom: 1px solid var(--color-border); }
+.item:last-child { border-bottom: 0; }
+.notice, .warning, .error, .empty { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); font-size: var(--text-sm); }
+.notice { background: var(--color-info-bg); border: 1px solid var(--color-info-border); }
+.warning { background: var(--color-warning-bg); border: 1px solid var(--color-warning-border); }
+.error { background: var(--color-danger-bg); border: 1px solid var(--color-danger-border); }
+.empty { border: 1px dashed var(--color-border-strong); color: var(--color-text-muted); }
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.definitions { font-size: var(--text-sm); }
+.definitions dt { font-weight: 600; }
+.definitions dd { margin: 0 0 var(--space-2); color: var(--color-text-muted); }
+.tabs { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.tab { min-height: 40px; padding: 0 var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); font: inherit; font-size: var(--text-sm); cursor: pointer; color: inherit; }
+.tabActive { border-color: var(--color-primary); background: var(--color-primary-bg); }
+.tableWrap { overflow-x: auto; max-width: 100%; }
+.cal { border-collapse: separate; border-spacing: 0; font-size: var(--text-xs); }
+.cal th, .cal td { border-bottom: 1px solid var(--color-border); padding: 2px; text-align: center; min-width: 26px; }
+.cal th:first-child, .cal td:first-child { position: sticky; left: 0; background: var(--color-surface); text-align: left; min-width: 140px; max-width: 160px; z-index: 1; font-size: var(--text-sm); }
+.cell { display: block; height: 20px; border-radius: 3px; }
+.holiday { background: var(--color-info-bg); }
+.short { outline: 2px solid #c43d3d; outline-offset: -2px; }
+.pending { background: repeating-linear-gradient(45deg, #d9921a 0 3px, transparent 3px 6px); }
+.agenda { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.agendaDay { padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
+.agendaDay h3 { margin: 0 0 var(--space-1); font-size: var(--text-sm); }
+.desktopOnly { display: block; }
+.mobileOnly { display: none; }
+@media (max-width: 700px) {
+  .desktopOnly { display: none; }
+  .mobileOnly { display: block; }
+}

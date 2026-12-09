@@ -44,7 +44,11 @@ export function MyWorkforcePage() {
   const availableTabs = TAB_CONFIG.filter((t) => t.allowed(hasPermission)).map((t) => t.key);
   const profileAllowed = availableTabs.includes("Profile");
 
-  const [tab, setTab] = useState(() => availableTabs[0] || null);
+  // A homepage link may ask for a tab (?tab=Leave); only an allowed one is used.
+  const [tab, setTab] = useState(() => {
+    const requested = new URLSearchParams(window.location.search).get("tab");
+    return availableTabs.includes(requested) ? requested : availableTabs[0] || null;
+  });
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);

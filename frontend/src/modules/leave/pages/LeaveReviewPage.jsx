@@ -134,6 +134,11 @@ function ReviewDetail({ id, onChanged }) {
         </div>
       )}
       {!request.metered && <p className={styles.meta}>Not deducted from any balance.</p>}
+      {request.staffing?.length > 0 && (
+        <p className={styles.warning} role="status">
+          Staffing warning (advisory): approving leaves {request.staffing[0].scope === "department" ? "the department" : "the site"} with {request.staffing[0].available} available against a minimum of {request.staffing[0].minimum} on {request.staffing.length === 1 ? formatDate(request.staffing[0].date) : `${request.staffing.length} day(s) from ${formatDate(request.staffing[0].date)}`}. You can still approve.
+        </p>
+      )}
       {request.overlaps?.length > 0 && (
         <div className={styles.section}>
           <h4 className={styles.sectionTitle}>Overlapping requests</h4>

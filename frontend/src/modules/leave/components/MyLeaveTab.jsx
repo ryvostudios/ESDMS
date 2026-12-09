@@ -42,7 +42,14 @@ export function MyLeaveTab() {
   const [filter, setFilter] = useState("ALL");
   const [openId, setOpenId] = useState(null);
   const [withdrawId, setWithdrawId] = useState(null);
-  const [form, setForm] = useState(EMPTY_FORM);
+  // "Request leave" / "Request rotation" quick actions (?apply=LEAVE|ROTATION).
+  const [form, setForm] = useState(() => {
+    const apply = new URLSearchParams(window.location.search).get("apply");
+    return apply === "ROTATION" && canRotation ? { ...EMPTY_FORM, kind: "ROTATION" } : EMPTY_FORM;
+  });
+  useEffect(() => {
+    if (canCreate && new URLSearchParams(window.location.search).get("apply")) document.getElementById("leave-apply")?.scrollIntoView?.({ block: "start" });
+  }, [canCreate, requests]);
 
   const load = useCallback(async () => {
     setError(null);

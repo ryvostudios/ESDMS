@@ -20,6 +20,7 @@ export const LEAVE_REPORTS = [
   { key: "allocation", title: "Leave entitlement allocation" },
   { key: "consumption", title: "Leave consumption" },
   { key: "upcoming", title: "Upcoming approved leave and rotation" },
+  { key: "expiring", title: "Upcoming leave entitlement expiry" },
   { key: "opening", title: "Leave opening balances and adjustments" },
   { key: "employee", title: "My leave history", self: true },
 ];
@@ -133,6 +134,19 @@ const BUILDERS = {
       }),
     };
   },
+  async expiring(p, f, today) {
+    const { rows } = await pool.query(
+      `SELECT e.employee_code AS code, e.full_legal_name AS name, dp.name AS dept, lt.name AS type_name, x.earned_on, x.expires_on, ${REMAINING} AS remaining
+         FROM entitlement_lots x ${EMP} JOIN leave_types lt ON lt.id = x.leave_type_id
+        WHERE x.module = 'LEAVE' AND x.reversed_at IS NULL AND ${SCOPE} AND ($4::uuid IS NULL OR x.leave_type_id = $4)
+          AND x.expires_on > $5 AND x.expires_on <= $6 AND ${REMAINING} > 0
+        ORDER BY x.expires_on, e.full_legal_name`, [...p, today, f.to]);
+    return {
+      columns: [...empCols, { key: "type_name", header: "Category", width: 18 }, { key: "expires_on", header: "Expires on", date: true, fill: () => FILL.SUBMITTED },
+        { key: "days", header: "Days at risk", total: true }, { key: "earned_on", header: "Earned on", date: true }],
+      rows: rows.map((r) => ({ ...r, days: d(r.remaining) })),
+    };
+  },
   async opening(p, f) {
     const { rows } = await pool.query(
       `SELECT * FROM (
@@ -174,7 +188,7 @@ export async function buildLeaveReport(actor, key, rawQuery) {
   } else throw new ForbiddenError();
   if (key === "employee" && !params[2]) throw new ValidationError("Choose an employee for this report.");
   const from = f.from ?? `${today.slice(0, 4)}-01-01`;
-  const to = f.to ?? (key === "upcoming" ? `${Number(today.slice(0, 4)) + 1}${today.slice(4)}` : `${today.slice(0, 4)}-12-31`);
+  const to = f.to ?? (["upcoming", "expiring"].includes(key) ? `${Number(today.slice(0, 4)) + 1}${today.slice(4)}` : `${today.slice(0, 4)}-12-31`);
   if (from > to) throw new ValidationError("The start date must be on or before the end date.");
   const built = await BUILDERS[key](params, { ...f, kind: f.kind ?? null, status: f.status ?? null, from, to }, today);
   const workbook = new ExcelJS.Workbook();

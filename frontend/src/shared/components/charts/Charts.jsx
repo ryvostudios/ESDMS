@@ -26,7 +26,9 @@ export function DonutChart({ segments, caption, centerLabel = "employees" }) {
   if (!total) return <p className={styles.empty}>{caption ? `${caption}: ` : ""}no employees in this selection.</p>;
   const r = 52;
   const c = 2 * Math.PI * r;
-  let offset = 0;
+  // Arc start offsets, computed up front (no mutation during render).
+  const arcs = segments.filter((s) => s.value).map((s, i, list) => ({ ...s, len: (s.value / total) * c,
+    start: list.slice(0, i).reduce((sum, x) => sum + (x.value / total) * c, 0) }));
   return (
     <figure className={styles.chart} style={{ margin: 0 }}>
       <div className={styles.donutWrap}>
@@ -37,13 +39,8 @@ export function DonutChart({ segments, caption, centerLabel = "employees" }) {
             <pattern id="un" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#fff" /><rect width="2" height="6" fill="#b9c1ca" /></pattern>
           </defs>
           <circle cx="70" cy="70" r={r} fill="none" stroke="var(--color-bg)" strokeWidth="20" />
-          {segments.filter((s) => s.value).map((s) => {
-            const len = (s.value / total) * c;
-            const el = <circle key={s.key} cx="70" cy="70" r={r} fill="none" stroke={COLOR[s.key] ?? "var(--color-primary)"} strokeWidth="20"
-              strokeDasharray={`${len} ${c - len}`} strokeDashoffset={-offset} transform="rotate(-90 70 70)" />;
-            offset += len;
-            return el;
-          })}
+          {arcs.map((s) => <circle key={s.key} cx="70" cy="70" r={r} fill="none" stroke={COLOR[s.key] ?? "var(--color-primary)"} strokeWidth="20"
+            strokeDasharray={`${s.len} ${c - s.len}`} strokeDashoffset={-s.start} transform="rotate(-90 70 70)" />)}
           <text x="70" y="70" textAnchor="middle" className={styles.donutTotal}>{total}</text>
           <text x="70" y="88" textAnchor="middle" className={styles.donutLabel}>{centerLabel}</text>
         </svg>

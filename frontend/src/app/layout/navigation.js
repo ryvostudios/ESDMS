@@ -8,11 +8,11 @@ const ATTENDANCE_VIEW = ["attendance.view_department", "attendance.view_site", "
 const GUARD_PERMISSIONS = ["gate_pass.verify", "gate_pass.exit", "gate_pass.return"];
 
 // `permission` (optional) is a list of permission codes — the item shows if
-// the user holds ANY of them. Dashboard is scoped to office roles so a
-// Guard-only user (who is redirected from "/" to "/guard") doesn't see a
-// link back to a page they can't use.
+// the user holds ANY of them. Home (V2 Phase 5) is the role-aware homepage
+// for everyone; the Gate Pass office dashboard keeps its own entry.
 export const NAV_ITEMS = [
-  { label: "Dashboard", to: "/", icon: HomeIcon, end: true, permission: OFFICE_PERMISSIONS },
+  { label: "Home", to: "/", icon: HomeIcon, end: true },
+  { label: "Gate Pass Dashboard", to: "/gate-pass-dashboard", icon: TruckIcon, permission: OFFICE_PERMISSIONS },
   { label: "Gate Passes", to: "/gate-passes", icon: TruckIcon, permission: OFFICE_PERMISSIONS },
   { label: "Gate Approvals", to: "/approvals", icon: ClipboardCheckIcon, permission: ["gate_pass.approve"] },
   { label: "Gate", to: "/guard", icon: ScanIcon, end: true, permission: GUARD_PERMISSIONS },
@@ -26,6 +26,9 @@ export const NAV_ITEMS = [
   { label: "Workforce", to: "/workforce", icon: HomeIcon, end: true, permission: ["employees.view"] },
   { label: "Attendance", to: "/attendance", icon: ClipboardCheckIcon, end: true, permission: ATTENDANCE_VIEW },
   { label: "Employees", to: "/workforce/employees", icon: ClipboardCheckIcon, permission: ["employees.view"] },
+  { label: "Workforce Overview", to: "/workforce/overview", icon: ClipboardCheckIcon, permission: ["workforce_insights.overview"] },
+  { label: "Workforce Calendar", to: "/workforce/calendar", icon: ClipboardCheckIcon, permission: ["workforce_insights.calendar"] },
+  { label: "Workforce Setup", to: "/workforce/setup", icon: ClipboardCheckIcon, permission: ["workforce_insights.setup"] },
   { label: "Leave Review", to: "/workforce/leave-review", icon: ClipboardCheckIcon, permission: ["leave.review", "leave.review_department", "leave.approve", "leave.review_transferred"] },
   { label: "Leave Settings", to: "/workforce/leave-admin", icon: ClipboardCheckIcon, permission: ["leave.manage", "leave.allocate", "leave.opening_balance.manage", "leave.adjust", "leave.export"] },
   { label: "Rotation", to: "/workforce/rotation", icon: ClipboardCheckIcon, permission: ["rotation.manage", "rotation.view", "rotation.assign", "rotation.opening_balance.manage", "rotation.adjust", "rotation.export"] },
