@@ -5,8 +5,8 @@ _Update this file at every checkpoint. Keep it short._
 | | |
 |---|---|
 | Active branch | `feature/esdms-v2-platform` (from `main` @ `03552e0`) |
-| Completed | Phase 0 (`b8b6b4d`), Phase 1 (`da4d56c`), 2A/2B (`67bbfa9`, `e1ccb9c`), 2C (`c8c5253`), 2D (`07b1d0a`), 2E MFA/step-up/recovery (see `git log`) |
-| In progress | Phase 2F — IT Administration overview, maintenance notice; then 2G verification |
+| Completed | Phase 0 (`b8b6b4d`), Phase 1 (`da4d56c`), Phase 2 complete: 2A/2B (`67bbfa9`, `e1ccb9c`), 2C (`c8c5253`), 2D (`07b1d0a`), 2E (`b2fe8c2`), 2F/2G (see `git log`) |
+| In progress | Nothing. Phase 3 (Attendance) waits for owner go-ahead |
 | Push status | **Not pushed**: blocked by X-07 (Render settings unverified) |
 | Last updated | 2026-12-09 |
 
@@ -102,6 +102,25 @@ _Update this file at every checkpoint. Keep it short._
   password + code, then the module change retried; two-step sign-in;
   `/recover` invalid link.
 
+## Phase 2F/2G results
+
+- **System Overview** (IT dashboard), with real values only. Backups are
+  reported as not implemented, and storage connectivity is labelled as not
+  verified.
+- **Maintenance notice:** migration `1787443000000_maintenance-notice`. It's
+  shown in the app shell and on sign-in.
+- **IT Administration Center areas** (in the existing System
+  Administration): Overview, Organization, Users & Access, Roles &
+  Permissions, IT Manager Authority, Password Recovery & MFA, Permission
+  Catalog, Workforce Configuration, Branding, Application Content (including
+  the maintenance notice), Integrations, Module Management, Audit Center,
+  System. Personal **Security** settings live at `/security`.
+- **Deferred, with no fake controls:** theme colours, navigation ordering,
+  notification and PDF template editors, a help-content editor. Module
+  visibility is already handled by Module Management.
+- **2G:** verification matrix in `TESTING.md`. Every required check maps to
+  a passing test or a browser check.
+
 ## Baseline follow-up
 
 - **unzipper:** it's loaded at exceljs import but never exercised, because
@@ -142,12 +161,13 @@ _Update this file at every checkpoint. Keep it short._
 
 ## Exact next action
 
-- **Phase 2F, IT Administration Center:**
-  - a System overview area with real values only: revision, readiness,
-    migration level, storage provider, outbox pending/failed/uncertain,
-    module state counts, recent security events, warnings (no IT Manager,
-    CEO/IT without MFA, MFA key missing, backups not implemented);
-  - a company-wide maintenance notice banner (CMS content key);
-  - navigation ordering stays deferred (module visibility already covers
-    hiding).
-- **Phase 2G:** full verification and the Phase 2 report.
+1. **Owner:** resolve X-07 (Render deploy settings), so the branch can be
+   pushed with the authorized `ryvostudios` account and a draft PR opened.
+   Then confirm P-14, P-15 and P-16.
+2. **Development:** Phase 3, Attendance, after go-ahead.
+   - Read `docs/v2/MASTER_SPEC.md` §7 first.
+   - Register `attendance` as an implemented module: remove it from
+     `PLANNED` and add a manifest.
+   - Add `attendance.*` permissions to the Admin Lead template only once the
+     features exist.
+   - Policy decisions P-07, P-08 and P-13 are needed first.

@@ -3,7 +3,7 @@ import { apiClient } from '../../core/api/client.js';
 const DEFAULTS = {
   'company.display_name':'E-Set Digital Management System','company.short_name':'E-Set DMS',
   'login.heading':'Sign in','login.help':'Use your E-Set account to continue.',
-  'dashboard.announcement':'','support.help':'',
+  'dashboard.announcement':'','support.help':'','maintenance.notice':'',
 };
 export function usePublicContent() {
   const [content,setContent] = useState(DEFAULTS);

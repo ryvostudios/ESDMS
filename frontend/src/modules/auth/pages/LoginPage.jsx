@@ -132,6 +132,7 @@ export function LoginPage() {
           </div>
 
           <AppStatusBanner />
+          {content['maintenance.notice'] && <p className="maintenance-notice" role="status">{content['maintenance.notice']}</p>}
           {challenge ? (
             <form
               className={styles.form}

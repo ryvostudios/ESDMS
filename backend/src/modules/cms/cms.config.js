@@ -1,4 +1,5 @@
 export const AREAS = [
+  { id: 'overview', label: 'System Overview', permissions: ['cms.system.view'] },
   { id: 'organization', label: 'Organization', permissions: ['departments.manage', 'positions.manage'] },
   { id: 'users', label: 'Users & Access', permissions: ['users.view'] },
   { id: 'roles', label: 'Roles & Permissions', permissions: ['roles.view', 'roles.manage'] },
@@ -25,4 +26,5 @@ export const SETTINGS = Object.freeze({
   'login.help': { category:'content', label:'Sign-in help', description:'Public explanatory text below the sign-in heading.', max:500, min:0 },
   'dashboard.announcement': { category:'content', label:'Dashboard announcement', description:'Public company announcement displayed in the authenticated application. Do not enter confidential information.', max:1000, min:0 },
   'support.help': { category:'content', label:'Support information', description:'Public support instructions displayed in the application.', max:500, min:0 },
+  'maintenance.notice': { category:'content', label:'Maintenance notice', description:'Public, company-wide notice shown on the sign-in screen and at the top of every page (for example a planned maintenance window). Leave empty to hide it. Use Module Management to actually restrict modules.', max:300, min:0 },
 });

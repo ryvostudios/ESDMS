@@ -10,6 +10,7 @@ import * as service from './cms.service.js';
 import * as repo from './cms.repository.js';
 import { logoUpload, extractLogo, extractAppIcon } from './branding.upload.js';
 import * as modules from '../../shared/modules/modules.service.js';
+import { overview } from './overview.service.js';
 import { requireStepUp } from '../../shared/authorization/require-step-up.js';
 const router = Router();
 const reply = fn => asyncHandler(async(req,res)=>{res.set('Cache-Control','no-store');res.json({success:true,data:await fn(req)});});
@@ -51,6 +52,7 @@ router.delete('/branding/app-icon',requirePermission('cms.branding.manage'),repl
 router.get('/integrations',requirePermission('cms.integrations.view','cms.integrations.manage'),reply(()=>service.integrations()));
 router.get('/audit',requirePermission('cms.audit.view'),reply(req=>service.audit(req.user,service.parse(auditQuerySchema,req.query))));
 router.get('/system',requirePermission('cms.system.view'),reply(()=>service.systemInfo()));
+router.get('/overview',requirePermission('cms.system.view'),reply(req=>overview(req.user)));
 // Module Management: impact preview first, then an explicitly confirmed, audited, atomic change.
 router.get('/modules',requirePermission('modules.view','modules.manage'),reply(req=>modules.adminOverview(req.user)));
 router.post('/modules/plan',requirePermission('modules.manage'),reply(req=>modules.planChanges(req.user,modules.parse(modules.planSchema,req.body).changes)));

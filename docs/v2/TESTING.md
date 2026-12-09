@@ -73,4 +73,45 @@ CI never deploys.
 | Date | Branch @ commit | Backend | Frontend | Notes |
 |---|---|---|---|---|
 | 2026-12-09 | main @ 03552e0 | 893/894 on the shared Homebrew cluster (+8 role-cleanup failures caused by a dev DB on the same cluster) | 411/411, lint clean, build OK | Baseline. The remaining failure is trust auth. |
-| 2026-12-09 | feature/esdms-v2-platform (Phase 0) | see CURRENT_STATUS.md | see CURRENT_STATUS.md | Isolated SCRAM clusters |
+| 2026-12-09 | Phase 0 (`b8b6b4d`) | 894/894 | 411/411 | Isolated SCRAM clusters |
+| 2026-12-09 | Phase 1 (`da4d56c`) | 894/894 | 428/428 | PWA install/update/offline |
+| 2026-12-09 | 2A/2B (`67bbfa9`, `e1ccb9c`) | 905/905 | 434/434 | Module registry + lifecycle |
+| 2026-12-09 | 2C (`c8c5253`) | 912/912 | 436/436 | Custom roles |
+| 2026-12-09 | 2D (`07b1d0a`) | 916/916 | 438/438 | IT Manager authority |
+| 2026-12-09 | 2E (`b2fe8c2`) | 923/923 | 442/442 | MFA, step-up, recovery |
+| 2026-12-09 | 2F/2G | 925/925 (clean rerun) | 443/443 | One run under heavy parallel load (browser checks, dev API, preview) had 1 transient `pg-pool` connection timeout in `workforce-import.test.js`; the file passes alone, and the clean rerun is recorded in the commit |
+
+## Browser verification (Chrome via the Claude-in-Chrome extension; production preview build; synthetic dev data)
+
+- **Phase 1:** login install → instructions dialog; help page; 390px drawer; offline banner; the service worker cache holds no `/api/`.
+- **2B:** a blocked dependency is explained; Fleet + Gate Pass read-only; read-only notice; Add Driver refused; re-enable; audit history.
+- **2C:** an "Admin Lead" role created from its template at 500px.
+- **2D:** HR-style request → CEO approval → IT Manager listed.
+- **2E:**
+  - MFA enrollment (QR, 10 recovery codes); the step-up prompt, then the module change retried; MFA sign-in; `/recover` invalid link.
+  - **Found and fixed:** the step-up dialog stole focus.
+- **2F:**
+  - System Overview at 500px and in a 1280px iframe (3-column grid, sidebar visible, no overflow).
+  - Module Management, Roles, Password Recovery & MFA and Security pages at 1280px (no overflow, no errors).
+  - The maintenance notice appears in the app shell and on sign-in.
+- **Window sizing:** the automation window couldn't be resized below or above 500px, so desktop layouts were checked in a same-origin 1280px iframe, which applies the same CSS media queries.
+- **Not covered:** real iOS/Android/Safari devices, and the native install prompt.
+
+## Phase 2G verification matrix
+
+| Required check | Evidence |
+|---|---|
+| Gate Pass works while unrelated modules are off | `module-lifecycle.test.js`: workforce/leave/rotation disabled → gate pass created (201), catalog readable |
+| Workforce works while Gate Pass is off | `module-lifecycle.test.js`: Gate Pass in maintenance → `/employees`, `/drivers`, `/demands` 200; site-disabled Gate Pass → `/employees` not 503 |
+| Procurement and Receiving intact | Every existing procurement/IPO/DC/receiving suite passes unchanged (full backend run) |
+| Disabled modules refuse direct API calls | `module-lifecycle.test.js`: 503 `MODULE_UNAVAILABLE` with and without a session; registry test proves every business mount is gated |
+| Read-only refuses changes | `module-lifecycle.test.js`: GET 200, POST 409 `MODULE_READ_ONLY`; browser: Add Driver refused |
+| Re-enabling restores preserved records | `module-lifecycle.test.js`: the same gate pass id returns after re-enable |
+| Dependencies are handled safely | `module-lifecycle.test.js`: no silent cascade (409 + nothing applied); coherent batch accepted; procurement-chain cycle; in-progress work blocks DISABLED |
+| HR can't escalate to IT | `it-authority.test.js`: HR can't approve, can't grant `modules.manage`, can't assign IT_MANAGER (400); `custom-roles.test.js`: HR can't include `roles.manage`/`users.*`/`employees.account.*` |
+| UM can't grant beyond delegated authority | `custom-roles.test.js`: UM refused `employees.update`, `workforce.all_sites`; `company-governance-alignment.test.js` unchanged and green |
+| IT recovery can't be silent impersonation | `privileged-security.test.js`: the IT-started CEO recovery can't be completed without the CEO's own code; no endpoint reveals or sets passwords; notices + audit |
+| Existing roles and users keep their intended permissions | All pre-existing governance/workforce/gate-pass suites green. Additive grants only: CEO (modules.*, roles.*, it_authority.*, security.*), HR (roles.view, it_authority.request), UM (roles.view) |
+| Database runtime boundary intact | `db-privilege-boundary.test.js`, `readiness-serving-contract.test.js`; dev `db:release` verification after every migration |
+| Migrations on clean and upgraded databases | Clean: every test run migrates from zero. Upgraded: dev DB released after each migration (49→50→51→52→53→54); scratch-DB checks for 49→50 and 50→51 |
+| Desktop and mobile administration | Browser checks above (500px live, 1280px iframe) |

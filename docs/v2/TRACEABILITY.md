@@ -63,8 +63,8 @@ commit or doc).
 | R6.3 | Dynamic custom roles + graphical editor + delegation ceilings + DENY precedence | 2C | Done | `roles.service.js`, `RolesPanel.jsx`, `custom-roles.test.js` (7), `RolesPanel.test.jsx` (2): templates, duplication, archival, assigned users, history, preview, grouped/searchable catalog with grantable/protected reasons |
 | R6.3a | Review hardcoded role checks → capability checks | 2C | Done | Field-visibility checks → `field_audience`; company-wide/CEO-protection checks kept as documented invariants (V2-ADR-006) |
 | R6.4 | Module Management UI | 2B/2F | Done (step-up auth pending 2E) | `ModuleManagementPanel.jsx` (+ test); browser-verified at 500px |
-| R6.5 | Structured CMS extensions (theme, help, nav order, notification templates, maintenance notice…) | Partial | CMS branding/content, integrations |
-| R6.6 | IT dashboard with genuine status values | Partial | CMS System area, readiness endpoint |
+| R6.5 | Structured CMS extensions (theme, help, nav order, notification templates, maintenance notice…) | 2F | Partial | Maintenance notice done (`1787443000000_maintenance-notice`, shown in app + sign-in). Existing: branding, content, support help, integrations. Deferred: theme colours, navigation ordering, notification templates, PDF templates, help content editor (no approved requirement yet; module visibility already via Module Management) |
+| R6.6 | IT dashboard with genuine status values | 2F | Done | System Overview (`overview.service.js`, `OverviewPanel.jsx`): readiness, migration, revision, storage (unverified, said so), job queue, module counts, privileged MFA coverage, security events, warnings; backups reported as not implemented; `cms-overview.test.js` (2), `OverviewPanel.test.jsx` |
 
 ## §7 Phase 3 — Attendance
 
