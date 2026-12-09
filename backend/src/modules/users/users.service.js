@@ -9,6 +9,7 @@ import {
   listBundlePermissionCodes,
   findUserById,
   findRoleByName,
+  listActiveRoles,
   emailExists,
   insertUser,
   updateUserRoleId,
@@ -32,7 +33,8 @@ import {
   assertLockedGovernanceTarget,
   canDelegatePermissions,
   isReservedDelegationPermission,
-  ASSIGNABLE_ROLES,
+  PROTECTED_ROLES,
+  isAssignableRole,
   guardGovernanceTarget,
   guardUmCreateAuthority,
   CEO_ROLE,
@@ -76,7 +78,7 @@ async function assertDepartmentUsable(departmentId, siteId) {
 }
 
 export async function createUser(actor, input) {
-  if (!ASSIGNABLE_ROLES.includes(input.role)) throw new ForbiddenError("Role is not assignable.");
+  if (PROTECTED_ROLES.has(input.role)) throw new ForbiddenError("Role is not assignable.");
   await guardUmCreateAuthority(actor, input.role);
 
   const siteId = resolveCreateSiteId(actor, input.siteId);
@@ -85,6 +87,7 @@ export async function createUser(actor, input) {
   if (!role || !role.is_active) {
     throw new ValidationError("Invalid or inactive role.");
   }
+  if (role.site_id !== null && role.site_id !== siteId) throw new ForbiddenError("This role belongs to another site.");
 
   assertDelegablePermissions(actor, (await listRolePermissionCodes(role.id)).filter((code) => !ORDINARY_ROLE_PERMISSIONS.has(code)));
 
@@ -143,7 +146,7 @@ export async function getUser(actor, targetUserId) {
 }
 
 export async function changeUserRole(actor, targetUserId, nextRole) {
-  if (!ASSIGNABLE_ROLES.includes(nextRole)) throw new ForbiddenError("Role is not assignable.");
+  if (PROTECTED_ROLES.has(nextRole)) throw new ForbiddenError("Role is not assignable.");
   const target = await getUser(actor, targetUserId);
 
   await guardGovernanceTarget(actor, target, {
@@ -159,6 +162,7 @@ export async function changeUserRole(actor, targetUserId, nextRole) {
   if (!role || !role.is_active) {
     throw new ValidationError("Invalid or inactive role.");
   }
+  if (role.site_id !== null && role.site_id !== target.site_id) throw new ForbiddenError("This role belongs to another site.");
 
   return withGovernanceMutation(actor, targetUserId, "USER_ROLE_CHANGED", async (client) => {
     await assertLockedGovernanceTarget(client, actor, await lockUserById(client, targetUserId), nextRole);
@@ -299,10 +303,9 @@ export async function getPermissionOverview(actor, targetUserId) {
   ]);
 
   const assignableRoles = [];
-  for (const name of ASSIGNABLE_ROLES) {
-    const role = await findRoleByName(name);
-    if (role?.is_active && canDelegatePermissions(actor, (await listRolePermissionCodes(role.id)).filter((code) => !ORDINARY_ROLE_PERMISSIONS.has(code))) &&
-        (name !== UM_ROLE || actor.permissions.has(UM_MANAGE_PERMISSION))) assignableRoles.push(name);
+  for (const role of await listActiveRoles()) {
+    const codes = (await listRolePermissionCodes(role.id)).filter((code) => !ORDINARY_ROLE_PERMISSIONS.has(code));
+    if (isAssignableRole(actor, role, target.site_id, codes)) assignableRoles.push(role.name);
   }
 
   return {

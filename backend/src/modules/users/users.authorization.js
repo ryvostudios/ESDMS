@@ -6,17 +6,21 @@ import { recordGovernanceAudit } from "../../shared/audit/governance-audit.repos
 export const CEO_ROLE = "CEO";
 export const UM_ROLE = "UPPER_MANAGEMENT";
 
-// CEO is never assignable through this API — see docs/DECISIONS.md
-// ("CEO cannot be created through ordinary public/user-management API").
-export const ASSIGNABLE_ROLES = [
-  "UPPER_MANAGEMENT",
-  "HR",
-  "EMPLOYEE",
-  "ADMIN",
-  "SITE_MANAGER",
-  "TEAM_LEAD",
-  "GATE_GUARD",
-];
+// Protected roles are never assignable through the ordinary API — see
+// docs/DECISIONS.md ("CEO cannot be created through ordinary
+// public/user-management API"). Every other ACTIVE role is assignable,
+// including company-defined roles, subject to isAssignableRole() below.
+export const PROTECTED_ROLES = new Set(["CEO"]);
+
+// A role may be given to a user at targetSiteId when it is active, not
+// protected, company-wide or owned by that site, and the assigner could
+// delegate every non-ordinary permission it carries.
+export function isAssignableRole(actor, role, targetSiteId, nonOrdinaryCodes) {
+  return Boolean(role) && role.is_active && !PROTECTED_ROLES.has(role.name) &&
+    (role.site_id === null || role.site_id === targetSiteId) &&
+    (role.name !== UM_ROLE || actor.permissions.has(UM_MANAGE_PERMISSION)) &&
+    canDelegatePermissions(actor, nonOrdinaryCodes);
+}
 
 export const UM_CREATE_PERMISSION = "users.create_um";
 export const UM_MANAGE_PERMISSION = "users.manage_um";
@@ -91,6 +95,7 @@ export async function guardUmCreateAuthority(actor, requestedRole) {
 // Authority to administer access is itself CEO-delegated, not transitive.
 export function isReservedDelegationPermission(code) {
   return code === "cms.integrations.manage" || code.startsWith("users.") || code.startsWith("permission_overrides.") ||
+    code === "roles.manage" || code.startsWith("modules.") ||
     code.startsWith("employees.account.") || code.endsWith(".all_sites") ||
     code.endsWith(".all_departments");
 }

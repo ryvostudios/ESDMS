@@ -279,6 +279,7 @@ async function main() {
     // Preserve delivery settings without retaining references to removed users.
     await client.query("UPDATE cms_settings SET updated_by_user_id=NULL WHERE updated_by_user_id<>$1",[originalCeo.id]);
     await client.query("UPDATE module_states SET changed_by_user_id=NULL WHERE changed_by_user_id<>$1",[originalCeo.id]);
+    await client.query("UPDATE roles SET created_by_user_id=NULL WHERE created_by_user_id<>$1",[originalCeo.id]);
     await client.query("UPDATE document_number_settings SET updated_by_user_id=NULL WHERE updated_by_user_id<>$1",[originalCeo.id]);
 
     for (const table of TABLES_WITH_PROTECTIVE_TRIGGERS) {

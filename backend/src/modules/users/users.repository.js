@@ -14,7 +14,7 @@ export async function findUserById(id) {
 }
 
 export async function findRoleByName(name) {
-  const result = await pool.query("SELECT id, name, is_active FROM roles WHERE name = $1", [name]);
+  const result = await pool.query("SELECT id, name, is_active, site_id, is_system FROM roles WHERE name = $1", [name]);
   return result.rows[0] || null;
 }
 
@@ -202,4 +202,9 @@ export async function listBundlePermissionCodes(bundleId, executor = pool) {
     [bundleId],
   );
   return result.rows.map((row) => row.code);
+}
+
+export async function listActiveRoles(executor = pool) {
+  const result = await executor.query("SELECT id, name, is_active, site_id, is_system FROM roles WHERE is_active ORDER BY is_system DESC, name");
+  return result.rows;
 }

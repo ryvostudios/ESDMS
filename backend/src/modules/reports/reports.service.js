@@ -283,7 +283,7 @@ async function fetchCatalogRows(actor, key, siteId, filters) {
        WHERE ($1::uuid IS NULL OR e.primary_site_id=$1) ORDER BY e.employee_code,c.created_at`, [siteId]); return result.rows;
   }
   if (key === "custom-fields") {
-    const visibility = actor.role === "CEO" ? "true" : actor.role === "HR" ? "f.hr_can_view" : actor.role === "UPPER_MANAGEMENT" ? "f.management_can_view" : "false";
+    const visibility = actor.fieldAudience === "ALL" ? "true" : actor.fieldAudience === "HR" ? "f.hr_can_view" : actor.fieldAudience === "MANAGEMENT" ? "f.management_can_view" : "false";
     const result = await pool.query(
       `SELECT e.employee_code AS "Employee ID", e.full_legal_name AS "Full Legal Name", s.name AS "Section", f.label AS "Field", v.value::text AS "Value"
        FROM employee_custom_field_values v JOIN employees e ON e.id=v.employee_id JOIN employee_custom_fields f ON f.id=v.field_id

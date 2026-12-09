@@ -12,11 +12,13 @@ export default Object.freeze({
   ],
   siteScoped: false,
   apiPrefixes: [
-    "/users"
+    "/users",
+    "/roles"
   ],
   permissionPrefixes: [
     "users.",
-    "permission_overrides."
+    "permission_overrides.",
+    "roles."
   ],
   navigation: [
     {
@@ -25,7 +27,8 @@ export default Object.freeze({
     }
   ],
   configuration: [
-    "users"
+    "users",
+    "roles"
   ],
   reports: [],
   notifications: {

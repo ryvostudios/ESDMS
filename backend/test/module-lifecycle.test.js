@@ -56,7 +56,7 @@ test("registry: every permission belongs to exactly one module and every busines
   }
   const source = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
   const mounts = [...source.matchAll(/app\.use\("\/api\/v1([^"]*)",\s*(moduleGate\("([a-z_]+)"\),\s*)?/g)];
-  const coreMounts = new Set(["/health", "/auth", "/cms", "/departments", "/users", "/positions", "/notifications", "/modules"]);
+  const coreMounts = new Set(["/health", "/auth", "/cms", "/departments", "/users", "/roles", "/positions", "/notifications", "/modules"]);
   for (const [, prefix, , gatedBy] of mounts) {
     if (coreMounts.has(prefix)) continue;
     assert.ok(gatedBy, `${prefix} must be gated by moduleGate()`);

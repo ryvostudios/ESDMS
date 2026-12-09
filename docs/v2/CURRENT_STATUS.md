@@ -5,8 +5,8 @@ _Update this file at every checkpoint. Keep it short._
 | | |
 |---|---|
 | Active branch | `feature/esdms-v2-platform` (from `main` @ `03552e0`) |
-| Completed | Phase 0 (`b8b6b4d`), Phase 1 (`da4d56c`), Phase 2A+2B module registry and lifecycle (see `git log`) |
-| In progress | Phase 2C — dynamic roles and permission management |
+| Completed | Phase 0 (`b8b6b4d`), Phase 1 (`da4d56c`), 2A/2B (`67bbfa9`, `e1ccb9c`), 2C dynamic roles (see `git log`) |
+| In progress | Phase 2D — protected IT Manager authority |
 | Push status | **Not pushed**: blocked by X-07 (Render settings unverified) |
 | Last updated | 2026-12-09 |
 
@@ -40,6 +40,25 @@ _Update this file at every checkpoint. Keep it short._
   - Drivers showed the read-only notice, and Add Driver was refused with a
     clear message.
   - Re-enabling worked, and all four changes appear in the audit history.
+
+## Phase 2C results (dynamic roles)
+
+- **Migration** `1787440000000_custom-roles`: the 8 existing roles become
+  protected read-only system roles, plus field audience, site ownership and
+  audit actions. Verified on a clean database and an upgraded one (50 → 51).
+- **Roles & Permissions** area in System Administration:
+  - list, search, templates, duplicate, archive/restore;
+  - grouped and searchable checklist with "select all I can grant", where
+    non-grantable and protected permissions show their reason;
+  - people with the role, effective preview (DENY shown), history.
+- **Ceilings** reuse `canDelegatePermissions`. `roles.manage` is reserved and
+  CEO-delegated; `roles.view` goes to CEO, HR and UM. Defaults widen nobody.
+- **Field visibility** now follows `field_audience` instead of the HR/UM
+  role names, with an exact mapping for existing roles.
+- **Tests:** backend 912/912 (`custom-roles.test.js`: 7); frontend 436/436
+  (`RolesPanel.test.jsx`: 2).
+- **Browser (Chrome, 500px):** created "Admin Lead" from its template. It
+  appeared in the list with an audit entry.
 
 ## Baseline follow-up
 
@@ -81,11 +100,12 @@ _Update this file at every checkpoint. Keep it short._
 
 ## Exact next action
 
-Phase 2C: dynamic roles.
-- **Read first:** `roles`, `role_permissions`, capability bundles, overrides,
-  `users.authorization.js` and every hardcoded role check (45 references).
-- **Then design:**
-  - custom roles that live alongside the protected system roles;
-  - delegation ceilings: a grantor can only grant permissions they hold
-    themselves and that aren't protected;
-  - an Admin Lead template with no attendance permissions until Phase 3.
+Phase 2D: the protected IT Manager authority.
+- **Design:** a protected `IT_MANAGER` system role, plus a position flag
+  that marks the IT Manager designation.
+- **Assignment workflow:** HR proposes, and the CEO approves (or a one-time
+  bootstrap script runs) before the role is granted. Never self-approval.
+- **Authority:** `canManageCompanyWide()` and the protected-role checks
+  must include IT_MANAGER where the spec grants IT company-wide
+  administration. It must never get CEO protections or CEO scope over
+  business data.

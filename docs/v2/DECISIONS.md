@@ -135,9 +135,56 @@ CI fails on critical advisories and prints the full report for review.
   only. Company-wide changes need company-wide authority (CEO now, IT Manager
   in 2D). Other holders are limited to their own site.
 
+## V2-ADR-006 — Company-defined roles (Phase 2C)
+
+- **The 8 existing roles become read-only system roles** with unchanged
+  permissions. A trigger blocks renaming, reclassifying or deleting them.
+  Roles are archived, never deleted. To customise one, duplicate it.
+- **Field audience replaces role-name checks.** `roles.field_audience`
+  (ALL/HR/MANAGEMENT/NONE) replaces the HR / UPPER_MANAGEMENT name checks
+  that controlled custom-field and profile visibility (`profile.service`,
+  `reports.service`, `workforce-config.service`).
+  - The mapping is exact for the existing roles: CEO → ALL, HR → HR, Upper
+    Management → MANAGEMENT, the rest → NONE.
+  - A database CHECK reserves ALL for CEO.
+  - A custom role gets NONE or its editor's own audience.
+- **Role-name checks kept on purpose (genuine invariants):**
+  - CEO as company-wide scope (`workforce.authorization`,
+    `department-scope`, `supply-chain-scope`, `users.service` site checks).
+  - CEO and UM account protection (`users.authorization`).
+  - These are protected-role semantics, not capabilities, and custom roles
+    never acquire them.
+- **Ceilings reuse the existing delegation rule** (`canDelegatePermissions`):
+  a role can contain only permissions its editor holds and that aren't
+  reserved. Editing also requires that the role's *current* permissions are
+  delegable, so nobody edits a role above their authority.
+  - `roles.manage` and `modules.*` join the reserved list.
+  - `roles.view` doesn't: the full catalog is visible to HR and UM.
+- **Defaults don't widen anyone.**
+  - `roles.view` goes to CEO, HR and UM.
+  - `roles.manage` goes to the CEO only; HR/UM get it by explicit CEO
+    delegation, matching "authorized HR, UM and IT staff".
+  - A first draft granted `roles.manage` to HR and UM by default. Because it
+    is reserved, that made UM accounts administrable only by the CEO, and the
+    existing governance tests caught the change. It was corrected before
+    commit.
+- **Site ownership:** a role created below company level belongs to its
+  editor's site and is assignable only there. Company-wide roles are a
+  company-wide authority (CEO now, IT Manager in 2D).
+- **Assignment is data-driven.** It replaces `ASSIGNABLE_ROLES`: any active,
+  non-protected, site-compatible role within the assigner's ceiling.
+  Protected roles (CEO) are still invalid at validation (400), so the
+  existing contract holds.
+- **Templates are code-defined suggestions,** filtered by the viewer's
+  ceiling. Admin Lead deliberately contains no attendance capability until
+  Phase 3.
+- **Effective preview:** role ∪ individual GRANTs ∪ bundles − DENYs, the
+  same rule as `effectivePermissionExists`.
+
 ## Migration notes
 
 | Migration | Phase | Notes |
 |---|---|---|
 | `1787438000000_schema-state-search-path` | 0 | `ALTER FUNCTION … SET search_path`; metadata only, safe online, needs `db:release` |
+| `1787440000000_custom-roles` | 2C | `roles` gains description/is_system/field_audience/site_id/created_by/revision; system-role protection trigger; case-insensitive unique names; `roles.view` (CEO/HR/UM) and `roles.manage` (CEO); ROLE_* audit actions. No provisioning change (roles already runtime DML). Verified clean + upgraded (50 → 51). |
 | `1787439000000_module-registry` | 2A | `module_states` table (+RLS, runtime SELECT/INSERT/UPDATE via provisioning), `modules.view`/`modules.manage` (CEO), audit action `MODULE_STATE_CHANGED` and the scope-snapshot trigger function extended. Verified on a clean DB (test suite) and an upgraded DB (dev cluster `db:release`). |

@@ -60,8 +60,8 @@ commit or doc).
 |---|---|---|---|
 | R6.1 | Protected IT Manager authority; bootstrap + approval; no self-promotion; designation ≠ authority | Open | CEO bootstrap pattern (`create-ceo-user.js`), governance roles |
 | R6.2 | Privileged password recovery (step-up, MFA, reason, expiring token, forced change, session revocation, owner notice, audit, rate limit) | Open | Temp-password regeneration, session revocation, rate limiter |
-| R6.3 | Dynamic custom roles + graphical editor + delegation ceilings + DENY precedence | Partial | `roles`, `role_permissions`, capability bundles, overrides, permission metadata (display_name/category/help_text) |
-| R6.3a | Review hardcoded role checks → capability checks | Open | — |
+| R6.3 | Dynamic custom roles + graphical editor + delegation ceilings + DENY precedence | 2C | Done | `roles.service.js`, `RolesPanel.jsx`, `custom-roles.test.js` (7), `RolesPanel.test.jsx` (2): templates, duplication, archival, assigned users, history, preview, grouped/searchable catalog with grantable/protected reasons |
+| R6.3a | Review hardcoded role checks → capability checks | 2C | Done | Field-visibility checks → `field_audience`; company-wide/CEO-protection checks kept as documented invariants (V2-ADR-006) |
 | R6.4 | Module Management UI | 2B/2F | Done (step-up auth pending 2E) | `ModuleManagementPanel.jsx` (+ test); browser-verified at 500px |
 | R6.5 | Structured CMS extensions (theme, help, nav order, notification templates, maintenance notice…) | Partial | CMS branding/content, integrations |
 | R6.6 | IT dashboard with genuine status values | Partial | CMS System area, readiness endpoint |
@@ -70,7 +70,7 @@ commit or doc).
 
 | ID | Requirement | Status | Existing basis |
 |---|---|---|---|
-| R7.1 | Admin Lead role template; site-scoped marking | Open | — |
+| R7.1 | Admin Lead role template; site-scoped marking | 2C/3 | Partial | Template exists without attendance permissions (`role-templates.js`); marking is Phase 3 |
 | R7.2 | Daily checklist UI (filters, bulk, draft/submit, completion) | Open | — |
 | R7.3 | Status catalogue linked to leave types; scheduled vs actual; discrepancies flagged | Open | `leave_types`, rotation ledger |
 | R7.4 | Employment dates, site assignment, transfers | Partial | `employment_assignments`, `temporary_assignments` |

@@ -39,9 +39,9 @@ function assertWritable(actor, employee) {
 
 function canViewCustomField(actor, field, self) {
   if (self) return field.employee_can_view;
-  if (actor.role === "CEO") return true;
-  if (actor.role === "HR") return field.hr_can_view;
-  if (actor.role === "UPPER_MANAGEMENT") return field.management_can_view;
+  if (actor.fieldAudience === "ALL") return true;
+  if (actor.fieldAudience === "HR") return field.hr_can_view;
+  if (actor.fieldAudience === "MANAGEMENT") return field.management_can_view;
   return false;
 }
 
@@ -153,7 +153,7 @@ export async function setCustomFieldValue(actor, employeeId, fieldId, rawValue) 
 
   const canEdit = self
     ? actor.permissions.has("profile.self.edit") && field.employee_can_edit
-    : actor.permissions.has("employees.update") && (actor.role === "CEO" || (actor.role === "HR" && field.hr_can_edit));
+    : actor.permissions.has("employees.update") && (actor.fieldAudience === "ALL" || (actor.fieldAudience === "HR" && field.hr_can_edit));
   if (!canEdit) throw new ForbiddenError("You cannot edit this field.");
 
   const value = validateCustomFieldValue(field, rawValue);

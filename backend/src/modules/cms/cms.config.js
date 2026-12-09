@@ -1,6 +1,7 @@
 export const AREAS = [
   { id: 'organization', label: 'Organization', permissions: ['departments.manage', 'positions.manage'] },
   { id: 'users', label: 'Users & Access', permissions: ['users.view'] },
+  { id: 'roles', label: 'Roles & Permissions', permissions: ['roles.view', 'roles.manage'] },
   { id: 'permissions', label: 'Permission Catalog', permissions: ['cms.permissions.view', 'cms.permissions.manage'] },
   { id: 'workforce', label: 'Workforce Configuration', permissions: ['workforce.configuration.manage', 'employment_types.manage', 'rotation.manage', 'leave.manage'] },
   { id: 'branding', label: 'Branding', permissions: ['cms.branding.manage'] },

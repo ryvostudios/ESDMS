@@ -49,6 +49,8 @@ export async function authenticate(req, res, next) {
     email: user.email,
     fullName: user.full_name,
     role: user.role,
+    // Which custom/profile fields this role's holders may see (roles.field_audience).
+    fieldAudience: user.field_audience,
     departmentId: user.department_id,
     siteId: user.site_id,
     // Nullable — an Employee record may exist with no login and a login may

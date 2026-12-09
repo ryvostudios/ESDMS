@@ -37,6 +37,7 @@ import { rejectUnsupportedText } from "./shared/http/text-safety.js";
 import { ForbiddenError } from "./shared/errors/app-error.js";
 import { moduleGate } from "./shared/modules/module-gate.js";
 import moduleRoutes from "./shared/modules/modules.routes.js";
+import roleRoutes from "./modules/users/roles.routes.js";
 
 const app = express();
 
@@ -93,6 +94,7 @@ app.use("/api/v1/gate-passes", moduleGate("gate_pass"), gatePassRoutes);
 app.use("/api/v1/cms", cmsRoutes);
 app.use("/api/v1/departments", departmentRoutes);
 app.use("/api/v1/users", userRoutes);
+app.use("/api/v1/roles", roleRoutes);
 app.use("/api/v1/positions", positionRoutes);
 app.use("/api/v1/drivers", moduleGate("fleet"), driverRouter);
 app.use("/api/v1/vehicles", moduleGate("fleet"), vehicleRouter);
