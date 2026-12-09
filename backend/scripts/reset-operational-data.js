@@ -104,7 +104,7 @@ const PRESERVED_TABLES = [
   "users",
   "departments", "positions", "employment_types", "rotation_policies",
   "leave_types", "employee_document_types", "employee_profile_sections",
-  "employee_custom_fields", "cms_settings",
+  "employee_custom_fields", "cms_settings", "module_states",
   "cloud_storage_active", "cloud_storage_connections",
 ];
 
@@ -278,6 +278,7 @@ async function main() {
     await client.query("UPDATE cloud_storage_connections SET updated_by_user_id=NULL,account_id=NULL,account_label=NULL,last_success_at=NULL,last_test_at=NULL,last_error=NULL,revision=revision+1");
     // Preserve delivery settings without retaining references to removed users.
     await client.query("UPDATE cms_settings SET updated_by_user_id=NULL WHERE updated_by_user_id<>$1",[originalCeo.id]);
+    await client.query("UPDATE module_states SET changed_by_user_id=NULL WHERE changed_by_user_id<>$1",[originalCeo.id]);
     await client.query("UPDATE document_number_settings SET updated_by_user_id=NULL WHERE updated_by_user_id<>$1",[originalCeo.id]);
 
     for (const table of TABLES_WITH_PROTECTIVE_TRIGGERS) {

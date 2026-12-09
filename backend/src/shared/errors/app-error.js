@@ -42,3 +42,18 @@ export class ServiceUnavailableError extends AppError {
     super(503, "SERVICE_UNAVAILABLE", message);
   }
 }
+
+// Module lifecycle refusals are expected outcomes, not server faults: they
+// carry safe details and are not logged as errors (middleware/error-handler.js).
+export class ModuleUnavailableError extends AppError {
+  constructor(message, details) {
+    super(503, "MODULE_UNAVAILABLE", message, details);
+    this.expected = true;
+  }
+}
+
+export class ModuleReadOnlyError extends AppError {
+  constructor(message, details) {
+    super(409, "MODULE_READ_ONLY", message, details);
+  }
+}

@@ -21,16 +21,16 @@ stays open here until the owner answers.
 | P-11 | Backup retention period and destination ownership (company Dropbox / Google Drive / OneDrive account) | Phase 8 | Configurable; no live destination connected |
 | P-12 | MFA method for privileged operations (authenticator-app TOTP proposed) | Phase 2 | TOTP (RFC 6238), no SMS. Confirm before go-live. |
 | P-13 | Which statuses besides the listed ones count as "other authorized attendance statuses"? | Phase 3 | Configurable status catalogue |
-| P-14 | Should Procurement in-flight records block disabling Procurement/IPO/DC/Receiving, or force read-only? | Phase 2 | Default: such modules can only go to read-only while operations are outstanding |
+| P-14 | Should in-flight records block turning a module off? | Phase 2 | Implemented default: DISABLED is refused while a module has in-progress work (gate passes pending/outside, demands in review, IPOs purchasing, DCs being received, receipts pending, leave awaiting decision); READ_ONLY/MAINTENANCE stay allowed. Confirm or adjust. |
 
 ## B. External prerequisites (not available to the developer)
 
 | ID | Prerequisite | Blocks |
 |---|---|---|
-| X-01 | Push access to `ryvostudios/ESDMS` for the account doing development. `ashar-codes` is read-only; the locally signed-in `ryvostudios` account has admin. | Pushing branches and opening the PR |
-| X-02 | Owner decision on repository visibility: it is **public**, and holds internal architecture, security design and runbooks (no secrets found). | — (report only) |
+| X-01 | Push identity: owner authorized the local `ryvostudios` account (2026-12-09). | Resolved, but pushing is still held by X-07 |
+| X-02 | Repository is **public**. Recommendation in CURRENT_STATUS.md → "Making the repository private". | Owner action |
 | X-03 | Company Dropbox / Google Drive / Microsoft OneDrive OAuth apps and company accounts | Live backup verification |
 | X-04 | Hosting scheduler for weekly backups (Render cron job or external scheduler; Render free web services sleep) | Reliable automatic backups |
 | X-05 | A verified channel for security notifications to account owners (email provider not configured; WhatsApp simulated) | Out-of-band notice of privileged password resets |
 | X-06 | Meta WhatsApp Cloud API credentials and templates | Real WhatsApp delivery (deferred, unchanged) |
-| X-07 | The Render dashboard: confirm no PR-preview or branch auto-deploy is enabled | Safe PR creation (commits carry `[skip render]` meanwhile) |
+| X-07 | **Blocking push.** Render settings could not be verified: no Render CLI/API credentials on this machine, and dashboard.render.com shows an error page in the automated browser. Needed: confirm (or give read access to confirm) that the ESDMS Render services auto-deploy only from `main`, that PR previews are off for each service, and that the Blueprint has no preview environments. `render.yaml` declares no `previews:` key. | Pushing the feature branch and opening the draft PR |

@@ -219,3 +219,36 @@ Shared, cross-module code (auth, HTTP helpers, storage, notifications,
 error handling) lives under `backend/src/shared/` and `frontend/src/shared/`
 or `frontend/src/core/` — never duplicated per module. See
 `docs/MODULES.md` for the current module list and status.
+
+---
+
+## 12. Component Registration and Module Independence (mandatory)
+
+ESDMS is a modular monolith of independently manageable components. This is
+permanent; see `docs/v2/MODULE_REGISTRY.md`.
+
+- **Register every module.** Each business module has a trusted manifest
+  (`<name>.module.js`) imported by `backend/src/shared/modules/module-registry.js`.
+  It declares id, dependencies, API prefixes, permission prefixes,
+  navigation, configuration areas, reports, notification entity types and
+  in-progress work.
+- **Gate every route.** Mount every business route as
+  `app.use(prefix, moduleGate(id), router)`. Never mount business routes
+  without a gate, and never check module state only in the frontend.
+- **Own your permissions.** Every permission code belongs to exactly one
+  module, through its permission prefix. `test/module-lifecycle.test.js`
+  enforces both this rule and the gating rule.
+- **Disabling never deletes.** Turning a module off must never delete its
+  tables, records, documents or configuration. Queued background jobs of an
+  unavailable module wait; they are not voided.
+- **Declare real dependencies, and nothing more.** Don't make a module depend
+  on another for convenience. Disabling one module must not affect unrelated
+  modules.
+- **Cross-module interaction** goes through defined service/repository
+  interfaces. Never write another module's internal tables directly.
+- **Module definitions are code.** Never load module definitions, executable
+  code or plugins from the database or the administration UI. Only lifecycle
+  state is data.
+- **Protected platform components** stay on: authentication, access
+  governance, organization, system administration and notifications.
+

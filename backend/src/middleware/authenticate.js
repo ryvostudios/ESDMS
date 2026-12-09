@@ -4,6 +4,7 @@ import { getUserProfileById, isProfileActive } from "../shared/users/user-profil
 import { UnauthorizedError } from "../shared/errors/app-error.js";
 import { extractToken } from "../shared/http/extract-token.js";
 import { apiUserRateLimiter } from "./rate-limit.js";
+import { siteGateRefusal } from "../shared/modules/module-gate.js";
 
 // Re-exported for existing callers (e.g. auth.controller.js's logout) —
 // the implementation itself lives in shared/http/extract-token.js so
@@ -58,6 +59,10 @@ export async function authenticate(req, res, next) {
     mustChangePassword: user.must_change_password,
     permissions: new Set(user.permissions),
   };
+
+  // Site-specific module states queued by moduleGate() need the caller's site.
+  const moduleRefusal = siteGateRefusal(req);
+  if (moduleRefusal) return next(moduleRefusal);
 
   // ESDMS-017: the broad per-IP abuse ceiling (apiAuthenticatedIpRateLimiter)
   // is applied globally in app.js now, for every request regardless of

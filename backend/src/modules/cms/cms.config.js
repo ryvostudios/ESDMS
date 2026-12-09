@@ -7,6 +7,7 @@ export const AREAS = [
   { id: 'content', label: 'Application Content', permissions: ['cms.content.manage'] },
   { id: 'integrations', label: 'Integrations', permissions: ['cms.integrations.view','cms.integrations.manage'] },
   { id: 'audit', label: 'Audit Center', permissions: ['cms.audit.view'] },
+  { id: 'modules', label: 'Module Management', permissions: ['modules.view', 'modules.manage'] },
   { id: 'system', label: 'System', permissions: ['cms.system.view'] },
 ];
 export const SETTINGS = Object.freeze({

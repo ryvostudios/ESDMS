@@ -26,7 +26,7 @@ export function notFoundHandler(req, res) {
 // error handler.
 export function errorHandler(error, req, res, next) {
   if (error instanceof AppError) {
-    if (error.statusCode >= 500) {
+    if (error.statusCode >= 500 && !error.expected) {
       const requestId = logServerError(error, req);
       return res.status(error.statusCode).json({
         success: false,

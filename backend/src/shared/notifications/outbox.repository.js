@@ -68,7 +68,7 @@ const EXTERNAL_DELIVERY_CHANNELS = new Set(["WHATSAPP"]);
 const LEASE_MINUTES = 5;
 const MAX_ATTEMPTS = 5;
 
-export async function claimBatch(channel, limit = 20) {
+export async function claimBatch(channel, limit = 20, pausedEntityTypes = []) {
   const allowStaleReclaim = !EXTERNAL_DELIVERY_CHANNELS.has(channel);
 
   const result = await pool.query(
@@ -80,6 +80,7 @@ export async function claimBatch(channel, limit = 20) {
            status IN ('PENDING', 'FAILED')
            OR ($4 AND status = 'PROCESSING' AND locked_at < now() - interval '${LEASE_MINUTES} minutes')
          )
+         AND (entity_type IS NULL OR NOT (entity_type = ANY($5::text[])))
        ORDER BY created_at ASC
        LIMIT $3
        FOR UPDATE SKIP LOCKED
@@ -89,7 +90,7 @@ export async function claimBatch(channel, limit = 20) {
      FROM claimed
      WHERE o.id = claimed.id
      RETURNING o.*`,
-    [channel, MAX_ATTEMPTS, limit, allowStaleReclaim],
+    [channel, MAX_ATTEMPTS, limit, allowStaleReclaim, pausedEntityTypes],
   );
 
   return result.rows;

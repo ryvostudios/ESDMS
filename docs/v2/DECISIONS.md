@@ -50,9 +50,26 @@ exception is removed.
   vite-plugin-pwa → 1.1).
 
 **Accepted residual advisories (reviewed 2026-12-09):**
-- `unzipper` (high, zip-slip): pulled in by exceljs. Only exceljs's streaming
-  `WorkbookReader` uses it; ESDMS reads XLSX with `workbook.xlsx.load(buffer)`
-  (JSZip) and never extracts archives to disk. Not reachable.
+- **`unzipper`** (high, GHSA-2756-j7rr-9464, zip slip in `Extract`, ≤0.12.3).
+  Re-investigated in Phase 2:
+  - `unzipper` **is loaded into memory** when exceljs is imported, because
+    exceljs's node entry requires `WorkbookReader`.
+  - It **is never exercised**: ESDMS reads XLSX only with
+    `workbook.xlsx.load(buffer)`, which uses JSZip in memory. That covers
+    employee import (`employee-import.service.js`).
+  - The import path is also bounded: multipart byte limit, `assertBoundedZip`
+    before parsing, and row/column limits.
+  - exceljs's own streaming reader calls only `unzip.Parse()`, which streams
+    entries in memory. It never uses `Extract`, the function that writes to
+    disk and carries the vulnerability.
+  - Nothing in ESDMS calls `WorkbookReader`, `xlsx.read*` or `unzipper`.
+  - **Mitigation:** `test/xlsx-parser-reachability.test.js` fails if any
+    source starts using those APIs, and also proves `xlsx.load` calls no
+    `unzipper` function.
+  - **Not done:** an `overrides` jump to unzipper 0.12.5. exceljs pins
+    `^0.10.11`, and a cross-major override would change untested code that
+    ESDMS never calls. Revisit when exceljs ships a fixed range, or if
+    streaming import is ever needed.
 - `archiver` → `archiver-utils`/`readdir-glob`/`glob`/`minimatch` (moderate):
   glob-based file collection. ESDMS appends in-memory buffers only and passes
   no user-controlled glob patterns.
@@ -83,8 +100,44 @@ CI fails on critical advisories and prints the full report for review.
   has no offline data mode, and none was added.
 - **No dependency added.**
 
+## V2-ADR-005 — Module registry and lifecycle (Phase 2A/2B)
+
+- **Definitions are code, state is data.** Per-module manifests are collected
+  by `module-registry.js`; only lifecycle state lives in `module_states`.
+  Nothing executable is ever stored or uploaded.
+- **No row means ENABLED.** Migrating doesn't change behaviour.
+- **Enforcement is per request on the server.**
+  - `moduleGate(id)` sits in front of each router; it applies the
+    company-wide state before authentication, so public endpoints are covered
+    too.
+  - Site rows are enforced in `authenticate()` once the caller's site is
+    known.
+  - Existing sessions are affected immediately.
+- **Status codes:**
+  - READ_ONLY allows GET/HEAD/OPTIONS only (409 `MODULE_READ_ONLY`).
+  - DISABLED and MAINTENANCE return 503 `MODULE_UNAVAILABLE`, marked as
+    expected so they are not logged as server errors.
+- **Coherence over cascades.** A batch is validated as the resulting
+  configuration: ENABLED needs dependencies ENABLED, and READ_ONLY needs them
+  at least READ_ONLY. That's also how the procurement chain's real cycle is
+  handled (Demand final approval generates the IPO). The UI shows the
+  dependents; nothing is changed implicitly.
+- **DISABLED is refused while in-progress work exists.** READ_ONLY or
+  MAINTENANCE remain available, so open work is never stranded (P-14 default).
+- **Background jobs:** outbox jobs of a company-wide DISABLED/MAINTENANCE
+  module are skipped by `claimBatch` and stay PENDING. Site-level states
+  don't pause jobs, because jobs aren't site-addressed consistently.
+- **Audit:** every change is in `governance_audit_log`
+  (`MODULE_STATE_CHANGED`, scoped like configuration changes) and needs a
+  reason and explicit confirmation. Changes are serialized with an advisory
+  lock.
+- **Permissions:** new `modules.view` and `modules.manage`, granted to CEO
+  only. Company-wide changes need company-wide authority (CEO now, IT Manager
+  in 2D). Other holders are limited to their own site.
+
 ## Migration notes
 
 | Migration | Phase | Notes |
 |---|---|---|
 | `1787438000000_schema-state-search-path` | 0 | `ALTER FUNCTION … SET search_path`; metadata only, safe online, needs `db:release` |
+| `1787439000000_module-registry` | 2A | `module_states` table (+RLS, runtime SELECT/INSERT/UPDATE via provisioning), `modules.view`/`modules.manage` (CEO), audit action `MODULE_STATE_CHANGED` and the scope-snapshot trigger function extended. Verified on a clean DB (test suite) and an upgraded DB (dev cluster `db:release`). |

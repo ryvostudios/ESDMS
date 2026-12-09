@@ -219,6 +219,7 @@ test("unclassified tables and undeleted cloud objects fail closed", async () => 
   assert.equal(await count("gate_pass_files"),1,"refusal retains the owning metadata");
   fs.unlinkSync(path.join(storageRoot,"reset-fixture.pdf"));
   await target.query("UPDATE cms_settings SET updated_by_user_id=(SELECT id FROM users WHERE email='demo-lead@test.eset.local') WHERE key='login.heading'");
+  await target.query("INSERT INTO module_states (module_id, state, reason, changed_by_user_id) VALUES ('hse_test_module', 'READ_ONLY', 'reset fixture', (SELECT id FROM users WHERE email='demo-lead@test.eset.local'))");
 });
 
 test("the reset clears operational data, preserves the security model, and keeps the permanent original CEO", async () => {
@@ -248,6 +249,8 @@ test("the reset clears operational data, preserves the security model, and keeps
   for (const table of ["roles", "permissions", "role_permissions", "permission_bundles", "units_of_measure", "departments", "positions", "cms_settings"]) {
     assert.ok((await count(table)) > 0, `${table} must be preserved`);
   }
+  const moduleConfig = await target.query("SELECT state, changed_by_user_id FROM module_states WHERE module_id = 'hse_test_module'");
+  assert.deepEqual(moduleConfig.rows, [{ state: "READ_ONLY", changed_by_user_id: null }], "module configuration is kept; its QA actor is cleared");
 
   const remainingUsers = await target.query(
     `SELECT u.id, u.email, u.password_hash, u.full_name, u.role_id, u.is_active,
@@ -311,7 +314,7 @@ test("post-reset release verification, restricted-runtime CEO login and readines
   const result=JSON.parse(smoke.stdout.trim().split("\n").at(-1));
   assert.equal(result.loginStatus,200); assert.equal(result.meStatus,200);
   assert.equal(result.invalidLoginStatus,401); assert.equal(result.readinessStatus,200);
-  assert.equal(result.appliedMigrationCount,49); assert.equal(result.runtimeProvisioningCompatible,true);
+  assert.equal(result.appliedMigrationCount,50); assert.equal(result.runtimeProvisioningCompatible,true);
   const cms=spawnSync(process.execPath,["--input-type=module","-e",`
     import app from './src/app.js'; import pool from './src/config/database.js';
     const server=app.listen(0,'127.0.0.1'); await new Promise(r=>server.once('listening',r));

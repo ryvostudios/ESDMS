@@ -4,6 +4,7 @@ import { storageService, StorageTimeoutError } from "../storage/storage-service.
 import { claimBatch, markDelivered, markFailed, reconcileStaleExternalDeliveries } from "./outbox.repository.js";
 import { logServerError } from "../logging/safe-logger.js";
 import { AppError } from "../errors/app-error.js";
+import { pausedEntityTypes } from "../modules/module-gate.js";
 
 const MAX_PERSISTED_FAILURE_LENGTH = 300;
 
@@ -56,7 +57,8 @@ const BATCH_SIZE = 20;
 // delivered, or throws to record a failed attempt.
 async function drain(channel, processItem) {
   for (;;) {
-    const claimed = await claimBatch(channel, BATCH_SIZE);
+    // Jobs of a disabled/maintenance module wait in the queue (module-gate.js).
+    const claimed = await claimBatch(channel, BATCH_SIZE, await pausedEntityTypes(pool));
 
     for (const item of claimed) {
       try {

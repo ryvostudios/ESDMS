@@ -166,7 +166,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
 TO esdms_runtime;
 
 GRANT SELECT, UPDATE ON TABLE public.cms_settings, public.cloud_storage_connections, public.cloud_storage_active TO esdms_runtime;
-GRANT SELECT, INSERT, UPDATE ON TABLE public.cloud_storage_objects TO esdms_runtime;
+-- Module lifecycle rows are updated in place on re-enable, never deleted.
+GRANT SELECT, INSERT, UPDATE ON TABLE public.cloud_storage_objects, public.module_states TO esdms_runtime;
 
 -- Capability definitions are migration-owned reference data. Runtime may
 -- read them but never rewrite bundle membership. Assignment provenance is
@@ -308,6 +309,7 @@ ALTER TABLE public.cloud_storage_active ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.cloud_storage_oauth_states ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.cloud_storage_objects ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.cms_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.module_states ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.departments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.document_number_counters ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.document_number_settings ENABLE ROW LEVEL SECURITY;
@@ -383,6 +385,7 @@ BEGIN
     'delivery_challan_lines',
     'delivery_challans',
     'cms_settings',
+    'module_states',
     'cloud_storage_connections',
     'cloud_storage_active',
     'cloud_storage_oauth_states',
@@ -588,6 +591,7 @@ expected_privileges(table_name, privilege_type) AS (
     ('cloud_storage_active', 'SELECT'), ('cloud_storage_active', 'UPDATE'),
     ('cloud_storage_oauth_states', 'SELECT'), ('cloud_storage_oauth_states', 'INSERT'), ('cloud_storage_oauth_states', 'DELETE'),
     ('cloud_storage_objects', 'SELECT'), ('cloud_storage_objects', 'INSERT'), ('cloud_storage_objects', 'UPDATE'),
+    ('module_states', 'SELECT'), ('module_states', 'INSERT'), ('module_states', 'UPDATE'),
     ('cms_settings', 'SELECT'),
     ('cms_settings', 'UPDATE'),
     ('permission_bundles', 'SELECT'),

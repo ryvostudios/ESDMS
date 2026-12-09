@@ -5,71 +5,87 @@ _Update this file at every checkpoint. Keep it short._
 | | |
 |---|---|
 | Active branch | `feature/esdms-v2-platform` (from `main` @ `03552e0`) |
-| Latest completed phase | **Phase 1** — PWA install experience (Phase 0 committed as `b8b6b4d`) |
-| In progress | Phase 2 — module registry, dynamic roles, IT Administration Center |
+| Completed | Phase 0 (`b8b6b4d`), Phase 1 (`da4d56c`), Phase 2A+2B module registry and lifecycle (see `git log`) |
+| In progress | Phase 2C — dynamic roles and permission management |
+| Push status | **Not pushed**: blocked by X-07 (Render settings unverified) |
 | Last updated | 2026-12-09 |
 
-## Phase 0 results
+## Phase 2A/2B results (module registry and lifecycle)
 
-- **Isolated PostgreSQL:** SCRAM clusters `test` (port 55432) and `dev`
-  (55433) via `ops/local-postgres/cluster.sh`. The test runner refuses
-  clusters that host non-test databases.
-- **Baseline explained:** the 893/894 failure was the shared Homebrew
-  cluster's trust authentication (any password logs in). There were also 8
-  role-cleanup failures when a dev DB shared the test cluster. No test was
-  changed.
-- **Backend:** 894/894 pass on the isolated cluster, at baseline and again
-  after the migration and dependency updates.
-- **Dev DB:** `db:release` run against the isolated dev cluster;
-  `/api/v1/health` is ok and `/api/v1/health/ready` is `ready` with every
-  runtime-boundary check true.
-- **Dependencies:** `npm audit fix` (no `--force`), and multer 2.5.0 / sharp
-  0.35.6. The residual advisories are accepted with reasons (V2-ADR-003).
-- **Migration** `1787438000000_schema-state-search-path`
-  (DEFERRED_WORK #7): `pg_temp` is now last. The expected level is 49.
-- **Docs:** ARCHITECTURE §13, MODULES §2/§6 and the README tree corrected.
-- **CI:** `.github/workflows/ci.yml` (backend with a private postgres:17,
-  frontend tests/lint/build, critical-level audit). It has not run yet,
-  because nothing is pushed.
+- **Registry:** 16 implemented modules (5 of them protected platform
+  components) and 6 planned ones, each with a code-defined manifest. See
+  `MODULE_REGISTRY.md` and V2-ADR-005.
+- **Migration** `1787439000000_module-registry`:
+  - `module_states` table, `modules.view`/`modules.manage` (granted to CEO),
+    audit action `MODULE_STATE_CHANGED`.
+  - Wired into provisioning, the runtime access contract, readiness and the
+    reset tool.
+  - Verified on a clean database (test suite) and on an upgraded one
+    (49 → 50).
+- **Server enforcement** on all 32 business mounts, immediate for existing
+  sessions. Site rows are enforced too, and background jobs pause while a
+  module is unavailable.
+- **Client:** navigation hides unavailable modules and labels read-only ones;
+  module pages explain why they're unavailable.
+- **Module Management UI** in System Administration: draft a change, review
+  its impact, give a reason, confirm.
+- **Tests:**
+  - Backend: `module-lifecycle.test.js` (9) and
+    `xlsx-parser-reachability.test.js` (2).
+  - Frontend: `modules.test.jsx` (4) and `ModuleManagementPanel.test.jsx` (2).
+- **Browser (Chrome, 500px, production preview):**
+  - The update notice reloaded into the new build.
+  - Fleet alone → read-only was blocked with an explanation.
+  - Fleet + Gate Pass → read-only was applied with a reason.
+  - Drivers showed the read-only notice, and Add Driver was refused with a
+    clear message.
+  - Re-enabling worked, and all four changes appear in the audit history.
 
-## Phase 1 results
+## Baseline follow-up
 
-- **Install ESDMS** on the login page, the sidebar footer, the mobile drawer
-  (below its header), the top bar user area and a new `/help` page.
-- It uses the native `beforeinstallprompt` where the browser offers it and
-  per-platform instructions otherwise (iOS, iPadOS, Android, Chrome, Edge,
-  macOS Safari, Firefox).
-- **Offline banner**, and an **update notice** using the service worker in
-  `prompt` mode.
-- **Frontend:** 428/428 tests (17 new), lint clean, build OK.
-- **Browser check:** Chrome on a production preview build covered login
-  install → instructions, sign-in, the help page, a 390px drawer and the
-  offline banner. The service worker cache holds 0 `/api/` entries.
-- **Pending:** device QA for the native prompt path and for iOS, Android and
-  Safari.
+- **unzipper:** it's loaded at exceljs import but never exercised, because
+  XLSX import uses the in-memory JSZip path. A guard test enforces that
+  (V2-ADR-003).
+- **Isolated clusters are unchanged.** The shared Homebrew cluster was not
+  touched in Phase 2.
 
 ## Blockers
 
-1. **Push access (X-01).** The active `gh` account `ashar-codes` has read-only
-   access to `ryvostudios/ESDMS`. The `ryvostudios` account, also signed in on
-   this machine, has admin. Commits stay local until the owner confirms which
-   identity to push with (or grants `ashar-codes` write access).
-2. **Repository is public (X-02).** No secrets or real personal data found in
-   tracked files or history. It does expose internal architecture and
-   security runbooks. Owner decision; visibility not changed.
-3. **Render auto-deploy (X-07)** can't be inspected from GitHub (no webhooks,
-   deployments or environments visible). Commits carry `[skip render]`.
+1. **Push (X-07).** I couldn't verify the Render settings: no Render CLI or
+   API credentials here, and dashboard.render.com shows an error page in the
+   automated browser. Per the owner's instruction, nothing is pushed until
+   someone confirms that:
+   - each ESDMS Render service auto-deploys only from `main`;
+   - PR previews are off;
+   - the Blueprint has no preview environments.
+2. **Repository is public (X-02).** Recommendation below.
+
+## Making the repository private (recommendation; not done)
+
+1. **Before switching,** list everything that reads the repo anonymously:
+   Render services (Render's GitHub App keeps working on private repos once
+   it's granted access), any `git clone https://github.com/...` in scripts or
+   servers, and badges or links.
+2. **Grant access first.** In Render → Account → GitHub, make sure the Render
+   GitHub App is installed on `ryvostudios` with access to `ESDMS`, then
+   switch: GitHub → Settings → General → Danger Zone → Change visibility →
+   Private.
+3. **Re-verify** a manual Render deploy of `main` (or a "Sync Blueprint").
+   Forks of a public repo stay public after the switch, so check that none
+   exist (`gh api repos/ryvostudios/ESDMS/forks`).
+4. **Update access.** Add the developer accounts that need it
+   (`ashar-codes`) as collaborators with the least role that works. Enable
+   branch protection on `main`: require a PR, CI green, and no force-push.
+5. **GitHub Actions minutes:** private repos use the account's quota. CI is
+   about 10 minutes per run.
 
 ## Exact next action
 
-Phase 2, step 1: the backend module registry.
-- `backend/src/shared/modules/registry.js`: code-defined modules with id,
-  name, category, status, dependsOn, core flag and mount prefixes.
-- Migration for `module_states`, following the existing new-table pattern:
-  `provision-db-roles.sql` grants/RLS/verification,
-  `runtime-access-contract.js`, `schema-compatibility.js` and
-  `db-privilege-boundary.test.js`.
-- `moduleGate(id)` middleware mounted in `app.js` before each module router:
-  read-only allows only GET/HEAD; disabled and maintenance answer 503 with a
-  safe message; core modules can't be changed.
-- Read API plus an IT-only state-change API with audit and dependency checks.
+Phase 2C: dynamic roles.
+- **Read first:** `roles`, `role_permissions`, capability bundles, overrides,
+  `users.authorization.js` and every hardcoded role check (45 references).
+- **Then design:**
+  - custom roles that live alongside the protected system roles;
+  - delegation ceilings: a grantor can only grant permissions they hold
+    themselves and that aren't protected;
+  - an Admin Lead template with no attendance permissions until Phase 3.

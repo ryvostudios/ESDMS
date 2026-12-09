@@ -17,13 +17,13 @@ commit or doc).
 | ID | Requirement | Phase | Status | Evidence / existing basis |
 |---|---|---|---|---|
 | R3.1 | Modular monolith; module owns routes/services/repos/UI/tests | all | Existing | `backend/src/modules/*`, `frontend/src/modules/*` |
-| R3.2 | Central code-defined module registry (id, name, category, status, deps, permissions, nav, widgets, config, reports, events, site availability) | 2 | Open | — |
-| R3.3 | Lifecycle states: enabled / read-only / disabled / maintenance / not implemented | 2 | Open | — |
-| R3.4 | Backend enforcement of module state (API, jobs, notifications, reports, existing sessions) | 2 | Open | — |
-| R3.5 | Dependency-aware transitions; no silent cascade; outstanding-operation rules for the procurement chain | 2 | Open | P-14 |
-| R3.6 | Core modules (auth, authz, audit, module mgmt, recovery) can't be disabled | 2 | Open | — |
-| R3.7 | Disabling never deletes data | 2 | Open | — |
-| R3.8 | AGENTS.md + architecture docs make modularity permanent | 2 | Open | — |
+| R3.2 | Central code-defined module registry (id, name, category, status, deps, permissions, nav, widgets, config, reports, events, site availability) | 2A | Done (widgets: field reserved for Phase 5) | `*.module.js` manifests, `shared/modules/module-registry.js`, MODULE_REGISTRY.md; registry test in `module-lifecycle.test.js` |
+| R3.3 | Lifecycle states: enabled / read-only / disabled / maintenance / not implemented | 2B | Done | `module_states`, `module-gate.js`; `module-lifecycle.test.js` |
+| R3.4 | Backend enforcement of module state (API, jobs, notifications, reports, existing sessions) | 2B | Done | `moduleGate` on all 32 business mounts incl. `/reports/*`; site rows in `authenticate`; outbox `claimBatch` pause; per-request evaluation. In-app notification feed stays readable (links land on the guarded page) |
+| R3.5 | Dependency-aware transitions; no silent cascade; outstanding-operation rules for the procurement chain | 2B | Done | `dependencyProblems`, batch plan/apply, `outstandingWork` blocks DISABLED (P-14 default) |
+| R3.6 | Core modules (auth, authz, audit, module mgmt, recovery) can't be disabled | 2B | Done | `core: true` manifests; test refuses changes |
+| R3.7 | Disabling never deletes data | 2B | Done | No delete path; re-enable test restores the same record |
+| R3.8 | AGENTS.md + architecture docs make modularity permanent | 2A | Done | AGENTS.md §12, ARCHITECTURE §8 |
 
 ## §4 Phase 0
 
@@ -40,6 +40,7 @@ commit or doc).
 | R4.9 | GitHub CI | Done | `.github/workflows/ci.yml` (first run pending push) |
 | R4.10 | Verify GitHub write permission | Done (blocker found) | X-01 |
 | R4.11 | Visibility + sensitive content review | Done | X-02; no secrets found in tracked files or history |
+| R4.12 | unzipper reachability through XLSX import | Done | V2-ADR-003 (revised), `test/xlsx-parser-reachability.test.js` |
 
 ## §5 Phase 1 — PWA
 
@@ -61,7 +62,7 @@ commit or doc).
 | R6.2 | Privileged password recovery (step-up, MFA, reason, expiring token, forced change, session revocation, owner notice, audit, rate limit) | Open | Temp-password regeneration, session revocation, rate limiter |
 | R6.3 | Dynamic custom roles + graphical editor + delegation ceilings + DENY precedence | Partial | `roles`, `role_permissions`, capability bundles, overrides, permission metadata (display_name/category/help_text) |
 | R6.3a | Review hardcoded role checks → capability checks | Open | — |
-| R6.4 | Module Management UI | Open | — |
+| R6.4 | Module Management UI | 2B/2F | Done (step-up auth pending 2E) | `ModuleManagementPanel.jsx` (+ test); browser-verified at 500px |
 | R6.5 | Structured CMS extensions (theme, help, nav order, notification templates, maintenance notice…) | Partial | CMS branding/content, integrations |
 | R6.6 | IT dashboard with genuine status values | Partial | CMS System area, readiness endpoint |
 

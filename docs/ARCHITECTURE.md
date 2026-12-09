@@ -273,6 +273,15 @@ Cross-module interaction should occur through defined services/interfaces.
 
 ## 8. Module Isolation
 
+**Module registry (V2).** Every module is declared by a trusted manifest and
+gated server-side by its lifecycle state (enabled / read-only / maintenance /
+disabled; planned modules are not implemented), company-wide or per site. See
+`docs/v2/MODULE_REGISTRY.md` and AGENTS.md §12. Adding a module must not
+require changes to the application shell, the authorization engine, the
+navigation framework or the administration center beyond registering its
+manifest, gating its routes and listing its navigation items.
+
+
 Module independence is a major architectural requirement.
 
 After Gate Pass becomes stable, adding Inventory must not randomly break Gate Pass.
