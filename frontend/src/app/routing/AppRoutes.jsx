@@ -42,6 +42,13 @@ import { DiagnosticsPage } from "./DiagnosticsPage.jsx";
 import { HelpPage } from "./HelpPage.jsx";
 import { SecuritySettingsPage } from "../../modules/security/SecuritySettingsPage.jsx";
 import { RecoverPage } from "../../modules/security/RecoverPage.jsx";
+import { AttendanceSheetPage } from "../../modules/attendance/pages/AttendanceSheetPage.jsx";
+import { AttendanceOverviewPage } from "../../modules/attendance/pages/AttendanceOverviewPage.jsx";
+import { AttendanceCorrectionsPage } from "../../modules/attendance/pages/AttendanceCorrectionsPage.jsx";
+import { AttendanceSettingsPage } from "../../modules/attendance/pages/AttendanceSettingsPage.jsx";
+import { AttendanceReportsPage } from "../../modules/attendance/pages/AttendanceReportsPage.jsx";
+import { MyAttendancePage } from "../../modules/attendance/pages/MyAttendancePage.jsx";
+import { ATTENDANCE_VIEW_PERMISSIONS } from "../../modules/attendance/components/AttendanceTabs.jsx";
 import { NotFoundPage } from "./NotFoundPage.jsx";
 
 const GUARD_PERMISSIONS = ["gate_pass.verify", "gate_pass.exit", "gate_pass.return"];
@@ -64,6 +71,12 @@ export function AppRoutes() {
         <Route path="/change-password" element={<ChangePasswordPage />} />
         <Route path="/help" element={<HelpPage />} />
         <Route path="/security" element={<SecuritySettingsPage />} />
+        <Route path="/attendance" element={<PermissionRoute permissions={ATTENDANCE_VIEW_PERMISSIONS}><AttendanceSheetPage /></PermissionRoute>} />
+        <Route path="/attendance/overview" element={<PermissionRoute permissions={ATTENDANCE_VIEW_PERMISSIONS}><AttendanceOverviewPage /></PermissionRoute>} />
+        <Route path="/attendance/corrections" element={<PermissionRoute permissions={["attendance.corrections.review", "attendance.audit.view"]}><AttendanceCorrectionsPage /></PermissionRoute>} />
+        <Route path="/attendance/reports" element={<PermissionRoute permissions={["attendance.export"]}><AttendanceReportsPage /></PermissionRoute>} />
+        <Route path="/attendance/settings" element={<PermissionRoute permissions={["attendance.policy.manage", "attendance.eligibility.manage"]}><AttendanceSettingsPage /></PermissionRoute>} />
+        <Route path="/attendance/me" element={<PermissionRoute permissions={["attendance.self.view"]}><MyAttendancePage /></PermissionRoute>} />
         <Route path="/workforce" element={<PermissionRoute permissions={["employees.view"]}><WorkforceDashboardPage /></PermissionRoute>} />
 
         {/* ESDMS-018: no PermissionRoute gate — MyWorkforcePage is fully

@@ -2,6 +2,9 @@ import { CMS_PERMISSIONS } from "../../modules/cms/cms-access.js";
 import { HomeIcon, TruckIcon, ClipboardCheckIcon, ScanIcon, BoxIcon } from "../../shared/icons.jsx";
 
 const OFFICE_PERMISSIONS = ["gate_pass.view_own", "gate_pass.view_site"];
+// Mirrors modules/attendance/components/AttendanceTabs.jsx (kept local so the
+// navigation config doesn't import a page module).
+const ATTENDANCE_VIEW = ["attendance.view_department", "attendance.view_site", "attendance.view_all", "attendance.mark", "attendance.finalize", "attendance.correct", "attendance.corrections.review", "attendance.export", "attendance.audit.view", "attendance.policy.manage", "attendance.eligibility.manage"];
 const GUARD_PERMISSIONS = ["gate_pass.verify", "gate_pass.exit", "gate_pass.return"];
 
 // `permission` (optional) is a list of permission codes — the item shows if
@@ -19,7 +22,9 @@ export const NAV_ITEMS = [
   // linked Employee record; only its Profile/Leave children additionally
   // check profile.self.view/leave.self.*, inside MyWorkforcePage itself).
   { label: "My Workforce", to: "/workforce/me", icon: HomeIcon, requiresEmployee: true },
+  { label: "My Attendance", to: "/attendance/me", icon: ClipboardCheckIcon, permission: ["attendance.self.view"], requiresEmployee: true },
   { label: "Workforce", to: "/workforce", icon: HomeIcon, end: true, permission: ["employees.view"] },
+  { label: "Attendance", to: "/attendance", icon: ClipboardCheckIcon, end: true, permission: ATTENDANCE_VIEW },
   { label: "Employees", to: "/workforce/employees", icon: ClipboardCheckIcon, permission: ["employees.view"] },
   { label: "Workforce Ops", to: "/workforce/operations", icon: ClipboardCheckIcon, permission: ["leave.approve", "employee_documents.view", "rotation.adjust"] },
   { label: "Reports", to: "/workforce/reports", icon: ClipboardCheckIcon, allPermissions: ["workforce.reports.view", "workforce.export"] },
