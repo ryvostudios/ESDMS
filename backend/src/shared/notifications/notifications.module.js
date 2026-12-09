@@ -18,5 +18,8 @@ export default Object.freeze({
   reports: [],
   notifications: {
     entityTypes: []
-  }
+  },
+  dashboard: [
+    { id: "notifications.recent", title: "Recent notifications", scopes: ["self"], optional: true },
+  ],
 });

@@ -70,3 +70,30 @@ export async function employeeOn(employeeId, date, timezone, executor = pool) {
     employed: row.joining_date <= date && (row.status === "ACTIVE" || (row.separated_on !== null && row.separated_on > date)),
   };
 }
+
+// Active (employed on `date`) employees in a scope, with their placement on
+// that date. siteId NULL = every site (callers enforce scope). One query.
+export async function employeesInScope({ siteId = null, departmentId = null, employmentTypeId = null, employeeId = null, date }, timezone, executor = pool) {
+  const { rows } = await executor.query(
+    `SELECT e.id AS employee_id, e.employee_code, e.full_legal_name, e.user_id, e.primary_site_id,
+            COALESCE(temp.site_id, assign.site_id) AS site_id, s.name AS site_name,
+            COALESCE(temp.department_id, assign.department_id) AS department_id, d.name AS department_name,
+            et.employment_type_id
+       FROM employees e
+       ${PLACEMENT}
+       ${SEPARATION}
+       LEFT JOIN LATERAL (SELECT ea.employment_type_id FROM employment_assignments ea WHERE ea.employee_id = e.id AND ea.effective_date <= $2::date
+                           ORDER BY ea.effective_date DESC, ea.created_at DESC LIMIT 1) et ON true
+       LEFT JOIN sites s ON s.id = COALESCE(temp.site_id, assign.site_id)
+       LEFT JOIN departments d ON d.id = COALESCE(temp.department_id, assign.department_id)
+      WHERE e.joining_date <= $2::date
+        AND (e.status = 'ACTIVE' OR (sep.separated_on IS NOT NULL AND sep.separated_on > $2::date))
+        AND ($1::uuid IS NULL OR COALESCE(temp.site_id, assign.site_id) = $1)
+        AND ($4::uuid IS NULL OR COALESCE(temp.department_id, assign.department_id) = $4)
+        AND ($5::uuid IS NULL OR et.employment_type_id = $5)
+        AND ($6::uuid IS NULL OR e.id = $6)
+      ORDER BY e.full_legal_name, e.employee_code`,
+    [siteId, date, timezone, departmentId, employmentTypeId, employeeId],
+  );
+  return rows;
+}

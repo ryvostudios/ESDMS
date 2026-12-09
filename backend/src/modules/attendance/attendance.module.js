@@ -33,4 +33,10 @@ export default Object.freeze({
                 + (SELECT count(*) FROM attendance_correction_requests c JOIN attendance_records r ON r.id = c.record_id
                     WHERE c.status = 'PENDING' AND ($1::uuid IS NULL OR r.site_id = $1)))::int AS n`,
   },
+  dashboard: [
+    { id: "attendance.sheet-today", title: "Today's attendance sheet", permissions: ["attendance.mark", "attendance.finalize"], scopes: ["site"],
+      drillDown: "/attendance", quickActions: [{ label: "Take attendance", to: "/attendance", primary: true, permissions: ["attendance.mark"] }] },
+    { id: "attendance.my-day", title: "My attendance", permissions: ["attendance.self.view"], requiresEmployee: true, scopes: ["self"], optional: true,
+      drillDown: "/attendance/me", quickActions: [{ label: "View my attendance", to: "/attendance/me" }] },
+  ],
 });

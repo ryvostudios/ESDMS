@@ -117,6 +117,9 @@ export const RUNTIME_TABLE_PRIVILEGES = Object.freeze({
   leave_request_attachments: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
   module_event_cursors: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
   entitlement_settings: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
+  dashboard_preferences: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
+  dashboard_settings: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
+  staffing_thresholds: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
   user_mfa: DML,
   // Capability definitions are migration-owned reference data: readable by
   // the runtime, never rewritten by it.

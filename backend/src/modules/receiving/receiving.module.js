@@ -33,5 +33,9 @@ export default Object.freeze({
   outstandingWork: {
     label: "receipts awaiting handover or confirmation",
     sql: "SELECT count(*)::int AS n FROM material_receipts WHERE status IN ('AWAITING_HANDOVER','PENDING_CONFIRMATION') AND ($1::uuid IS NULL OR site_id = $1)"
-  }
+  },
+  dashboard: [
+    { id: "receiving.shortcuts", title: "Receiving", permissions: ["receiving.view", "receiving.receive"], scopes: ["site"], optional: true, drillDown: "/receiving",
+      quickActions: [{ label: "Receiving", to: "/receiving", permissions: ["receiving.view"] }] },
+  ],
 });

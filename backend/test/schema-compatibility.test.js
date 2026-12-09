@@ -10,8 +10,8 @@ import { inspectSchemaCompatibility } from "../src/shared/db/schema-compatibilit
 // produce against a live server.
 
 const HEALTHY_SCHEMA = {
-  applied_count: 56,
-  latest_applied: "1787445000000_entitlements-foundation",
+  applied_count: 57,
+  latest_applied: "1787446000000_dashboards-and-insights",
   expected_applied: true,
   cloud_storage_columns_present: true,
   cms_columns_present: true,
@@ -21,6 +21,7 @@ const HEALTHY_SCHEMA = {
   privileged_security_present: true,
   attendance_present: true,
   entitlements_present: true,
+  dashboards_present: true,
   role_field_audience_present: true,
   cms_audit_scope_trigger_present: true,
   required_column_present: true,

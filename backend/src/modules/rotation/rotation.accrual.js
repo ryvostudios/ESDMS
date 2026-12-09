@@ -49,7 +49,11 @@ export async function recomputeEmployee(employeeId, { client = null, today = cur
     const to = enrollment.ended_on && enrollment.ended_on < yesterday ? enrollment.ended_on : yesterday;
     const versions = await versionsFor(client, enrollment.policy_id);
     const facts = to >= enrollment.accrual_from ? await finalizedAttendance(employeeId, enrollment.accrual_from, to, client) : [];
-    const { cycles } = cyclesFrom(facts, versions);
+    const { cycles, progress } = cyclesFrom(facts, versions);
+    // Progress snapshot for dashboards (never used for accounting).
+    if (enrollment.ended_on === null) {
+      await client.query("UPDATE rotation_enrollments SET progress_units = $2, progress_as_of = $3 WHERE id = $1", [enrollment.id, progress, to]);
+    }
 
     const existing = (await lots(client, { employeeId, module: "ROTATION" }))
       .filter((l) => l.enrollment_id === enrollment.id && l.source_type === "ACCRUAL");

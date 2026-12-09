@@ -19,6 +19,8 @@ import documentRoutes from "./modules/documents/documents.routes.js";
 import documentReportRoutes from "./modules/documents/documents-reports.routes.js";
 import compensationRoutes from "./modules/compensation/compensation.routes.js";
 import contractRoutes from "./modules/contracts/contracts.routes.js";
+import dashboardRoutes from "./shared/dashboard/dashboard.routes.js";
+import workforceInsightsRoutes from "./modules/workforce-insights/insights.routes.js";
 import { policyRouter as rotationPolicyRoutes, statusRouter as rotationStatusRoutes, workspaceRouter as rotationWorkspaceRoutes } from "./modules/rotation/rotation.routes.js";
 import { typeRouter as leaveTypeRoutes, requestRouter as leaveRequestRoutes, approvalRouter as leaveApprovalRoutes } from "./modules/leave/leave.routes.js";
 import businessHistoryRoutes from "./modules/workforce/business-history.routes.js";
@@ -136,6 +138,8 @@ app.use("/api/v1/workforce-config", moduleGate("workforce"), workforceConfigRout
 app.use("/api/v1/attendance", moduleGate("attendance"), attendanceRoutes);
 app.use("/api/v1/notifications", notificationRoutes);
 app.use("/api/v1/modules", moduleRoutes);
+app.use("/api/v1/dashboard", dashboardRoutes);
+app.use("/api/v1/workforce-insights", moduleGate("workforce_insights"), workforceInsightsRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

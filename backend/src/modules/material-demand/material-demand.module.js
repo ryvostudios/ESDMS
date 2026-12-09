@@ -34,5 +34,9 @@ export default Object.freeze({
   outstandingWork: {
     label: "demands in review, pricing or awaiting final approval",
     sql: "SELECT count(*)::int AS n FROM material_demands WHERE status IN ('PENDING_INITIAL_REVIEW','READY_FOR_PRICING','PENDING_FINAL_APPROVAL','PRICING_REVISION_REQUIRED','READY_FOR_IPO') AND ($1::uuid IS NULL OR site_id = $1)"
-  }
+  },
+  dashboard: [
+    { id: "material_demand.shortcuts", title: "Material demands", permissions: ["demand.view", "demand.create"], scopes: ["site"], optional: true, drillDown: "/demands",
+      quickActions: [{ label: "New demand", to: "/demands/new", permissions: ["demand.create"] }, { label: "Demands", to: "/demands", permissions: ["demand.view"] }] },
+  ],
 });

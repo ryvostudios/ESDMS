@@ -15,6 +15,10 @@ import { getEmployee } from "../employees/employees.service.js";
 import { rotationSetup } from "../rotation/rotation.read-model.js";
 import { recordHistory } from "../workforce/business-history.repository.js";
 import { employeeSiteFilter } from "../workforce/workforce.authorization.js";
+import { employeesInScope } from "../workforce/workforce.read-model.js";
+import { thresholdsFor } from "../workforce-insights/staffing.read-model.js";
+import config from "../../config/env.js";
+import { approvedLeave } from "./leave.read-model.js";
 import { typeVersions } from "./leave-config.service.js";
 import { DATE, chargeableDays, parse, versionOn } from "./leave.policy.js";
 
@@ -598,6 +602,7 @@ export async function detail(actor, requestId) {
   const facts = attendanceAvailable && from ? await finalizedAttendance(r.employee_id, from, r.end_date < today() ? r.end_date : today()) : [];
   return {
     ...out,
+    staffing: ["SUBMITTED", "INFO_REQUESTED"].includes(r.status) ? await staffingWarnings(r) : [],
     employee: { id: r.employee_id, code: r.employee_code, name: r.full_legal_name },
     assignedReviewer: reviewer ? { id: r.assigned_reviewer_user_id, name: reviewer } : null,
     entitlement: entitlement && { availableDays: toDays(entitlement.available), reservedDays: toDays(entitlement.reserved), usedDays: toDays(entitlement.used),
@@ -657,3 +662,34 @@ export const pendingLegacy = (actor) => {
   if (!actor.permissions.has("leave.approve")) throw new ForbiddenError();
   return queue(actor, { status: "SUBMITTED", stage: "HR" });
 };
+
+// Advisory staffing check for a pending request (P-09): would approving it
+// leave the employee's department (or site) below its configured minimum on
+// any day? Uses Workforce placement, approved absence and Workforce
+// Insights' thresholds when that module is available. Never blocks.
+async function staffingWarnings(r) {
+  if (UNAVAILABLE_STATES.has(await moduleState(r.primary_site_id, "workforce_insights"))) return [];
+  const thresholds = await thresholdsFor(r.primary_site_id);
+  if (!thresholds.length) return [];
+  const end = r.end_date < addDaysIso(r.start_date, 61) ? r.end_date : addDaysIso(r.start_date, 61);
+  const staff = await employeesInScope({ siteId: r.primary_site_id, date: r.start_date }, config.appTimezone);
+  const away = await approvedLeave(staff.map((e) => e.employee_id).filter((id) => id !== r.employee_id), r.start_date, end);
+  const deptOf = new Map(staff.map((e) => [e.employee_id, e.department_id]));
+  const warnings = [];
+  for (const t of thresholds) {
+    if (t.department_id && t.department_id !== r.department_id) continue;
+    const members = staff.filter((e) => !t.department_id || e.department_id === t.department_id);
+    for (let d = r.start_date; d <= end; d = addDaysIso(d, 1)) {
+      const awayThatDay = away.filter((a) => a.start_date <= d && a.end_date >= d && (!t.department_id || deptOf.get(a.employee_id) === t.department_id)).length;
+      const available = members.length - awayThatDay - (members.some((m) => m.employee_id === r.employee_id) ? 1 : 0);
+      if (available < t.min_available) warnings.push({ date: d, scope: t.department_id ? "department" : "site", available, minimum: t.min_available });
+    }
+  }
+  return warnings;
+}
+const UNAVAILABLE_STATES = new Set(["DISABLED", "MAINTENANCE"]);
+function addDaysIso(date, n) {
+  const x = new Date(`${date}T00:00:00Z`);
+  x.setUTCDate(x.getUTCDate() + n);
+  return x.toISOString().slice(0, 10);
+}

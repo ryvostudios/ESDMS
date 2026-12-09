@@ -41,5 +41,9 @@ export default Object.freeze({
   outstandingWork: {
     label: "demands waiting for pricing or repricing",
     sql: "SELECT count(*)::int AS n FROM material_demands WHERE status IN ('READY_FOR_PRICING','PRICING_REVISION_REQUIRED') AND ($1::uuid IS NULL OR site_id = $1)"
-  }
+  },
+  dashboard: [
+    { id: "procurement.shortcuts", title: "Procurement", permissions: ["procurement.pricing", "procurement.purchase", "procurement.view_prices"], scopes: ["company"], optional: true,
+      drillDown: "/procurement/pricing", quickActions: [{ label: "Pricing", to: "/procurement/pricing", permissions: ["procurement.pricing"] }, { label: "Procurement history", to: "/procurement/history", permissions: ["procurement.view_prices"] }] },
+  ],
 });

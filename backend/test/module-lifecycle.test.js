@@ -60,7 +60,7 @@ test("registry: every permission belongs to exactly one module and every busines
   }
   const source = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
   const mounts = [...source.matchAll(/app\.use\("\/api\/v1([^"]*)",\s*(moduleGate\("([a-z_]+)"\),\s*)?/g)];
-  const coreMounts = new Set(["/health", "/auth", "/security", "/cms", "/departments", "/users", "/roles", "/it-authority", "/positions", "/notifications", "/modules"]);
+  const coreMounts = new Set(["/health", "/auth", "/security", "/cms", "/departments", "/users", "/roles", "/it-authority", "/positions", "/notifications", "/modules", "/dashboard"]);
   for (const [, prefix, , gatedBy] of mounts) {
     if (coreMounts.has(prefix)) continue;
     assert.ok(gatedBy, `${prefix} must be gated by moduleGate()`);
@@ -123,7 +123,8 @@ test("dependencies are explicit: no silent cascade, a coherent batch is accepted
   // Attendance and Leave depend on Workforce. They may have work in progress
   // (draft sheets; requests awaiting a decision — DISABLED would be refused),
   // so they go to MAINTENANCE in the same batch.
-  const batch = await apply(tokens.ceo, [...["workforce", "rotation"].map((id) => company(id, "DISABLED")), company("attendance", "MAINTENANCE"), company("leave", "MAINTENANCE")]);
+  // Workforce Insights (V2 Phase 5) is another dependent of Workforce.
+  const batch = await apply(tokens.ceo, [...["workforce", "rotation", "workforce_insights"].map((id) => company(id, "DISABLED")), company("attendance", "MAINTENANCE"), company("leave", "MAINTENANCE")]);
   assert.equal(batch.status, 200, JSON.stringify(batch.body));
   assert.equal((await call(tokens.hr, "GET", "/employees")).status, 503);
   assert.equal((await call(tokens.hr, "GET", "/leave-types")).status, 503);

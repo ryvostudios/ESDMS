@@ -12,11 +12,13 @@ export default Object.freeze({
   ],
   siteScoped: false,
   apiPrefixes: [
-    "/cms"
+    "/cms",
+    "/dashboard"
   ],
   permissionPrefixes: [
     "cms.",
-    "modules."
+    "modules.",
+    "dashboard."
   ],
   navigation: [
     {
@@ -36,5 +38,10 @@ export default Object.freeze({
   reports: [],
   notifications: {
     entityTypes: []
-  }
+  },
+  dashboard: [
+    { id: "platform.attention", title: "Needs your attention", scopes: ["self", "site", "company"] },
+    { id: "platform.system", title: "System status", permissions: ["modules.view", "modules.manage", "dashboard.configure"], scopes: ["company"], optional: true,
+      drillDown: "/cms/overview", quickActions: [{ label: "System Administration", to: "/cms/overview", permissions: ["modules.view", "modules.manage", "dashboard.configure"] }] },
+  ],
 });

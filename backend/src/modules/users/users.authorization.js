@@ -122,6 +122,9 @@ const CONFIDENTIAL_CODES = new Set([
   "leave.view", "leave.review", "leave.review_department", "leave.approve", "leave.transfer", "leave.review_transferred",
   "leave.allocate", "leave.opening_balance.manage", "leave.adjust", "leave.export", "leave.audit.view",
   "rotation.view", "rotation.assign", "rotation.opening_balance.manage", "rotation.adjust", "rotation.export", "rotation.audit.view",
+  // Workforce Insights (V2 Phase 5): names and counts of people on leave,
+  // rotation and attendance. Staffing thresholds stay ordinary configuration.
+  "workforce_insights.overview", "workforce_insights.calendar", "workforce_insights.setup", "workforce_insights.export",
 ]);
 export function isConfidentialDataPermission(code) {
   return CONFIDENTIAL_CODES.has(code) || CONFIDENTIAL_PREFIXES.some((prefix) => code.startsWith(prefix));

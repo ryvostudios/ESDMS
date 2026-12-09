@@ -16,8 +16,8 @@ import { USER_PROFILE_QUERY } from "../users/user-profile.query.js";
 // relation in the range table at executor start, before a single row is read.
 const SERVING_PROBE_USER_ID = "00000000-0000-0000-0000-000000000000";
 
-export const EXPECTED_MIGRATION = "1787445000000_entitlements-foundation";
-export const EXPECTED_MIGRATION_COUNT = 56;
+export const EXPECTED_MIGRATION = "1787446000000_dashboards-and-insights";
+export const EXPECTED_MIGRATION_COUNT = 57;
 
 // Readiness answers ONE question: can this instance actually serve traffic
 // right now, as the role it is actually connected as.
@@ -160,6 +160,7 @@ const SCHEMA_STATE_SQL = `
     (to_regclass('public.user_mfa') IS NOT NULL AND to_regclass('public.password_recovery_tokens') IS NOT NULL) AS privileged_security_present,
     (to_regclass('public.attendance_records') IS NOT NULL AND to_regclass('public.attendance_events') IS NOT NULL) AS attendance_present,
     (to_regclass('public.entitlement_lots') IS NOT NULL AND to_regclass('public.entitlement_allocations') IS NOT NULL AND to_regclass('public.leave_request_messages') IS NOT NULL) AS entitlements_present,
+    (to_regclass('public.dashboard_preferences') IS NOT NULL AND to_regclass('public.staffing_thresholds') IS NOT NULL) AS dashboards_present,
     EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='roles' AND column_name='field_audience') AS role_field_audience_present,
     EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='public.governance_audit_log'::regclass
       AND tgname='governance_audit_scope_snapshot' AND tgenabled='O' AND NOT tgisinternal) AS cms_audit_scope_trigger_present,
@@ -234,6 +235,7 @@ const REQUIRED_SCHEMA_OBJECTS = [
   ["privileged_security_present", "tables user_mfa and password_recovery_tokens"],
   ["attendance_present", "attendance tables"],
   ["entitlements_present", "entitlement tables"],
+  ["dashboards_present", "dashboard tables"],
   ["role_field_audience_present", "column roles.field_audience"],
   ["cms_audit_scope_trigger_present", "trigger governance_audit_scope_snapshot"],
   ["required_column_present", "material_demands.draft_delete_eligible"],

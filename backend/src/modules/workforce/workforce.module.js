@@ -71,5 +71,11 @@ export default Object.freeze({
       "EMPLOYEE_CONTRACT",
       "EMPLOYEE_DOCUMENT_REQUEST"
     ]
-  }
+  },
+  dashboard: [
+    { id: "workforce.my-records", title: "My records", requiresEmployee: true, scopes: ["self"], optional: true, drillDown: "/workforce/me",
+      quickActions: [{ label: "My Workforce", to: "/workforce/me" }] },
+    { id: "workforce.employees", title: "Employees", permissions: ["employees.view"], scopes: ["site", "company"], optional: true, drillDown: "/workforce/employees",
+      quickActions: [{ label: "Employees", to: "/workforce/employees", permissions: ["employees.view"] }, { label: "Add employee", to: "/workforce/employees/new", permissions: ["employees.create"] }] },
+  ],
 });

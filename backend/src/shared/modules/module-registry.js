@@ -6,6 +6,7 @@ import notifications from "../notifications/notifications.module.js";
 import workforce from "../../modules/workforce/workforce.module.js";
 import leave from "../../modules/leave/leave.module.js";
 import rotation from "../../modules/rotation/rotation.module.js";
+import workforceInsights from "../../modules/workforce-insights/workforce-insights.module.js";
 import fleet from "../../modules/fleet/fleet.module.js";
 import gatePass from "../../modules/gate-pass/gate-pass.module.js";
 import materialCatalog from "../../modules/material-catalog/material-catalog.module.js";
@@ -47,7 +48,7 @@ function deepFreeze(value) {
 
 export const MODULES = deepFreeze([
   authentication, accessGovernance, organization, systemAdministration, notifications,
-  workforce, leave, rotation, attendance, fleet, gatePass,
+  workforce, leave, rotation, attendance, workforceInsights, fleet, gatePass,
   materialCatalog, materialDemand, procurement, ipo, deliveryChallan, receiving,
   ...PLANNED,
 ]);
