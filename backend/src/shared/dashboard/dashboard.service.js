@@ -56,7 +56,8 @@ export async function dashboardFor(actor) {
   }
   return {
     widgets: visible.map((w) => ({ id: w.id, title: w.title, module: w.module, moduleState: w.moduleState, optional: Boolean(w.optional),
-      hidden: Boolean(w.optional) && prefs.hidden_widgets.includes(w.id), drillDown: w.drillDown ?? null, scopes: w.scopes ?? ["self"] })),
+      hidden: Boolean(w.optional) && prefs.hidden_widgets.includes(w.id), drillDown: w.drillDown ?? null, scopes: w.scopes ?? ["self"],
+      links: (w.quickActions ?? []).filter((qa) => allowed(actor, qa.permissions)).map((qa) => ({ label: qa.label, to: qa.to })) })),
     quickActions: quickActions.sort((a, b) => Number(b.primary) - Number(a.primary)),
     preferences: { hiddenWidgets: prefs.hidden_widgets, widgetOrder: prefs.widget_order, defaultPeriod: prefs.default_period ?? settings.default_period,
       savedFilters: prefs.saved_filters, revision: prefs.revision },

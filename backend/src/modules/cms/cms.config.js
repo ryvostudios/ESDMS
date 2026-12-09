@@ -13,6 +13,7 @@ export const AREAS = [
   { id: 'audit', label: 'Audit Center', permissions: ['cms.audit.view'] },
   { id: 'modules', label: 'Module Management', permissions: ['modules.view', 'modules.manage'] },
   { id: 'system', label: 'System', permissions: ['cms.system.view'] },
+  { id: 'dashboards', label: 'Dashboards', permissions: ['dashboard.configure'] },
 ];
 export const SETTINGS = Object.freeze({
   'company.display_name': { category:'branding', label:'Company display name', description:'Public company name on the sign-in screen. Does not change issued documents.', max:150, min:1 },
