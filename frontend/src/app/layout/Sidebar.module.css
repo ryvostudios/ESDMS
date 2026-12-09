@@ -165,3 +165,10 @@
     transition: none;
   }
 }
+
+/* Pinned to the bottom of the flex column, above the kinetic grid. */
+.footer {
+  position: relative;
+  z-index: 1;
+  margin-top: auto;
+}

@@ -1,0 +1,105 @@
+# Requirements traceability matrix
+
+Requirement IDs are the section numbers in [MASTER_SPEC.md](./MASTER_SPEC.md).
+
+**Status values:**
+- **Done:** implemented, tested and committed.
+- **Partial:** some of it is implemented; the gap is stated.
+- **Existing:** already present before V2; reuse it.
+- **Open:** not started.
+- **Blocked:** an external or company decision is required (see [OPEN_DECISIONS.md](./OPEN_DECISIONS.md)).
+
+Update a row whenever its status changes, and give the evidence (test file,
+commit or doc).
+
+## §3 Component architecture
+
+| ID | Requirement | Phase | Status | Evidence / existing basis |
+|---|---|---|---|---|
+| R3.1 | Modular monolith; module owns routes/services/repos/UI/tests | all | Existing | `backend/src/modules/*`, `frontend/src/modules/*` |
+| R3.2 | Central code-defined module registry (id, name, category, status, deps, permissions, nav, widgets, config, reports, events, site availability) | 2 | Open | — |
+| R3.3 | Lifecycle states: enabled / read-only / disabled / maintenance / not implemented | 2 | Open | — |
+| R3.4 | Backend enforcement of module state (API, jobs, notifications, reports, existing sessions) | 2 | Open | — |
+| R3.5 | Dependency-aware transitions; no silent cascade; outstanding-operation rules for the procurement chain | 2 | Open | P-14 |
+| R3.6 | Core modules (auth, authz, audit, module mgmt, recovery) can't be disabled | 2 | Open | — |
+| R3.7 | Disabling never deletes data | 2 | Open | — |
+| R3.8 | AGENTS.md + architecture docs make modularity permanent | 2 | Open | — |
+
+## §4 Phase 0
+
+| ID | Requirement | Status | Evidence |
+|---|---|---|---|
+| R4.1 | Fetch/inspect GitHub state, clean tree, dedicated branch | Done | `feature/esdms-v2-platform` from `03552e0` |
+| R4.2 | Preserve existing project and previous checkouts | Done | Old `~/Projects/esdms-*` checkouts untouched |
+| R4.3 | Isolated SCRAM test cluster; no destructive tests on shared cluster | Done | `ops/local-postgres/cluster.sh`, runner guard, V2-ADR-001 |
+| R4.4 | Explain 893/894; fully passing baseline without weakening test | Done | TESTING.md; `db-privilege-boundary.test.js` unchanged |
+| R4.5 | db:release on disposable dev env; health + readiness | Done | dev cluster, readiness `ready` |
+| R4.6 | Dependency advisories reviewed; narrow fixes | Done | V2-ADR-003 |
+| R4.7 | search_path hygiene via forward-only migration | Done | `1787438000000_schema-state-search-path`, V2-ADR-002 |
+| R4.8 | Correct outdated architecture/module docs | Done | ARCHITECTURE §13, MODULES §2/§6, README tree |
+| R4.9 | GitHub CI | Done | `.github/workflows/ci.yml` (first run pending push) |
+| R4.10 | Verify GitHub write permission | Done (blocker found) | X-01 |
+| R4.11 | Visibility + sensitive content review | Done | X-02; no secrets found in tracked files or history |
+
+## §5 Phase 1 — PWA
+
+| ID | Requirement | Status | Existing basis |
+|---|---|---|---|
+| R5.1 | Install ESDMS button: login, sidebar, mobile nav, profile menu, help | Done | `shared/pwa/InstallButton.jsx` in LoginPage, Sidebar (footer), MobileNav (below header), TopBar user area (there is no separate profile menu; hidden <640px where the drawer carries it), `/help` page + nav item |
+| R5.2 | Native prompt when available; accurate per-platform instructions otherwise (Win/macOS Chromium, Android, iOS/iPadOS, macOS Safari) | Done | `pwa-state.js` (`beforeinstallprompt` captured before first render), `install-instructions.js`; `InstallButton.test.jsx`, `pwa-state.test.js` (UA matrix) |
+| R5.3 | Standalone detection; no repeated prompting; no fake success | Done | `display-mode: standalone` / `navigator.standalone`; accepted ⇒ "Installing…" until `appinstalled`; never auto-prompts |
+| R5.4 | Icons + CMS branding | Existing | Manifest icons + CMS `company.app_icon` dynamic manifest (`web-branding.js`) |
+| R5.5 | Offline indicator; update notification | Done | `AppStatusBanner.jsx`; SW `registerType: 'prompt'` + `register-sw.js` |
+| R5.6 | No private/API/auth caching | Existing, re-verified | Browser check: precache holds 12 shell assets, 0 `/api/` entries |
+| R5.7 | Real-browser verification | Partial | Chrome (desktop, production preview): login install → Chrome instructions dialog; sign-in; help page; 390px mobile drawer + offline banner. Native prompt path, iOS/Android/Safari verified by unit tests only — needs device QA |
+
+## §6 Phase 2 — IT Administration
+
+| ID | Requirement | Status | Existing basis |
+|---|---|---|---|
+| R6.1 | Protected IT Manager authority; bootstrap + approval; no self-promotion; designation ≠ authority | Open | CEO bootstrap pattern (`create-ceo-user.js`), governance roles |
+| R6.2 | Privileged password recovery (step-up, MFA, reason, expiring token, forced change, session revocation, owner notice, audit, rate limit) | Open | Temp-password regeneration, session revocation, rate limiter |
+| R6.3 | Dynamic custom roles + graphical editor + delegation ceilings + DENY precedence | Partial | `roles`, `role_permissions`, capability bundles, overrides, permission metadata (display_name/category/help_text) |
+| R6.3a | Review hardcoded role checks → capability checks | Open | — |
+| R6.4 | Module Management UI | Open | — |
+| R6.5 | Structured CMS extensions (theme, help, nav order, notification templates, maintenance notice…) | Partial | CMS branding/content, integrations |
+| R6.6 | IT dashboard with genuine status values | Partial | CMS System area, readiness endpoint |
+
+## §7 Phase 3 — Attendance
+
+| ID | Requirement | Status | Existing basis |
+|---|---|---|---|
+| R7.1 | Admin Lead role template; site-scoped marking | Open | — |
+| R7.2 | Daily checklist UI (filters, bulk, draft/submit, completion) | Open | — |
+| R7.3 | Status catalogue linked to leave types; scheduled vs actual; discrepancies flagged | Open | `leave_types`, rotation ledger |
+| R7.4 | Employment dates, site assignment, transfers | Partial | `employment_assignments`, `temporary_assignments` |
+| R7.5 | History, registers, calendars, corrections, locking, exports, concurrency | Open | — |
+
+## §8 Phase 4 — Rotation & leave
+
+| ID | Requirement | Status | Existing basis |
+|---|---|---|---|
+| R8.1 | Configurable, versioned rotation policies | Partial | `rotation_policies` (work/off days only) — P-01..P-03 |
+| R8.2 | Entitlement lots: earned/expiry/used/remaining/source/policy version; FIFO; expiry; idempotent | Partial | `employee_rotation_ledger` (flat ledger) — P-04 |
+| R8.3 | Configurable leave categories (allowance, accrual, paid, day basis, documents, carry-forward, expiry, eligibility) | Partial | `leave_types` (requires_document, tracks_balance) — P-05 |
+| R8.4 | Employee request form + history/withdraw/amend | Partial | `leave_requests` + self-cancel |
+| R8.5 | HR workflow: approve/reject/clarify/transfer/notes | Partial | Single-step decide |
+| R8.6 | UM review + return to HR; site-scoped transfer | Open | — |
+| R8.7 | Request conversation thread with protected internal notes | Open | — |
+
+## §9–§12
+
+| ID | Requirement | Phase | Status | Existing basis |
+|---|---|---|---|---|
+| R9.1 | HR/UM workforce dashboard (real data, accessible charts) | 5 | Open | — |
+| R9.2 | Workforce calendar + staffing warnings (P-09) | 5 | Open | — |
+| R9.3 | My Workforce self-service | 5 | Partial | `/me/*` profile, documents, leave, rotation endpoints |
+| R10.1 | Notification events + bell/unread/history/preferences | 6 | Partial | `notification_outbox`, NotificationBell |
+| R10.2 | Action Center with module-registered action types | 6 | Open | — |
+| R11.1 | Reports & Exports Center with module-registered reports | 7 | Partial | `reports/*.service.js` (ExcelJS, ZIP) |
+| R11.2 | Excel quality + formula-injection protection + backend confidentiality + export audit | 7 | Partial | Existing exports |
+| R12.1 | Management archive vs encrypted DR backup | 8 | Open | — |
+| R12.2 | Durable scheduler (X-04) | 8 | Open | — |
+| R12.3 | Integrity, encryption, retention, separate permissions | 8 | Open | Cloud storage encryption key infra |
+| R12.4 | Controlled recovery; isolated restore test | 8 | Open | — |
+| R12.5 | Dropbox / Google Drive / OneDrive destinations | 8 | Partial | Dropbox + Google Drive providers exist; OneDrive missing — X-03 |

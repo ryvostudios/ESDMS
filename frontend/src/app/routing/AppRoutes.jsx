@@ -39,6 +39,7 @@ import { ReceiveDeliveryPage } from "../../modules/receiving/pages/ReceiveDelive
 import { ReceiptDetailPage } from "../../modules/receiving/pages/ReceiptDetailPage.jsx";
 import { DriversPage, VehiclesPage } from "../../modules/fleet/FleetMasterPage.jsx";
 import { DiagnosticsPage } from "./DiagnosticsPage.jsx";
+import { HelpPage } from "./HelpPage.jsx";
 import { NotFoundPage } from "./NotFoundPage.jsx";
 
 const GUARD_PERMISSIONS = ["gate_pass.verify", "gate_pass.exit", "gate_pass.return"];
@@ -58,6 +59,7 @@ export function AppRoutes() {
         <Route path="/" element={<HomeRoute />} />
         <Route path="/cms/:area?" element={<PermissionRoute permissions={CMS_PERMISSIONS}><CmsPage /></PermissionRoute>} />
         <Route path="/change-password" element={<ChangePasswordPage />} />
+        <Route path="/help" element={<HelpPage />} />
         <Route path="/workforce" element={<PermissionRoute permissions={["employees.view"]}><WorkforceDashboardPage /></PermissionRoute>} />
 
         {/* ESDMS-018: no PermissionRoute gate — MyWorkforcePage is fully

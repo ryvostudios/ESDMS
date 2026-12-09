@@ -34,7 +34,9 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // "prompt": shared/pwa/register-sw.js shows an update notice and the
+      // user reloads when ready, instead of a silent mid-task reload.
+      registerType: 'prompt',
       includeAssets: ['favicon.png', 'apple-touch-icon.png'],
       manifest: {
         name: 'E-Set Digital Management System',

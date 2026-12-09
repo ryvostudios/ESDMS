@@ -106,3 +106,10 @@
 .closeButton:hover {
   background: var(--color-surface-alt-hover);
 }
+
+/* Directly under the header so it is visible without scrolling on phones. */
+.install {
+  position: relative;
+  z-index: 1;
+  margin-bottom: var(--space-3);
+}

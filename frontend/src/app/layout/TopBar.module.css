@@ -110,3 +110,10 @@
   background: var(--color-bg);
   color: var(--color-text);
 }
+
+/* The sidebar and mobile drawer carry the install action on small screens. */
+@media (max-width: 640px) {
+  .install {
+    display: none;
+  }
+}

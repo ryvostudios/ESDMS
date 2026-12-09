@@ -5,8 +5,8 @@ _Update this file at every checkpoint. Keep it short._
 | | |
 |---|---|
 | Active branch | `feature/esdms-v2-platform` (from `main` @ `03552e0`) |
-| Latest completed phase | **Phase 0** — environment isolation and baseline stabilization |
-| In progress | Phase 1 — PWA install experience |
+| Latest completed phase | **Phase 1** — PWA install experience (Phase 0 committed as `b8b6b4d`) |
+| In progress | Phase 2 — module registry, dynamic roles, IT Administration Center |
 | Last updated | 2026-12-09 |
 
 ## Phase 0 results
@@ -18,8 +18,8 @@ _Update this file at every checkpoint. Keep it short._
   cluster's trust authentication (any password logs in). There were also 8
   role-cleanup failures when a dev DB shared the test cluster. No test was
   changed.
-- **Backend:** 894/894 pass on the isolated cluster at baseline. Post-migration
-  results are in the Phase 0 commit message and in TESTING.md.
+- **Backend:** 894/894 pass on the isolated cluster, at baseline and again
+  after the migration and dependency updates.
 - **Dev DB:** `db:release` run against the isolated dev cluster;
   `/api/v1/health` is ok and `/api/v1/health/ready` is `ready` with every
   runtime-boundary check true.
@@ -31,6 +31,22 @@ _Update this file at every checkpoint. Keep it short._
 - **CI:** `.github/workflows/ci.yml` (backend with a private postgres:17,
   frontend tests/lint/build, critical-level audit). It has not run yet,
   because nothing is pushed.
+
+## Phase 1 results
+
+- **Install ESDMS** on the login page, the sidebar footer, the mobile drawer
+  (below its header), the top bar user area and a new `/help` page.
+- It uses the native `beforeinstallprompt` where the browser offers it and
+  per-platform instructions otherwise (iOS, iPadOS, Android, Chrome, Edge,
+  macOS Safari, Firefox).
+- **Offline banner**, and an **update notice** using the service worker in
+  `prompt` mode.
+- **Frontend:** 428/428 tests (17 new), lint clean, build OK.
+- **Browser check:** Chrome on a production preview build covered login
+  install → instructions, sign-in, the help page, a 390px drawer and the
+  offline banner. The service worker cache holds 0 `/api/` entries.
+- **Pending:** device QA for the native prompt path and for iOS, Android and
+  Safari.
 
 ## Blockers
 
@@ -46,6 +62,14 @@ _Update this file at every checkpoint. Keep it short._
 
 ## Exact next action
 
-Commit Phase 0, finish and commit Phase 1, then start Phase 2 with the
-backend module registry (code-defined registry, `module_states` table,
-enforcement middleware and the read API).
+Phase 2, step 1: the backend module registry.
+- `backend/src/shared/modules/registry.js`: code-defined modules with id,
+  name, category, status, dependsOn, core flag and mount prefixes.
+- Migration for `module_states`, following the existing new-table pattern:
+  `provision-db-roles.sql` grants/RLS/verification,
+  `runtime-access-contract.js`, `schema-compatibility.js` and
+  `db-privilege-boundary.test.js`.
+- `moduleGate(id)` middleware mounted in `app.js` before each module router:
+  read-only allows only GET/HEAD; disabled and maintenance answer 503 with a
+  safe message; core modules can't be changed.
+- Read API plus an IT-only state-change API with audit and dependency checks.

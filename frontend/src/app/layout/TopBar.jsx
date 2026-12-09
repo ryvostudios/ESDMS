@@ -4,6 +4,7 @@ import { ApiError } from "../../core/api/client.js";
 import { formatEnumLabel } from "../../shared/utilities/format.js";
 import { MenuIcon, LogoutIcon } from "../../shared/icons.jsx";
 import { NotificationBell } from "./NotificationBell.jsx";
+import { InstallButton } from "../../shared/pwa/InstallButton.jsx";
 import styles from "./TopBar.module.css";
 
 export function TopBar({ onOpenMenu, menuButtonRef, menuOpen }) {
@@ -37,6 +38,7 @@ export function TopBar({ onOpenMenu, menuButtonRef, menuOpen }) {
       <div className={styles.spacer} />
 
       <div className={styles.userMenu}>
+        <InstallButton className={styles.install} />
         <NotificationBell />
         <div className={styles.userInfo}>
           <span className={styles.userName}>{user.fullName}</span>

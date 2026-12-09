@@ -11,6 +11,8 @@ import { LoginMeshBackground } from "./LoginMeshBackground.jsx";
 import { LoginKineticBackground } from "./LoginKineticBackground.jsx";
 import { MobileKineticBackground } from "../../../shared/components/MobileKineticBackground.jsx";
 import styles from "./LoginPage.module.css";
+import { InstallButton } from "../../../shared/pwa/InstallButton.jsx";
+import { AppStatusBanner } from "../../../shared/pwa/AppStatusBanner.jsx";
 
 // Wraps Input so FormField's aria-describedby cloning (it clones its
 // `children` element directly) still lands on the actual <input>, not on
@@ -122,6 +124,7 @@ export function LoginPage() {
             <p>{content['login.help']}</p>
           </div>
 
+          <AppStatusBanner />
           <form className={styles.form} onSubmit={handleSubmit} noValidate>
             {!formError && location.state?.info && (
               // e.g. after a password change intentionally invalidates the
@@ -177,6 +180,9 @@ export function LoginPage() {
               Sign in
             </Button>
           </form>
+          <div className={styles.install}>
+            <InstallButton />
+          </div>
         </div>
       </div>
     </div>

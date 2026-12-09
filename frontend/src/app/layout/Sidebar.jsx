@@ -3,6 +3,7 @@ import { NavList } from "./NavList.jsx";
 import { SidebarKineticBackground } from "./SidebarKineticBackground.jsx";
 import { useCompanyLogo } from "../../modules/cms/company-logo.js";
 import { CompanyMark } from "../../modules/cms/CompanyMark.jsx";
+import { InstallButton } from "../../shared/pwa/InstallButton.jsx";
 import styles from "./Sidebar.module.css";
 
 export function Sidebar() {
@@ -26,6 +27,9 @@ export function Sidebar() {
         </span>
       </div>
       <NavList />
+      <div className={styles.footer}>
+        <InstallButton variant="nav" />
+      </div>
     </aside>
   );
 }
