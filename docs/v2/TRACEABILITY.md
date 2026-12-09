@@ -18,7 +18,7 @@ commit or doc).
 |---|---|---|---|---|
 | R3.1 | Modular monolith; module owns routes/services/repos/UI/tests | all | Existing | `backend/src/modules/*`, `frontend/src/modules/*` |
 | R3a | Attendance as an independent registered module (manifest, gate, read interfaces, lifecycle, independence) | 3 | Done | `attendance.module.js`, `ATTENDANCE.md`; lifecycle/independence test in `attendance.test.js` |
-| R7.6 | Attendance notifications (correction requested/decided, amendments, finalized, missing sheets) | 3H | Done (per-user preferences: Phase 6) | `attendance.notify.js`, `attendance.jobs.js`; `attendance-reports.test.js` |
+| R7.6 | Attendance notifications (correction requested/decided, amendments, finalized, missing sheets) | 3H | Done (per-user preferences: Phase 6) | `shared/notifications/notify.js` (moved from `attendance.notify.js` in Phase 4), `attendance.jobs.js`; `attendance-reports.test.js` |
 | R7.7 | Rotation integration contract | 3 | Done | `attendance.read-model.js` (finalized facts + event feed) |
 | R3.2 | Central code-defined module registry (id, name, category, status, deps, permissions, nav, widgets, config, reports, events, site availability) | 2A | Done (widgets: field reserved for Phase 5) | `*.module.js` manifests, `shared/modules/module-registry.js`, MODULE_REGISTRY.md; registry test in `module-lifecycle.test.js` |
 | R3.3 | Lifecycle states: enabled / read-only / disabled / maintenance / not implemented | 2B | Done | `module_states`, `module-gate.js`; `module-lifecycle.test.js` |
@@ -88,15 +88,24 @@ commit or doc).
 
 ## §8 Phase 4 — Rotation & leave
 
-| ID | Requirement | Status | Existing basis |
-|---|---|---|---|
-| R8.1 | Configurable, versioned rotation policies | Partial | `rotation_policies` (work/off days only) — P-01..P-03 |
-| R8.2 | Entitlement lots: earned/expiry/used/remaining/source/policy version; FIFO; expiry; idempotent | Partial | `employee_rotation_ledger` (flat ledger) — P-04 |
-| R8.3 | Configurable leave categories (allowance, accrual, paid, day basis, documents, carry-forward, expiry, eligibility) | Partial | `leave_types` (requires_document, tracks_balance) — P-05 |
-| R8.4 | Employee request form + history/withdraw/amend | Partial | `leave_requests` + self-cancel |
-| R8.5 | HR workflow: approve/reject/clarify/transfer/notes | Partial | Single-step decide |
-| R8.6 | UM review + return to HR; site-scoped transfer | Open | — |
-| R8.7 | Request conversation thread with protected internal notes | Open | — |
+Design: `ENTITLEMENTS.md`, V2-ADR-011. Company figures stay open (P-01–P-06, P-19–P-23).
+
+| ID | Requirement | Phase | Status | Existing basis |
+|---|---|---|---|---|
+| R8.1 | Configurable, versioned rotation policies; preview; simulator; assignment | 4B | Done (proportional accrual refused until P-03) | `rotation_policy_versions` (never backdated), `rotation.policy.js`, `RotationAdminPage.jsx`; `rotation-entitlements.test.js` |
+| R8.2 | Entitlement lots (earned/expiry/source/policy version/remaining/consumption/adjustments); soonest-expiry-first; expiry without a scheduler; idempotent attendance accrual and correction reconciliation | 4C | Done | `shared/entitlements/ledger.js`, `rotation.accrual.js` (feed + pending subjects); `rotation-entitlements.test.js` |
+| R8.2a | Opening balances (manual + Excel import with preview/duplicates), legacy ledger preserved and flagged | 4C/§6 | Done | `recordOpeningLots`, `opening-import.js`; `employee_rotation_ledger` untouched |
+| R8.3 | Configurable leave categories (allowance, basis, day counting, holidays, half days, paid, reason/document, employment types, carry-forward, expiry, archive) | 4D | Done (pro-rating for mid-year joiners: P-21) | `leave_type_versions`, `leave.policy.js`, `LeaveAdminPage.jsx` |
+| R8.3a | Allocation, reservations, approval-time revalidation, no overlap/overspend/negative | 4D/§8 | Done | `allocate`, `approve`; concurrency tests in `leave-requests.test.js` |
+| R8.4 | Employee leave and rotation requests: form, preview, attachments, history, withdraw, cancellation, amendment | 4E | Done | `MyLeaveTab.jsx`, `leave-requests.service.js` |
+| R8.5 | HR workspace: queue, filters, approve/reject (optional reasons), clarification, internal notes | 4F | Done | `LeaveReviewPage.jsx` |
+| R8.6 | Transfer to a specific eligible UM; UM decide/clarify/return; HR oversight; no conflicting decisions | 4G | Done | `transfer`, `returnToHr`, `assertDecider` |
+| R8.7 | Request conversation with protected internal notes and attachments | 4H | Done | `leave_request_messages`/`_attachments` (append-only), SQL-level visibility filter |
+| R8.8 | Employee entitlement dashboard (rotation + leave) | 4I | Done | `MyRotationTab.jsx`, `MyLeaveTab.jsx` |
+| R8.9 | HR entitlement management (balances, adjustments, reconciliation, history) | §14 | Done | Rotation Employees tab; Leave Balances tab |
+| R8.10 | Notifications (submitted … expected return), idempotent, no private reasons, configurable expiry thresholds | 4J | Done (external scheduler: Phase 8; preferences: Phase 6) | `shared/notifications/notify.js`, `shared/entitlements/reminders.js`, `leave.jobs.js` |
+| R8.11 | Leave and rotation Excel reports, registered for Phase 7 | 4K | Done | `rotation-reports.service.js` (7), `leave-reports.service.js` (8), `shared/reports/workbook.js` |
+| R8.12 | Attachments on attendance correction requests | later | Open (deferred from Phase 3) | Text "supporting details" field |
 
 ## §9–§12
 
@@ -104,13 +113,20 @@ commit or doc).
 |---|---|---|---|---|
 | R9.1 | HR/UM workforce dashboard (real data, accessible charts) | 5 | Open | — |
 | R9.2 | Workforce calendar + staffing warnings (P-09) | 5 | Open | — |
-| R9.3 | My Workforce self-service | 5 | Partial | `/me/*` profile, documents, leave, rotation endpoints |
+| R9.3 | My Workforce self-service | 5 | Partial (leave/rotation entitlement dashboards done in Phase 4) | `/me/*` profile, documents, leave, rotation endpoints |
 | R10.1 | Notification events + bell/unread/history/preferences | 6 | Partial | `notification_outbox`, NotificationBell |
-| R10.2 | Action Center with module-registered action types | 6 | Open | — |
-| R11.1 | Reports & Exports Center with module-registered reports | 7 | Partial | `reports/*.service.js` (ExcelJS, ZIP) |
+| R10.2 | Action Center with module-registered action types | 6 | Open (Leave and Rotation manifests already declare `actions`) | — |
+| R11.1 | Reports & Exports Center with module-registered reports | 7 | Partial (Attendance, Leave, Rotation register reports in manifests) | `reports/*.service.js` (ExcelJS, ZIP) |
 | R11.2 | Excel quality + formula-injection protection + backend confidentiality + export audit | 7 | Partial | Existing exports |
 | R12.1 | Management archive vs encrypted DR backup | 8 | Open | — |
 | R12.2 | Durable scheduler (X-04) | 8 | Open | — |
 | R12.3 | Integrity, encryption, retention, separate permissions | 8 | Open | Cloud storage encryption key infra |
 | R12.4 | Controlled recovery; isolated restore test | 8 | Open | — |
 | R12.5 | Dropbox / Google Drive / OneDrive destinations | 8 | Partial | Dropbox + Google Drive providers exist; OneDrive missing — X-03 |
+| R12.6 | Production integration verification (Render, storage providers, notifications) | 9 | Open | Blocked by X-03/X-07 |
+
+## §13 Phase 10 (after the current V2 roadmap)
+
+| ID | Requirement | Phase | Status | Existing basis |
+|---|---|---|---|---|
+| R13.1 | Company Mail: Microsoft Outlook / 365 integration as an independent module | 10 | Open (not started by instruction) | — |

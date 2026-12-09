@@ -375,10 +375,78 @@ Full design: `docs/v2/ATTENDANCE.md`. Key decisions:
   and activity), ExcelJS with `sanitizeCell`, and `WORKFORCE_EXPORT_GENERATED`
   for export auditing.
 
+## V2-ADR-011 — Rotation and leave entitlements (Phase 4)
+
+Full design: `docs/v2/ENTITLEMENTS.md`. Key decisions:
+
+- **Extend, don't replace.** `rotation_policies`, `leave_types` and
+  `leave_requests` keep their identity and endpoints. Rules move into
+  immutable, never-backdated **versions**. The pre-V2 rotation ledger is
+  preserved and keeps working until an employee's opening balance is
+  confirmed.
+- **One shared ledger, two owning modules.** `shared/entitlements/ledger.js`
+  is infrastructure like audit:
+  - immutable lots plus per-day allocations, in integer centi-days;
+  - balances derived at read time, so expiry is right with no scheduler;
+  - soonest-expiry-first consumption;
+  - an advisory lock per employee and module.
+
+  Rotation owns accrual and rotation configuration; Leave owns categories
+  and the leave **and** rotation request workflow.
+- **Module independence.**
+  - Rotation reads Attendance only through `attendance.read-model.js`. While
+    Attendance (or Rotation) is unavailable, affected employees stay in
+    `module_event_cursors.pending_subjects` and are reconciled later, and
+    earned entitlement is untouched.
+  - Leave learns about rotation setup only through `rotation.read-model.js`.
+  - Rotation requests need Rotation enabled; leave requests don't.
+- **Deterministic accrual.**
+  - Accrual recomputes completed cycles from current finalized facts, so
+    duplicate or out-of-order events can't double-count.
+  - An existing cycle's lot is never re-dated, so its expiry never moves.
+  - A cycle undone by a correction is reversed if unused, otherwise flagged
+    for HR reconciliation. Nothing goes negative.
+  - A cycle completed at the cap is stored with 0 credit, so it can't be
+    granted retroactively.
+- **Reservation at approval.** Pending requests are only shown as demand.
+  Approval re-validates coverage day by day under the ledger lock, and
+  rejects overlap.
+- **Cancellation.** Days already taken stay used; the rest are released.
+- **Amendment.** A new request replaces the original atomically when it's
+  approved.
+- **Explicit state machine.**
+  - Dedicated endpoints per transition; no generic PATCH.
+  - Row lock plus expected state (and optional revision) on every
+    transition.
+  - Only the current stage's reviewer decides, and never on their own
+    request.
+  - UM transfer targets must hold `leave.review_transferred` (DENY applied),
+    be active, be in scope for the employee's site, and be neither the
+    employee nor the transferring user.
+- **Confidentiality.**
+  - Internal notes and internal attachments are filtered in SQL.
+  - Message text is plain text, rendered as text.
+  - Notification payloads and exports never contain reasons, conversation
+    text or attachments.
+  - Employee leave and rotation data permissions joined the
+    confidential-data delegation class (V2-ADR-009), so the IT Manager
+    can't hand them out.
+- **Defaults widen nobody's business authority.**
+  - Every login role gets its own self-service.
+  - HR gets management.
+  - UM gets `leave.view` + `leave.review_transferred`; the UM default
+    `leave.approve` was removed (P-20).
+- **Shared building blocks extracted** (no behaviour change):
+  - xlsx import safety (`shared/reports/xlsx-import.js`);
+  - workbook layout (`shared/reports/workbook.js`);
+  - file signatures (`shared/http/file-signatures.js`);
+  - notify helpers (`shared/notifications/notify.js`).
+
 ## Migration notes
 
 | Migration | Phase | Notes |
 |---|---|---|
+| `1787445000000_entitlements-foundation` | 4 | 10 new tables, all with RLS and runtime SELECT/INSERT/UPDATE via provisioning: rotation/leave rule versions, rotation enrollments, entitlement lots/allocations/adjustments, request messages/attachments, event cursors, reminder settings. Ledger rows are delete-protected by triggers, and lots are amount/date-immutable. `leave_requests` gains kind/stage/reviewer/revision etc. Status widened to `varchar(24)`, with new states INFO_REQUESTED and CANCELLATION_REQUESTED; legacy rows get `duration_units`. 17 permissions plus audit actions. Policies, versions and settings are preserved by the QA reset; ledger and requests are cleared. Verified clean (every test run) and upgraded (dev 55 → 56; schema diffed against a scratch DB). |
 | `1787438000000_schema-state-search-path` | 0 | `ALTER FUNCTION … SET search_path`; metadata only, safe online, needs `db:release` |
 | `1787442000000_privileged-security` | 2E | `user_mfa` (sealed secret, last step, recovery-code digests; runtime full DML; the CEO's row survives the QA reset), `password_recovery_tokens` (digest, 60-min max 24 h, single use; runtime SELECT/INSERT/UPDATE; cleared by the reset); `security.recovery.initiate`/`security.mfa.manage` (CEO, IT Manager); MFA/recovery/step-up audit actions. |
 | `1787441000000_it-manager-authority` | 2D | `IT_MANAGER` system role + admin-only grants; `it_authority.request` (CEO, HR) and `it_authority.approve` (CEO); `it_authority_requests` (+RLS, runtime SELECT/INSERT/UPDATE via provisioning; cleared by the QA reset); IT_AUTHORITY_* audit actions. |

@@ -8,12 +8,17 @@ stays open here until the owner answers.
 
 | ID | Question | Needed by | Current handling |
 |---|---|---|---|
-| P-01 | Official rotation formula: eligible working days per cycle and rotation days earned (spec example 26 → 4 is illustrative only) | Phase 4 | HR-configurable policy; no policy pre-seeded; no accrual until a policy and opening balance are assigned |
-| P-02 | Do leave, absence, off-duty days, public holidays and half days count toward rotation eligibility? | Phase 4 | Per-policy configuration flags |
-| P-03 | Completed-cycle only, or proportional accrual? | Phase 4 | Completed-cycle only unless approved |
-| P-04 | Does entitlement expire one year after the earned date or on the calendar anniversary (and what about 29 Feb)? | Phase 4 | Default: earned date + 1 calendar year, with 29 Feb → 28 Feb; configurable |
-| P-05 | Which leave categories must NOT expire (statutory or contractual)? | Phase 4 | Expiry is configured per category; default "1 year" applies only where HR enables it |
-| P-06 | Opening rotation/leave balances for existing employees (source and cut-over date) | Phase 4 go-live | Graphical opening-balance entry with a mandatory reason; nothing fabricated |
+| P-01 | Official rotation formula: eligible working days per cycle and rotation days earned (spec example 26 → 4 is illustrative only) | Phase 4 | Implemented as HR configuration (versioned policies, simulator). No policy seeded; no accrual until a policy is assigned **and** the opening balance is confirmed (zero allowed). |
+| P-02 | Do leave, absence, off-duty days, public holidays and half days count toward rotation eligibility? | Phase 4 | Implemented: per-policy credit (0, ½ or 1 day) for each attendance category. Suggested starting values only: Present 1, Half day ½, everything else 0. |
+| P-03 | Completed-cycle only, or proportional accrual? And the rounding rule if proportional | Phase 4 | Completed-cycle only. Proportional is refused with an explanation until the company confirms a rounding rule. |
+| P-04 | Does entitlement expire one year after the earned date or on the calendar anniversary (and what about 29 Feb)? | Phase 4 | Implemented: per-policy/category months (default 12, blank = never). Expiry = earned date + N months, day clamped (29 Feb + 12 → 28 Feb); usable through the day before. Confirm. |
+| P-05 | Which leave categories, allowances and year basis apply (and which must NOT expire)? | Phase 4 | Implemented as configuration; nothing seeded. Categories without rules behave as before (unmetered). |
+| P-06 | Opening rotation/leave balances for existing employees (source and cut-over date) | Phase 4 go-live | Implemented: per-employee entry and Excel import, each with its real earned/expiry dates, source and reason. Pre-V2 rotation ledger entries are kept and flagged "needs reconciliation" until HR confirms the opening balance. |
+| P-19 | On a rotation policy change, should progress toward the next cycle carry over? | Phase 4 go-live | Current: progress restarts with the new policy; earned entitlement is kept. HR can adjust with a reason. |
+| P-20 | Upper Management's default authority over leave | Phase 4 | Current: UM decides requests **transferred to them** (`leave.review_transferred`) and views leave; the pre-V2 default `leave.approve` for UM was removed so decisions follow HR → UM transfer. CEO can grant it back. Confirm. |
+| P-21 | Pro-rating leave allowance for employees who join mid-year | Phase 4 go-live | Not pro-rated; the full allowance is allocated (or HR adjusts with a reason). |
+| P-22 | Are rotation days counted as calendar days? | Phase 4 | Current: yes (every day of a rotation request is charged). |
+| P-23 | Default reminders: expiry 30/7/1 days before; employee reminder the day before approved absence; HR notice the day after it ends | Phase 4 | On, HR-configurable in Leave Settings → Reminders. |
 | P-07 | Is Half Day used, and where? | Phase 3 | Implemented: per-site policy toggle, off by default; credit fixed at 0.5; rotation treatment is Phase 4 policy |
 | P-08 | Attendance correction window | Phase 3 | Implemented: optional days per site/company; unset = no age lock, but every change to finalized attendance is an audited amendment with a reason |
 | P-09 | Minimum staffing levels per department/site | Phase 5 | Optional configuration; warnings only, never blocking |

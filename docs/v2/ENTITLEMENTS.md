@@ -242,3 +242,37 @@ CANCELLATION_REQUESTED ──reject──▶ APPROVED
 These are registered in the manifests for Phase 7 and use the shared
 workbook layout, `shared/reports/workbook.js`, extracted from Attendance.
 Internal notes and attachments are never exported.
+
+## 12. Implementation notes (as built)
+
+- **Rotation carry-forward.** It's always on, as the requirement says.
+  Accumulation is limited only by the policy's expiry and optional maximum
+  balance.
+- **Cap.** A cycle completed at the cap is stored as a zero-credit lot, so
+  it can never be credited retroactively.
+- **Progress** is counted per enrollment. A policy change starts a new
+  enrollment; the confirmed opening balance carries over and earned lots
+  are untouched (P-19).
+- **Re-dating.** A correction that only moves a cycle's completion date
+  doesn't re-date the existing lot; its expiry never moves.
+- **Policy and rule versions** can't take effect before today. Backdated
+  rules would reinterpret processed history.
+- **Leave categories without rules** keep the pre-V2 behaviour: unmetered,
+  with a requested-days check. A category with rules in force on the start
+  date applies them.
+- **Rotation requests** charge every calendar day (P-22). They need
+  Rotation enabled and the employee's rotation setup ACTIVE (via
+  `rotation.read-model.js`).
+- **Pending overlaps.** Overlapping *pending* requests are allowed and shown
+  to reviewers; overlap with approved absence is refused at approval.
+- **Withdrawn vs cancelled.** A withdrawn pending request is stored as
+  CANCELLED with no decision; the UI shows "Withdrawn". A cancelled
+  approved request has `cancelled_at` and keeps its decision.
+- **Opening balances** for rotation are confirmed once (zero allowed);
+  corrections afterwards are audited adjustments. Leave opening lots can be
+  added at any time; identical lots are refused as duplicates.
+- **Jobs:**
+  - rotation accrual and rotation expiry reminders every 5 minutes;
+  - leave reminders hourly.
+
+  Both are in-process and idempotent. A durable scheduler is Phase 8 (X-04).

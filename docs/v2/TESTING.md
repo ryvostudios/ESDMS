@@ -83,6 +83,7 @@ CI never deploys.
 
 | 2026-12-09 | Phase 2 follow-up (`050e79c`) | 928/929 → deliberate `/auth/me` contract update, re-run 15/15 | 443/443 | Delegation classes, MFA policy |
 | 2026-12-09 | Phase 3 Attendance | 946/946 (clean full run, no parallel load) | 448/448, lint, build | `attendance.test.js` (13), `attendance-reports.test.js` (4), `attendance.test.jsx` (5) |
+| 2026-12-09 | Phase 4 Rotation & Leave | 971/971 (clean full run after browser checks; servers stopped) | 458/458, lint, build | `rotation-entitlements.test.js` (12), `leave-requests.test.js` (13), `leave.test.jsx` (12), `rotation.test.jsx` (4). Three exact pins updated on purpose (self-service permissions; Leave in maintenance in the lifecycle batch); six ADV-P1-03 leave-tab tests moved to `leave.test.jsx` with the same guarantees |
 
 ## Browser verification (Chrome via the Claude-in-Chrome extension; production preview build; synthetic dev data)
 
@@ -106,6 +107,27 @@ CI never deploys.
   - The monthly register downloaded as XLSX (200).
   - No horizontal overflow at 390/768px; status buttons are 44px.
   - **Found and fixed:** browser-native `window.confirm` prompts replaced with the in-app confirmation dialog.
+- **Phase 4 (desktop 1440px live; 390px and 768px in same-origin iframes; synthetic HR, UM and employee logins on the isolated dev DB):**
+  - HR configuration seeded through the real API:
+    - a synthetic policy (named "example");
+    - SYN-002 enrolled, with a confirmed 3-day opening balance;
+    - a synthetic working-day leave category with a 12-day allocation.
+  - Employee → My Workforce → Leave:
+    - balance card showed 12 days and its expiry;
+    - the live preview for Mon–Thu showed 4 days deducted, 12 available and 8 left;
+    - submitted, with a confirmation, and the request showed "Awaiting review".
+  - HR → Leave Review:
+    - entitlement and expiry were shown;
+    - transferred to the synthetic UM with an internal note; the reviewer list offered only eligible reviewers;
+    - after the transfer, HR kept oversight but had no decision buttons.
+  - UM → approved with a note: 8 available, 4 booked.
+  - Back as the employee (API checks): status APPROVED; the internal note was absent from the response; the timeline read SUBMITTED → TRANSFERRED → APPROVED; the approval notification carried no reason text.
+  - Rotation tab: 3 days available, progress 0/26, expiry warning, plain-English explanation and history.
+  - Rotation Policies: example notice and a working simulator (26 present → 4 days).
+  - Five leave and rotation reports downloaded as XLSX (200).
+  - No horizontal overflow at 390 or 768px on My Workforce Leave/Rotation, Leave Review (with detail), Leave Settings (all tabs) or Rotation (all tabs). The existing My Workforce tab strip scrolls horizontally by design.
+  - No console errors.
+  - **Found and fixed:** misaligned textarea row in the request form; the staff view showed employee-facing status help.
 - **Not covered:** real iOS/Android/Safari devices, and the native install prompt.
 
 ## Phase 2G verification matrix

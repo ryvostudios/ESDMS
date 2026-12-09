@@ -5,8 +5,8 @@ _Update this file at every checkpoint. Keep it short._
 | | |
 |---|---|
 | Active branch | `feature/esdms-v2-platform` (from `main` @ `03552e0`) |
-| Completed | Phases 0–2 (`b8b6b4d` … `c3d3cc1`), Phase 2 security follow-up (`050e79c`), Phase 3 Attendance (see `git log`) |
-| In progress | Nothing. Phase 4 (rotation and leave entitlement engine) waits for owner go-ahead |
+| Completed | Phases 0–2 (`b8b6b4d` … `c3d3cc1`), Phase 2 security follow-up (`050e79c`), Phase 3 Attendance, Phase 4 Rotation & Leave (`abc46d2` … see `git log`) |
+| In progress | Nothing. Phase 5 (dashboards) waits for owner go-ahead |
 | Push status | **Not pushed**: blocked by X-07 (Render settings unverified) |
 | Last updated | 2026-12-09 |
 
@@ -101,6 +101,56 @@ _Update this file at every checkpoint. Keep it short._
 - **Browser:** MFA enrollment (QR, recovery codes); step-up prompt with
   password + code, then the module change retried; two-step sign-in;
   `/recover` invalid link.
+
+## Phase 4 results (Rotation & Leave), details in `ENTITLEMENTS.md`
+
+- **4A design:** `ENTITLEMENTS.md` and V2-ADR-011. Existing tables are
+  extended; nothing is replaced.
+- **Migration** `1787445000000_entitlements-foundation` (level 56):
+  - 10 new tables (rule versions, enrollments, ledger, conversation,
+    cursors, settings);
+  - request extensions and 17 permissions;
+  - wired into provisioning, the runtime contract, readiness and the reset
+    tool.
+- **4B rotation policies:**
+  - versioned, never backdated;
+  - per-category credits, expiry, cap;
+  - live preview and a simulator;
+  - no policy seeded.
+- **4C accrual:**
+  - only once a policy is assigned **and** the opening balance is confirmed;
+  - deterministic and idempotent from finalized attendance;
+  - while Attendance is off, events stay pending and are reconciled later;
+  - corrections reverse unused entitlement or flag used entitlement for HR;
+  - expiry is enforced at read time.
+- **Opening balances:** manual entry or Excel import (preview, row
+  validation, duplicates, atomic apply). The legacy ledger is preserved and
+  flagged.
+- **4D leave rules:**
+  - versioned categories (allowance, basis, working/calendar days, holidays,
+    half days, paid, reason/document, employment types, carry-forward,
+    expiry);
+  - allocation preview/apply;
+  - adjustments.
+- **4E–4H requests:**
+  - one state machine for leave and rotation;
+  - attachments, withdrawal, cancellation (past days stay used), amendment;
+  - HR queue;
+  - clarification and response;
+  - transfer to an eligible UM, then decide or return;
+  - conversation with protected internal notes;
+  - concurrency-safe approval with reservation.
+- **4I dashboards:** My Workforce Leave and Rotation tabs show real balances
+  only, with setup-pending states; HR balance and reconciliation workspaces.
+- **4J notifications:** all requested events, idempotent, with no reasons in
+  payloads; expiry 30/7/1 (configurable), upcoming absence and expected
+  return. These are in-process jobs; the external scheduler is Phase 8.
+- **4K reports:** 7 rotation and 8 leave Excel reports, registered for Phase
+  7. Scoped, audited, injection-safe, and never containing reasons.
+- **4L:** backend 971/971, frontend 458/458, lint, build; browser flow
+  employee → HR → UM → employee. See `TESTING.md`.
+- **Not pushed** (X-07). Company Mail (Outlook/365) is recorded as Phase 10
+  and not started.
 
 ## Phase 3 results (Attendance), details in `ATTENDANCE.md`
 
