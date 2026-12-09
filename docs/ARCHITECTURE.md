@@ -465,10 +465,15 @@ Supabase Storage project/bucket, and a real Meta WhatsApp integration
 (currently a simulated provider only) — see `docs/SECURITY.md` §5.2, §9,
 §11 and `README.md`.
 
-Procurement & Material Receiving V1 (Checkpoint 1: Material Catalog
-Foundation) is implemented — see `docs/PROCUREMENT_RECEIVING_SPEC.md` and
-`docs/DECISIONS.md`'s "V1 Scope Narrowed to Procurement & Material
-Receiving" entry. Full Inventory (stock ledger/balances) and all other
-modules listed in `docs/MODULES.md` remain unstarted, per the "Inventory
-must not begin before Gate Pass MVP stabilization" rule above and the
-further scope split recorded in `docs/DECISIONS.md`.
+Procurement & Material Receiving V1 is implemented end to end (Checkpoints
+1-8: Material Catalog → Demand → approvals → Procurement pricing → final
+approval → IPO → purchasing → Delivery Challan → Receiving, plus documents and
+exports) — see `docs/PROCUREMENT_RECEIVING_SPEC.md` and `docs/DECISIONS.md`.
+Workforce / Employee Management, Fleet master data and System Administration
+(CMS, branding, cloud storage) are also implemented; see `docs/MODULES.md` §15.
+Full Inventory (stock ledger/balances), Attendance, Maintenance and HSE remain
+unstarted.
+
+The V2 upgrade (module registry, IT Administration Center, Attendance,
+rotation/leave engine, Reports Center, backup/recovery) is planned and tracked
+in `docs/v2/` — start at `docs/v2/CURRENT_STATUS.md`.

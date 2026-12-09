@@ -30,9 +30,7 @@ application works without them.
    `service_role` authority over ESDMS objects. Provisioning now revokes it
    for current and future objects and verifies the result on every release
    (SECURITY.md, "service_role").
-7. **`esdms_schema_migration_state(text)` search_path hygiene.** Its
-   SECURITY DEFINER `search_path` is `pg_catalog, public`, without
-   `pg_temp` last. It is not exploitable, because the body reads only the
-   schema-qualified `public.pgmigrations`. Add `pg_temp` last in a future
-   expand-only migration; the platform audit lists it as a reviewed
-   exception until then.
+7. **`esdms_schema_migration_state(text)` search_path hygiene: resolved.**
+   Migration `1787438000000_schema-state-search-path` pins
+   `search_path = pg_catalog, public, pg_temp`; the platform audit no longer
+   carries a reviewed exception for it (docs/v2/DECISIONS.md V2-ADR-002).

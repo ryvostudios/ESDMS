@@ -114,16 +114,16 @@ Development speed must not come at the expense of security or data integrity.
 ## Repository Structure
 
 ```text
-eset-digital-management-system/
-├── frontend/
-├── backend/
-├── docs/
-│   ├── ARCHITECTURE.md
-│   ├── SECURITY.md
-│   ├── MODULES.md
-│   ├── DECISIONS.md
-│   ├── GATE_PASS_SPEC.md
-│   └── PROCUREMENT_RECEIVING_SPEC.md
+ESDMS/
+├── frontend/              React + Vite PWA
+├── backend/               Express API, migrations, scripts, tests
+├── docs/                  architecture, security, decisions, specs, runbooks
+│   └── v2/                V2 upgrade: status, spec, traceability
+├── ops/
+│   ├── local-postgres/    isolated SCRAM PostgreSQL clusters for dev/test
+│   └── platform-rehearsal/
+├── .github/workflows/     CI (tests only, never deploys)
+├── render.yaml            staging blueprint
 ├── AGENTS.md
 ├── README.md
 └── .gitignore
@@ -149,7 +149,9 @@ npm run dev
 ```
 
 Tests: `npm test` in each of `backend/` and `frontend/`. Backend tests create,
-migrate and drop a freshly named local disposable database by default; use
+migrate and drop a freshly named local disposable database by default, and
+refuse to run on a cluster that hosts any non-test database — use the isolated
+cluster from `ops/local-postgres/cluster.sh test` (see `docs/v2/TESTING.md`); use
 `npm run test:provided` only for an explicitly supplied safely named test DB. See
 `backend/scripts/provision-db-roles.sql` and `docs/SECURITY.md` §8 before
 ever pointing this at a production database.

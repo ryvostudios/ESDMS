@@ -1,0 +1,48 @@
+# ESDMS V2 upgrade — working area
+
+Everything a new Claude/Codex session needs to continue the V2 upgrade without
+chat history. Read in this order:
+
+1. [CURRENT_STATUS.md](./CURRENT_STATUS.md) — where we are, what's next, blockers.
+2. [MASTER_SPEC.md](./MASTER_SPEC.md) — the owner's full specification (verbatim).
+3. [TRACEABILITY.md](./TRACEABILITY.md) — every requirement → phase → status → evidence.
+4. [DECISIONS.md](./DECISIONS.md) — V2 architecture decisions and migration notes.
+5. [OPEN_DECISIONS.md](./OPEN_DECISIONS.md) — company policy questions and external prerequisites.
+6. [TESTING.md](./TESTING.md) — isolated test environment, commands, test reports.
+
+The repository-wide rules in [`AGENTS.md`](../../AGENTS.md) still apply and win
+over anything here.
+
+## Phase roadmap
+
+| Phase | Scope (spec §) | Depends on |
+|---|---|---|
+| 0 | Environment isolation, baseline stabilization, CI, docs (§4) | — |
+| 1 | PWA install experience, offline/update indicators (§5) | 0 |
+| 2 | Module registry + lifecycle, dynamic roles, IT Manager authority, MFA/step-up, password recovery, Module Management UI, IT dashboard (§3, §6) | 0 |
+| 3 | Attendance module (§7) | 2 (registry, roles) |
+| 4 | Rotation/leave entitlement engine, request workflow, conversations (§8) | 3 (attendance feeds accrual) |
+| 5 | Workforce dashboards, calendar, My Workforce (§9) | 3, 4 |
+| 6 | Notifications extension + Action Center (§10) | 2, 4 |
+| 7 | Reports & Exports Center (§11) | 2 (registry), 3, 4 |
+| 8 | Backup & recovery (§12) | 2, 7 |
+| 9 | Security review, regression, UI inspection, release prep (§15–§18) | all |
+
+## Resume instructions (new session)
+
+```bash
+cd ~/Projects/ESDMS
+git fetch && git checkout feature/esdms-v2-platform && git pull
+cat docs/v2/CURRENT_STATUS.md            # exact next action is at the bottom
+ops/local-postgres/cluster.sh test start  # isolated SCRAM test cluster (port 55432)
+ops/local-postgres/cluster.sh dev start   # isolated dev cluster (port 55433)
+(cd backend && npm ci && npm test)        # full regression, disposable DB
+(cd frontend && npm ci && npm test && npm run lint && npm run build)
+```
+
+If the clusters don't exist on this machine yet, see [TESTING.md](./TESTING.md)
+§"First-time setup". Never point tests at a shared or managed cluster: the
+runner refuses one that hosts non-test databases.
+
+After each meaningful checkpoint: update `CURRENT_STATUS.md` and the
+traceability rows you touched, then commit with `[skip render]` in the message.

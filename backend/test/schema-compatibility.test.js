@@ -10,8 +10,8 @@ import { inspectSchemaCompatibility } from "../src/shared/db/schema-compatibilit
 // produce against a live server.
 
 const HEALTHY_SCHEMA = {
-  applied_count: 48,
-  latest_applied: "1787437000000_cms-web-pwa-branding",
+  applied_count: 49,
+  latest_applied: "1787438000000_schema-state-search-path",
   expected_applied: true,
   cloud_storage_columns_present: true,
   cms_columns_present: true,

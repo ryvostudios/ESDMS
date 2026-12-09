@@ -55,8 +55,11 @@ Current status:
 Authentication (cookie session + revocation), users/roles/departments/sites,
 authorization, audit logging, notification outbox (in-app + WhatsApp,
 site-scoped), file/evidence storage (legacy local/Supabase plus connected Dropbox/Google Drive), and security
-middleware are implemented and used by Gate Pass. Reporting/export remains
-unstarted.
+middleware are implemented and used by Gate Pass. Reporting/export exists
+per module (Workforce XLSX report catalog and bounded ZIP export in
+`backend/src/modules/reports/reports.service.js`; permission-aware procurement
+Excel exports in `procurement-reports.service.js`); there is no cross-module
+Reports Center yet (planned in V2 Phase 7 — see `docs/v2/`).
 
 ---
 
@@ -292,8 +295,10 @@ as universal receivers.
 
 Current status:
 
-**Planned — not implemented** (part of Procurement & Material Receiving
-V1's checkpoint 7; see §5's status).
+**Implemented** as Procurement & Material Receiving V1 Checkpoint 7 —
+backend `backend/src/modules/receiving/`, frontend
+`frontend/src/modules/receiving/`, migration `1787419000000_material-receiving.js`
+(see §5's status).
 
 ---
 

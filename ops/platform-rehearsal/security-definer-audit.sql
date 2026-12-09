@@ -54,16 +54,7 @@ BEGIN
     END IF;
     entries := ARRAY(SELECT btrim(btrim(e), '"') FROM unnest(string_to_array(f.path, ',')) e);
     IF NOT ('pg_temp' = ANY (entries)) THEN
-      -- Reviewed exception (Phase 6): the body reads only the schema-qualified
-      -- public.pgmigrations and pg_catalog aggregates. pg_temp is consulted only
-      -- for UNQUALIFIED relation names (never for functions or operators), so it
-      -- cannot be shadowed. Hygiene follow-up: an ESDMS expand migration adding
-      -- pg_temp last (docs/DEFERRED_WORK.md).
-      IF f.name = 'esdms_schema_migration_state(text)' THEN
-        RAISE NOTICE 'reviewed exception: % (search_path %) references only qualified relations', f.name, f.path;
-      ELSE
-        problems := problems || (f.name || ': search_path omits pg_temp, which is then searched first');
-      END IF;
+      problems := problems || (f.name || ': search_path omits pg_temp, which is then searched first');
     ELSIF entries[cardinality(entries)] <> 'pg_temp' THEN
       problems := problems || (f.name || ': pg_temp is not last in search_path');
     END IF;

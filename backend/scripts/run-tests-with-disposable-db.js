@@ -36,9 +36,33 @@ async function testFiles() {
   return entries.filter((name) => name.endsWith(".test.js")).sort().map((name) => `test/${name}`);
 }
 
+// The suite drops and recreates the cluster-wide esdms_runtime role, so it must
+// own its cluster: any non-test database there could belong to another project.
+async function assertDedicatedTestCluster(url) {
+  const client = new Client({ connectionString: url.toString() });
+  await client.connect();
+  try {
+    const { rows } = await client.query(
+      `SELECT datname FROM pg_database
+        WHERE NOT datistemplate AND datname <> 'postgres'
+          AND datname !~ '^(eset_test|esdms_test_[a-z0-9_]+)$'
+        ORDER BY 1`,
+    );
+    if (rows.length) {
+      throw new Error(
+        `Refusing test database workflow: the cluster also hosts non-test databases (${rows.map((r) => r.datname).join(", ")}). `
+          + "Use a dedicated test cluster (ops/local-postgres/cluster.sh test).",
+      );
+    }
+  } finally {
+    await client.end();
+  }
+}
+
 async function main() {
   if (!sourceUrl) throw new Error("DATABASE_URL or TEST_DATABASE_ADMIN_URL is required.");
   const source = parseSafeDatabaseUrl(sourceUrl);
+  await assertDedicatedTestCluster(source.url);
 
   if (mode === "provided") {
     const args = process.argv.slice(2);
