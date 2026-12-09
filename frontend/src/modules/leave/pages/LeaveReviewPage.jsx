@@ -125,7 +125,7 @@ function ReviewDetail({ id, onChanged }) {
   return (
     <div className={styles.card}>
       {request.employee ? <p className={styles.meta}>{request.employee.name} · {request.employee.code}</p> : <p className={styles.notice}>This is your own request. You can follow it here but not decide it.</p>}
-      <RequestSummary request={request} />
+      <RequestSummary request={request} staff={Boolean(request.employee)} />
       {e && (
         <div className={styles.statRow} aria-label="Entitlement">
           <div className={styles.stat}><span className={styles.statValue}>{days(e.availableDays)}</span><span className={styles.statLabel}>available</span></div>

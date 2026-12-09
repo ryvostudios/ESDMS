@@ -11,7 +11,7 @@ import styles from "../Leave.module.css";
 // One request: facts, the chronological timeline and conversation, and
 // attachments. Message text is rendered as text (React escapes it), never
 // as HTML. Internal notes only arrive for staff — the server filters them.
-export function RequestSummary({ request }) {
+export function RequestSummary({ request, staff = false }) {
   const s = statusOf({ ...request, review_stage: request.reviewStage, decided_at: request.decidedAt });
   return (
     <div className={styles.section}>
@@ -19,7 +19,7 @@ export function RequestSummary({ request }) {
         <h3 className={styles.sectionTitle}>{categoryOf(request)} · {days(request.durationDays)}</h3>
         <StatusBadge tone={s.tone} label={s.label} />
       </div>
-      <p className={styles.meta}>{s.help}</p>
+      {!staff && <p className={styles.meta}>{s.help}</p>}
       <dl className={styles.facts}>
         <dt>Dates</dt><dd>{formatDate(request.startDate)} – {formatDate(request.endDate)}{request.halfDay ? " (half day)" : ""}</dd>
         {request.reason && <><dt>Reason</dt><dd>{request.reason}</dd></>}
