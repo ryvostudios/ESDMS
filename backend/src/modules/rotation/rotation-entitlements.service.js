@@ -176,6 +176,11 @@ async function entitlementStatus(employee) {
   if (!confirmed) return out;
   const b = await balance(pool, { employeeId: employee.id, module: "ROTATION", today: d });
   out.balance = { ...days(b), nextExpiry: b.nextExpiry && { date: b.nextExpiry.date, days: toDays(b.nextExpiry.units) }, needsReconciliation: b.needsReconciliation };
+  const run = await lastAccrualRun();
+  out.accrual = { state: await accrualState(employee), lastRunAt: run?.updated_at ?? null };
+  // While accrual is paused, attendance may contain cycles not yet credited:
+  // showing progress from it would contradict the balance, so it's withheld.
+  if (out.accrual.state !== "ACTIVE") { out.progress = null; return out; }
   const yesterday = addDays(d, -1);
   const facts = yesterday >= current.accrual_from ? await finalizedAttendance(employee.id, current.accrual_from, yesterday) : [];
   const progress = cyclesFrom(facts, versions);
@@ -184,8 +189,6 @@ async function entitlementStatus(employee) {
     requiredDays: toDays(version.required_units), remainingDays: toDays(Math.max(0, version.required_units - progress.progress)),
     lastFinalizedDate: facts.at(-1)?.attendance_date ?? null,
   };
-  const run = await lastAccrualRun();
-  out.accrual = { state: await accrualState(employee), lastRunAt: run?.updated_at ?? null };
   return out;
 }
 
@@ -231,6 +234,11 @@ export async function enroll(actor, employeeId, body) {
     const open = (await client.query("SELECT * FROM rotation_enrollments WHERE employee_id = $1 AND ended_on IS NULL FOR UPDATE", [employee.id])).rows[0];
     if (open) {
       if (input.accrualFrom <= open.accrual_from) throw new ValidationError("The new policy must start after the current one started.");
+      // Accrued history belongs to the policy it was earned under: a change
+      // for a confirmed employee can't be backdated over credited attendance.
+      if (open.opening_confirmed_at && input.accrualFrom < today()) {
+        throw new ValidationError("A policy change can start today at the earliest. Entitlement already earned under the current policy is kept.");
+      }
       await client.query("UPDATE rotation_enrollments SET ended_on = $2, revision = revision + 1 WHERE id = $1", [open.id, addDays(input.accrualFrom, -1)]);
     }
     // The opening balance is confirmed once per employee; a policy change

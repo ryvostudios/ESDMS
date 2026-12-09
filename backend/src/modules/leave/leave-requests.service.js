@@ -405,6 +405,9 @@ export async function approve(actor, requestId, body) {
     if (r.amends_request_id) {
       const original = await loadRequest(client, r.amends_request_id, { lock: true });
       if (original.status !== "APPROVED") throw new ConflictError("The request being changed is no longer approved.");
+      // Once the original has started, its past days are used and can't be
+      // re-charged by the change: cancel it instead and request again.
+      if (original.start_date <= today()) throw new ConflictError("The original absence has already started, so it can't be replaced by a change. Ask for a cancellation and submit a new request.");
       await releaseRequest(client, { requestId: original.id, fromDate: today(), actorId: actor.id });
       await bump(client, original.id, "status = 'CANCELLED', cancelled_at = CURRENT_TIMESTAMP");
       await addMessage(client, original.id, { authorId: actor.id, kind: "EVENT", eventType: "REPLACED_BY_CHANGE" });

@@ -26,7 +26,7 @@ describe("My Workforce → Rotation", () => {
 
   test("active: balances, progress to the next entitlement, expiry, a plain explanation and history", async () => {
     api.mine.mockResolvedValue({ data: { entitlement: {
-      setup: "ACTIVE", enrollment: { accrualFrom: "2026-09-01" }, version: VERSION, accrual: { state: "PAUSED_ATTENDANCE_UNAVAILABLE" },
+      setup: "ACTIVE", enrollment: { accrualFrom: "2026-09-01" }, version: VERSION, accrual: { state: "ACTIVE" },
       balance: { available: 6, earned: 12, reserved: 2, used: 3, expired: 1, needsReconciliation: 0, nextExpiry: { date: "2027-03-01", days: 2 } },
       progress: { completedCycles: 3, creditedDays: 88.5, progressDays: 10.5, requiredDays: 26, remainingDays: 15.5, lastFinalizedDate: "2026-12-08" },
     } } });
@@ -36,11 +36,21 @@ describe("My Workforce → Rotation", () => {
     expect(screen.getByText("6 days")).toBeTruthy();
     expect(screen.getByText("10.5 days of 26 days · 15.5 days to go")).toBeTruthy();
     expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("10.5");
-    expect(screen.getByText(/Attendance is unavailable/)).toBeTruthy();
+    expect(screen.queryByText(/Attendance is unavailable/)).toBeNull();
     expect(screen.getByText(/2 days expire on/)).toBeTruthy();
     expect(screen.getByText(/Every 26 days of finalized attendance counted as Present, Half day \(0.5 day\) earns 4 days of rotation/)).toBeTruthy();
     expect(screen.getByText("Rotation day taken")).toBeTruthy();
   });
+});
+
+test("paused accrual: no progress figure, a clear explanation, balances still shown", async () => {
+  api.mine.mockResolvedValue({ data: { entitlement: { setup: "ACTIVE", enrollment: { accrualFrom: "2026-09-01" }, version: VERSION,
+    accrual: { state: "PAUSED_ATTENDANCE_UNAVAILABLE" }, progress: null, balance: { available: 6, earned: 6, reserved: 0, used: 0, expired: 0, needsReconciliation: 0, nextExpiry: null } } } });
+  api.myLedger.mockResolvedValue({ data: { lots: [], consumption: [], adjustments: [] } });
+  await act(async () => render(<MyRotationTab />));
+  expect(screen.getByText(/Attendance is unavailable/)).toBeTruthy();
+  expect(screen.queryByRole("progressbar")).toBeNull();
+  expect(screen.getAllByText("6 days").length).toBe(2);
 });
 
 describe("Rotation administration", () => {

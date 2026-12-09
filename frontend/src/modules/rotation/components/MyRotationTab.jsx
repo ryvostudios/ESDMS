@@ -59,7 +59,7 @@ export function MyRotationTab() {
   return (
     <div className={styles.page}>
       {e.accrual?.state !== "ACTIVE" && (
-        <p className={styles.warning}>Rotation days aren't being counted from attendance right now because {e.accrual.state === "PAUSED_ATTENDANCE_UNAVAILABLE" ? "Attendance is unavailable" : "Rotation is restricted"}. Your earned days are safe and counting resumes automatically.</p>
+        <p className={styles.warning}>Rotation days aren't being counted from attendance right now because {e.accrual.state === "PAUSED_ATTENDANCE_UNAVAILABLE" ? "Attendance is unavailable" : "Rotation is restricted"}. Your earned days are safe, progress will show again once counting resumes, and any days finalized meanwhile are counted then.</p>
       )}
       {b.needsReconciliation > 0 && <p className={styles.notice}>HR is checking part of your balance after an attendance correction.</p>}
       <div className={styles.cards}>

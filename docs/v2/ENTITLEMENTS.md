@@ -276,3 +276,17 @@ Internal notes and attachments are never exported.
   - leave reminders hourly.
 
   Both are in-process and idempotent. A durable scheduler is Phase 8 (X-04).
+- **Phase 5 follow-up fixes (lifecycle review):**
+  - **Policy changes can't be backdated.** Once an employee's opening
+    balance is confirmed, a rotation policy change starts today at the
+    earliest. A backdated change would have ended the old enrollment early
+    and reversed cycles already earned under it.
+  - **A change replaces the original only if the original hasn't started.**
+    This is checked again at approval time, so the original's past days
+    can't be charged twice.
+  - **No progress while accrual is paused.** Rotation progress isn't shown
+    while accrual is paused, so the screen can't claim cycles that haven't
+    been credited yet.
+  - **Consumption policy.** Approved days count as *used* once their date
+    passes, whatever attendance later shows. Attendance discrepancies never
+    deduct automatically; HR uses an audited adjustment.
