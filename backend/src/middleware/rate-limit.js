@@ -164,3 +164,18 @@ export const apiUserRateLimiter = rateLimit({
     },
   },
 });
+
+// Password/code re-verification and MFA actions: a tight per-user budget on
+// top of the global limits, so a stolen session can't brute-force a password
+// or authenticator code through step-up.
+export const securityUserRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => req.user.id,
+  message: {
+    success: false,
+    error: { code: "TOO_MANY_REQUESTS", message: "Too many attempts. Please wait before trying again." },
+  },
+});

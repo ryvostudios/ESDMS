@@ -27,6 +27,8 @@ expected_critical_privileges(table_name, privilege_type) AS (
     ('cloud_storage_objects', 'SELECT'), ('cloud_storage_objects', 'INSERT'), ('cloud_storage_objects', 'UPDATE'),
     ('module_states', 'SELECT'), ('module_states', 'INSERT'), ('module_states', 'UPDATE'),
     ('it_authority_requests', 'SELECT'), ('it_authority_requests', 'INSERT'), ('it_authority_requests', 'UPDATE'),
+    ('password_recovery_tokens', 'SELECT'), ('password_recovery_tokens', 'INSERT'), ('password_recovery_tokens', 'UPDATE'),
+    ('user_mfa', 'SELECT'), ('user_mfa', 'INSERT'), ('user_mfa', 'UPDATE'), ('user_mfa', 'DELETE'),
     ('cms_settings', 'SELECT'),
     ('cms_settings', 'UPDATE'),
     ('permission_bundles', 'SELECT'),

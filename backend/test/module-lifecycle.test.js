@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import argon2 from "argon2";
 import pool from "../src/config/database.js";
 import { startTestServer, seedUsers, TEST_PASSWORD } from "./setup.js";
-import { authHeader, apiRequest, buildCreatePayload } from "./gate-pass-helpers.js";
+import { authHeader, apiRequest, buildCreatePayload, withStepUp } from "./gate-pass-helpers.js";
 import { MODULES, getModule, moduleForPermission } from "../src/shared/modules/module-registry.js";
 import { claimBatch } from "../src/shared/notifications/outbox.repository.js";
 import { pausedEntityTypes } from "../src/shared/modules/module-gate.js";
@@ -35,6 +35,10 @@ before(async () => {
   for (const [key, email] of Object.entries({ ceo: "ceo", hr: "hr", um: "um", teamLead: "teamlead", guard: "guard", otherTeamLead: "teamlead-othersite", freshLead: "teamlead-modules" })) {
     tokens[key] = await authHeader(server.baseUrl, `${email}@test.eset.local`).catch(() => null);
   }
+  tokens.ceoNoStepUp = tokens.ceo;
+  tokens.ceo = await withStepUp(server.baseUrl, tokens.ceo);
+  tokens.um = await withStepUp(server.baseUrl, tokens.um);
+  tokens.hr = await withStepUp(server.baseUrl, tokens.hr);
 });
 beforeEach(async () => {
   await pool.query("DELETE FROM module_states");
@@ -56,7 +60,7 @@ test("registry: every permission belongs to exactly one module and every busines
   }
   const source = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
   const mounts = [...source.matchAll(/app\.use\("\/api\/v1([^"]*)",\s*(moduleGate\("([a-z_]+)"\),\s*)?/g)];
-  const coreMounts = new Set(["/health", "/auth", "/cms", "/departments", "/users", "/roles", "/it-authority", "/positions", "/notifications", "/modules"]);
+  const coreMounts = new Set(["/health", "/auth", "/security", "/cms", "/departments", "/users", "/roles", "/it-authority", "/positions", "/notifications", "/modules"]);
   for (const [, prefix, , gatedBy] of mounts) {
     if (coreMounts.has(prefix)) continue;
     assert.ok(gatedBy, `${prefix} must be gated by moduleGate()`);
@@ -175,6 +179,12 @@ test("site-specific DISABLED applies only at that site; re-enabling restores acc
     { moduleId: "gate_pass", siteId: freshSite, state: "ENABLED" },
   ])).status, 200);
   assert.equal((await call(tokens.freshLead, "GET", "/gate-passes")).status, 200);
+});
+
+test("module state changes require a recent step-up", async () => {
+  const refused = await call(tokens.ceoNoStepUp, "PUT", "/cms/modules/states", { changes: [company("rotation", "READ_ONLY")], reason: "No step-up", confirmed: true });
+  assert.equal(refused.status, 403);
+  assert.equal(refused.body.error.code, "STEP_UP_REQUIRED");
 });
 
 test("protected, planned and out-of-scope changes are refused; every applied change is audited", async () => {

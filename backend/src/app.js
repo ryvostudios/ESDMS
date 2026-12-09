@@ -39,6 +39,7 @@ import { moduleGate } from "./shared/modules/module-gate.js";
 import moduleRoutes from "./shared/modules/modules.routes.js";
 import roleRoutes from "./modules/users/roles.routes.js";
 import itAuthorityRoutes from "./modules/users/it-authority.routes.js";
+import securityRoutes from "./modules/auth/security.routes.js";
 
 const app = express();
 
@@ -91,6 +92,7 @@ app.use(apiUnauthenticatedIpRateLimiter);
 
 app.use("/api/v1/health", healthRoutes);
 app.use("/api/v1/auth", authRoutes);
+app.use("/api/v1/security", securityRoutes);
 app.use("/api/v1/gate-passes", moduleGate("gate_pass"), gatePassRoutes);
 app.use("/api/v1/cms", cmsRoutes);
 app.use("/api/v1/departments", departmentRoutes);

@@ -77,6 +77,7 @@ const OPERATIONAL_TABLES_IN_DELETE_ORDER = [
   // audit trail pointing at users and records that no longer exist.
   "governance_audit_log",
   "it_authority_requests",
+  "password_recovery_tokens",
   "procurement_audit_log",
   "notification_outbox",
   "user_permission_bundle_assignments",
@@ -105,7 +106,7 @@ const PRESERVED_TABLES = [
   "users",
   "departments", "positions", "employment_types", "rotation_policies",
   "leave_types", "employee_document_types", "employee_profile_sections",
-  "employee_custom_fields", "cms_settings", "module_states",
+  "employee_custom_fields", "cms_settings", "module_states", "user_mfa",
   "cloud_storage_active", "cloud_storage_connections",
 ];
 
@@ -293,6 +294,8 @@ async function main() {
       await client.query(`DELETE FROM public.${table}`);
     }
 
+    // MFA is a credential: the permanent CEO keeps theirs; QA users' go with them.
+    await client.query("DELETE FROM user_mfa WHERE user_id <> $1", [originalCeo.id]);
     await client.query("DELETE FROM users WHERE id <> $1", [originalCeo.id]);
 
     // Sites and organization/reference configuration are retained explicitly.

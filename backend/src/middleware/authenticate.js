@@ -59,6 +59,8 @@ export async function authenticate(req, res, next) {
     // request parameter.
     employeeId: user.employee_id,
     mustChangePassword: user.must_change_password,
+    // Binds step-up claims to this exact session generation.
+    sessionVersion: user.session_version,
     permissions: new Set(user.permissions),
   };
 

@@ -160,6 +160,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
   public.sites,
   public.temporary_assignments,
   public.units_of_measure,
+  public.user_mfa,
   public.user_permission_overrides,
   public.users,
   public.vehicles
@@ -167,7 +168,7 @@ TO esdms_runtime;
 
 GRANT SELECT, UPDATE ON TABLE public.cms_settings, public.cloud_storage_connections, public.cloud_storage_active TO esdms_runtime;
 -- Module lifecycle rows are updated in place on re-enable, never deleted.
-GRANT SELECT, INSERT, UPDATE ON TABLE public.cloud_storage_objects, public.module_states, public.it_authority_requests TO esdms_runtime;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.cloud_storage_objects, public.module_states, public.it_authority_requests, public.password_recovery_tokens TO esdms_runtime;
 
 -- Capability definitions are migration-owned reference data. Runtime may
 -- read them but never rewrite bundle membership. Assignment provenance is
@@ -311,6 +312,8 @@ ALTER TABLE public.cloud_storage_objects ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.cms_settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.module_states ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.it_authority_requests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.user_mfa ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.password_recovery_tokens ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.departments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.document_number_counters ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.document_number_settings ENABLE ROW LEVEL SECURITY;
@@ -388,6 +391,8 @@ BEGIN
     'cms_settings',
     'module_states',
     'it_authority_requests',
+    'user_mfa',
+    'password_recovery_tokens',
     'cloud_storage_connections',
     'cloud_storage_active',
     'cloud_storage_oauth_states',
@@ -579,6 +584,7 @@ expected_tables(table_name) AS (
     ('sites'),
     ('temporary_assignments'),
     ('units_of_measure'),
+    ('user_mfa'),
     ('user_permission_overrides'),
     ('users'),
     ('vehicles')
@@ -595,6 +601,7 @@ expected_privileges(table_name, privilege_type) AS (
     ('cloud_storage_objects', 'SELECT'), ('cloud_storage_objects', 'INSERT'), ('cloud_storage_objects', 'UPDATE'),
     ('module_states', 'SELECT'), ('module_states', 'INSERT'), ('module_states', 'UPDATE'),
     ('it_authority_requests', 'SELECT'), ('it_authority_requests', 'INSERT'), ('it_authority_requests', 'UPDATE'),
+    ('password_recovery_tokens', 'SELECT'), ('password_recovery_tokens', 'INSERT'), ('password_recovery_tokens', 'UPDATE'),
     ('cms_settings', 'SELECT'),
     ('cms_settings', 'UPDATE'),
     ('permission_bundles', 'SELECT'),

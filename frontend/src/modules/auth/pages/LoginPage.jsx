@@ -38,7 +38,7 @@ function PasswordInput({ visible, onToggleVisible, ...inputProps }) {
 export function LoginPage() {
   const content = usePublicContent();
   const logoUrl = useCompanyLogo();
-  const { status, login } = useAuth();
+  const { status, login, completeMfaLogin } = useAuth();
   const location = useLocation();
   // The grid's own container is pointer-events:none, so it never receives
   // pointer events itself — the brand panel IS the real hit-testable owner
@@ -57,6 +57,9 @@ export function LoginPage() {
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  // Two-step verification: set after a correct password on an MFA account.
+  const [challenge, setChallenge] = useState(null);
+  const [code, setCode] = useState("");
 
   if (status === "authenticated") {
     const redirectTo = location.state?.from?.pathname || "/";
@@ -81,7 +84,11 @@ export function LoginPage() {
     setSubmitting(true);
 
     try {
-      await login(email, password, rememberMe);
+      const result = await login(email, password, rememberMe);
+      if (result?.mfaRequired) {
+        setChallenge(result.challenge);
+        setPassword("");
+      }
     } catch (error) {
       if (error instanceof ApiError) {
         setFormError(error.message);
@@ -125,6 +132,32 @@ export function LoginPage() {
           </div>
 
           <AppStatusBanner />
+          {challenge ? (
+            <form
+              className={styles.form}
+              noValidate
+              onSubmit={async (event) => {
+                event.preventDefault();
+                if (submitting || !code.trim()) return;
+                setSubmitting(true);
+                setFormError(null);
+                try {
+                  await completeMfaLogin(challenge, code.trim());
+                } catch (error) {
+                  setFormError(error instanceof ApiError ? error.message : "Unable to reach the server. Please try again.");
+                } finally {
+                  setSubmitting(false);
+                }
+              }}
+            >
+              {formError && <div className={styles.formError} role="alert">{formError}</div>}
+              <FormField label="Verification code" htmlFor="mfa-code" required hint="The 6-digit code from your authenticator app, or one of your recovery codes.">
+                <Input id="mfa-code" name="code" autoComplete="one-time-code" inputMode="text" value={code} onChange={(event) => setCode(event.target.value)} disabled={submitting} autoFocus />
+              </FormField>
+              <Button type="submit" className={styles.submit} loading={submitting}>Verify and sign in</Button>
+              <Button variant="ghost" onClick={() => { setChallenge(null); setCode(""); setFormError(null); }}>Back</Button>
+            </form>
+          ) : (
           <form className={styles.form} onSubmit={handleSubmit} noValidate>
             {!formError && location.state?.info && (
               // e.g. after a password change intentionally invalidates the
@@ -180,6 +213,7 @@ export function LoginPage() {
               Sign in
             </Button>
           </form>
+          )}
           <div className={styles.install}>
             <InstallButton />
           </div>

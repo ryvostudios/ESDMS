@@ -37,6 +37,15 @@ export function AuthProvider({ children }) {
       { email, password, rememberMe },
       { suppressUnauthorizedHandling: true },
     );
+    // Two-step verification: no session yet; the caller completes it.
+    if (response.data.mfaRequired) return { mfaRequired: true, challenge: response.data.challenge };
+    setUser(response.data.user);
+    setStatus("authenticated");
+    return { mfaRequired: false };
+  }, []);
+
+  const completeMfaLogin = useCallback(async (challenge, code) => {
+    const response = await apiClient.post("/auth/login/mfa", { challenge, code }, { suppressUnauthorizedHandling: true });
     setUser(response.data.user);
     setStatus("authenticated");
   }, []);
@@ -73,8 +82,8 @@ export function AuthProvider({ children }) {
   // refreshUser() (which would call /auth/me and surface its 401 as if it
   // were a real error).
   const value = useMemo(
-    () => ({ user, status, login, logout, hasPermission, refreshUser, clearSession }),
-    [user, status, login, logout, hasPermission, refreshUser, clearSession],
+    () => ({ user, status, login, completeMfaLogin, logout, hasPermission, refreshUser, clearSession }),
+    [user, status, login, completeMfaLogin, logout, hasPermission, refreshUser, clearSession],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

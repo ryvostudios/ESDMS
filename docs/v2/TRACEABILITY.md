@@ -59,7 +59,7 @@ commit or doc).
 | ID | Requirement | Status | Existing basis |
 |---|---|---|---|
 | R6.1 | Protected IT Manager authority; bootstrap + approval; no self-promotion; designation ≠ authority | 2D | Done | `it-authority.service.js`, `bootstrap-it-manager.js`, `ItAuthorityPanel.jsx`; `it-authority.test.js` (4), `ItAuthorityPanel.test.jsx` (2) |
-| R6.2 | Privileged password recovery (step-up, MFA, reason, expiring token, forced change, session revocation, owner notice, audit, rate limit) | Open | Temp-password regeneration, session revocation, rate limiter |
+| R6.2 | Privileged password recovery (step-up, MFA, reason, expiring token, forced change, session revocation, owner notice, audit, rate limit) | 2E | Done (email channel pending X-05) | `security.service.js`, `require-step-up.js`, `totp.js`, `StepUpProvider`, `SecuritySettingsPage`, `RecoverPage`, `RecoveryAdminPanel`; `privileged-security.test.js` (6), `security.test.jsx` (4); browser: enroll, step-up, MFA sign-in, recover page |
 | R6.3 | Dynamic custom roles + graphical editor + delegation ceilings + DENY precedence | 2C | Done | `roles.service.js`, `RolesPanel.jsx`, `custom-roles.test.js` (7), `RolesPanel.test.jsx` (2): templates, duplication, archival, assigned users, history, preview, grouped/searchable catalog with grantable/protected reasons |
 | R6.3a | Review hardcoded role checks → capability checks | 2C | Done | Field-visibility checks → `field_audience`; company-wide/CEO-protection checks kept as documented invariants (V2-ADR-006) |
 | R6.4 | Module Management UI | 2B/2F | Done (step-up auth pending 2E) | `ModuleManagementPanel.jsx` (+ test); browser-verified at 500px |

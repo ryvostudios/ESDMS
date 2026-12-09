@@ -97,6 +97,8 @@ export const RUNTIME_TABLE_PRIVILEGES = Object.freeze({
   cms_settings: Object.freeze(["SELECT", "UPDATE"]),
   module_states: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
   it_authority_requests: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
+  password_recovery_tokens: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
+  user_mfa: DML,
   // Capability definitions are migration-owned reference data: readable by
   // the runtime, never rewritten by it.
   permission_bundles: READ_ONLY,

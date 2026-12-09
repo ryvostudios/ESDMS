@@ -2,7 +2,9 @@ import argon2 from "argon2";
 import jwt from "jsonwebtoken";
 import pool from "../../config/database.js";
 import config from "../../config/env.js";
-import { getUserProfileById } from "../../shared/users/user-profile.repository.js";
+import { getUserProfileById, isProfileActive } from "../../shared/users/user-profile.repository.js";
+import { withTransaction } from "../../shared/db/with-transaction.js";
+import { MFA_CHALLENGE_AUDIENCE, mfaEnabled, verifySecondFactor } from "./security.service.js";
 
 // A fixed, valid Argon2id hash of an arbitrary string — never a real
 // password, never derived from any secret. Used only so a missing or
@@ -43,6 +45,35 @@ export async function loginUser(email, password, rememberMe = false) {
 
   const profile = await getUserProfileById(authRow.id);
 
+  // Two-step verification: the password alone yields only a short-lived,
+  // purpose-bound challenge; the session is issued by completeMfaLogin().
+  if (await mfaEnabled(profile.id)) {
+    const challenge = jwt.sign({ sub: profile.id, sv: profile.session_version, rm: Boolean(rememberMe) }, config.jwtSecret, {
+      expiresIn: 5 * 60, issuer: config.jwtIssuer, audience: MFA_CHALLENGE_AUDIENCE,
+    });
+    return { mfaRequired: true, challenge };
+  }
+
+  return issueSession(profile, rememberMe);
+}
+
+// The second login step: a valid, unexpired challenge for an unchanged
+// session generation, plus a TOTP (replay-protected) or recovery code.
+export async function completeMfaLogin(challenge, code) {
+  let payload;
+  try {
+    payload = jwt.verify(challenge, config.jwtSecret, { issuer: config.jwtIssuer, audience: MFA_CHALLENGE_AUDIENCE });
+  } catch {
+    return null;
+  }
+  const profile = await getUserProfileById(payload.sub);
+  if (!isProfileActive(profile) || profile.session_version !== payload.sv) return null;
+  const ok = await withTransaction((client) => verifySecondFactor(client, profile.id, code));
+  if (!ok) return null;
+  return { ...issueSession(profile, payload.rm), rememberMe: payload.rm };
+}
+
+function issueSession(profile, rememberMe) {
   const token = jwt.sign(
     {
       sub: profile.id,

@@ -219,11 +219,85 @@ CI fails on critical advisories and prints the full report for review.
   than the "only what you hold" rule for other administrators, and the
   company must confirm it (OPEN_DECISIONS P-15).
 
+## V2-ADR-008 — TOTP MFA, step-up and privileged recovery (Phase 2E)
+
+**Why TOTP.** It's free (no SMS provider), works offline in standard
+authenticator apps, and can be built with the Node standard library: RFC 6238
+SHA-1, 6 digits, 30 s, ±1 step. The RFC 4226/6238 reference vectors pass.
+No dependency was added; the QR code uses the existing `qrcode` package.
+
+**Storage.**
+- TOTP secrets are AES-256-GCM sealed with `SECURITY_MASTER_KEY`, with the
+  user id as AAD. This is a key separate from cloud-storage credentials.
+- Recovery codes and recovery tokens are stored only as SHA-256 digests.
+- The last accepted time step is stored per user, so a code can never be
+  replayed.
+
+**Sign-in.** For MFA accounts a correct password returns only a 5-minute,
+purpose-bound challenge (no cookie). `POST /auth/login/mfa` with a TOTP or a
+single-use recovery code issues the session.
+
+**Step-up.**
+- `POST /security/step-up` takes the password, plus a code when MFA is on.
+- It issues a 10-minute HttpOnly, SameSite=Strict cookie scoped to `/api`,
+  bound to the user and the session version.
+- `requireStepUp()` guards module changes, role create/edit/archive and IT
+  authority decisions. With `requireMfa` it also guards password recovery
+  and MFA resets.
+- Failures are audited (`STEP_UP_FAILED`) and rate-limited per user
+  (10 per 15 min).
+- The client prompts automatically and retries once.
+
+**Privileged recovery.**
+- **Who:** `security.recovery.initiate` (CEO, IT Manager). The initiator
+  must have MFA. A reason is mandatory, and there's a limit of 5 per hour.
+  Nobody can recover their own account.
+- **The token:** single-use, valid 60 minutes, delivered in the URL
+  fragment. Starting a recovery revokes the target's sessions.
+- **Completion:** the owner sets their own password on the public `/recover`
+  page. The initiator never sees or sets a password.
+- **Owner proof:** if the target uses MFA, completing needs the target's own
+  TOTP or a recovery code, so the initiator can't finish alone. That's why
+  CEO and IT Manager accounts can be recovered in the app only when they have
+  MFA. Otherwise the documented operator procedure applies (below).
+- **Notices:** in-app security notices go to the owner and to every
+  CEO/IT account. Everything is audited.
+- **No impersonation:** there is no impersonation feature.
+
+**Lost authenticator.**
+- The owner can use a recovery code.
+- `security.mfa.manage` resets another account's MFA, which revokes its
+  sessions and notifies people.
+- An IT Manager's MFA can be reset only by the CEO.
+- The CEO's MFA is never reset in the app.
+
+**Operator procedure (CEO locked out of password and MFA and recovery
+codes).** This is a deliberate offline path, run only with a
+positively-identified environment and a backup:
+1. Confirm identity with the company out of band.
+2. On the release operator machine, with `MIGRATION_DATABASE_URL`, run in
+   one transaction: `DELETE FROM user_mfa WHERE user_id = '<ceo id>'`; set a
+   temporary `password_hash` (argon2id, e.g. via `node -e` with the
+   `argon2` package) with `must_change_password = true` and
+   `session_version = session_version + 1`; insert a
+   `governance_audit_log` row (`MFA_RESET`, metadata
+   `{"via":"operator-procedure", "reason":...}`).
+3. The CEO signs in, changes the password and re-enrolls MFA.
+
+**Not activated.** MFA enrollment is optional. Mandatory enrollment for
+privileged roles is a one-line policy change, held until a company rollout
+and recovery plan is approved (OPEN_DECISIONS P-12, P-16).
+
+**Pending external piece (X-05).** No verified email channel exists yet, so
+the initiator hands the link over manually. The design already limits what
+that exposes: owner proof for MFA accounts, revoked sessions and notices.
+
 ## Migration notes
 
 | Migration | Phase | Notes |
 |---|---|---|
 | `1787438000000_schema-state-search-path` | 0 | `ALTER FUNCTION … SET search_path`; metadata only, safe online, needs `db:release` |
+| `1787442000000_privileged-security` | 2E | `user_mfa` (sealed secret, last step, recovery-code digests; runtime full DML; the CEO's row survives the QA reset), `password_recovery_tokens` (digest, 60-min max 24 h, single use; runtime SELECT/INSERT/UPDATE; cleared by the reset); `security.recovery.initiate`/`security.mfa.manage` (CEO, IT Manager); MFA/recovery/step-up audit actions. |
 | `1787441000000_it-manager-authority` | 2D | `IT_MANAGER` system role + admin-only grants; `it_authority.request` (CEO, HR) and `it_authority.approve` (CEO); `it_authority_requests` (+RLS, runtime SELECT/INSERT/UPDATE via provisioning; cleared by the QA reset); IT_AUTHORITY_* audit actions. |
 | `1787440000000_custom-roles` | 2C | `roles` gains description/is_system/field_audience/site_id/created_by/revision; system-role protection trigger; case-insensitive unique names; `roles.view` (CEO/HR/UM) and `roles.manage` (CEO); ROLE_* audit actions. No provisioning change (roles already runtime DML). Verified clean + upgraded (50 → 51). |
 | `1787439000000_module-registry` | 2A | `module_states` table (+RLS, runtime SELECT/INSERT/UPDATE via provisioning), `modules.view`/`modules.manage` (CEO), audit action `MODULE_STATE_CHANGED` and the scope-snapshot trigger function extended. Verified on a clean DB (test suite) and an upgraded DB (dev cluster `db:release`). |

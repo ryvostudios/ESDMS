@@ -10,6 +10,7 @@ import * as service from './cms.service.js';
 import * as repo from './cms.repository.js';
 import { logoUpload, extractLogo, extractAppIcon } from './branding.upload.js';
 import * as modules from '../../shared/modules/modules.service.js';
+import { requireStepUp } from '../../shared/authorization/require-step-up.js';
 const router = Router();
 const reply = fn => asyncHandler(async(req,res)=>{res.set('Cache-Control','no-store');res.json({success:true,data:await fn(req)});});
 // Only explicitly public plain-text content is returned, never configuration credentials.
@@ -53,5 +54,5 @@ router.get('/system',requirePermission('cms.system.view'),reply(()=>service.syst
 // Module Management: impact preview first, then an explicitly confirmed, audited, atomic change.
 router.get('/modules',requirePermission('modules.view','modules.manage'),reply(req=>modules.adminOverview(req.user)));
 router.post('/modules/plan',requirePermission('modules.manage'),reply(req=>modules.planChanges(req.user,modules.parse(modules.planSchema,req.body).changes)));
-router.put('/modules/states',requirePermission('modules.manage'),reply(req=>modules.applyChanges(req.user,modules.parse(modules.applySchema,req.body))));
+router.put('/modules/states',requirePermission('modules.manage'),requireStepUp(),reply(req=>modules.applyChanges(req.user,modules.parse(modules.applySchema,req.body))));
 export default router;

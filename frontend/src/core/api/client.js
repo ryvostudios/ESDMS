@@ -20,7 +20,17 @@ export function configureApiClient({ onUnauthorized: onUnauthorizedFn }) {
   onUnauthorized = onUnauthorizedFn;
 }
 
-async function request(method, path, { body, isForm, suppressUnauthorizedHandling } = {}) {
+// Sensitive administration answers 403 STEP_UP_REQUIRED until the user
+// re-verifies. A registered handler (StepUpProvider) asks for the password
+// (+ code) and resolves true once POST /security/step-up succeeded; the
+// original request is then retried exactly once.
+let requestStepUp = null;
+export function configureStepUp(handler) {
+  requestStepUp = handler;
+}
+
+async function request(method, path, options = {}) {
+  const { body, isForm, suppressUnauthorizedHandling, noStepUpRetry } = options;
   const headers = {};
 
   if (body && !isForm) {
@@ -40,6 +50,12 @@ async function request(method, path, { body, isForm, suppressUnauthorizedHandlin
   if (!response.ok) {
     if (response.status === 401 && !suppressUnauthorizedHandling) {
       onUnauthorized();
+    }
+
+    if (response.status === 403 && payload?.error?.code === "STEP_UP_REQUIRED" && requestStepUp && !noStepUpRetry) {
+      if (await requestStepUp(payload.error.details ?? {})) {
+        return request(method, path, { ...options, noStepUpRetry: true });
+      }
     }
 
     throw new ApiError(

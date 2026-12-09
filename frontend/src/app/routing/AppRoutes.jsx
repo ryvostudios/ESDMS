@@ -40,6 +40,8 @@ import { ReceiptDetailPage } from "../../modules/receiving/pages/ReceiptDetailPa
 import { DriversPage, VehiclesPage } from "../../modules/fleet/FleetMasterPage.jsx";
 import { DiagnosticsPage } from "./DiagnosticsPage.jsx";
 import { HelpPage } from "./HelpPage.jsx";
+import { SecuritySettingsPage } from "../../modules/security/SecuritySettingsPage.jsx";
+import { RecoverPage } from "../../modules/security/RecoverPage.jsx";
 import { NotFoundPage } from "./NotFoundPage.jsx";
 
 const GUARD_PERMISSIONS = ["gate_pass.verify", "gate_pass.exit", "gate_pass.return"];
@@ -49,6 +51,7 @@ export function AppRoutes() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/diagnostics" element={<DiagnosticsPage />} />
+      <Route path="/recover" element={<RecoverPage />} />
       <Route
         element={
           <ProtectedRoute>
@@ -60,6 +63,7 @@ export function AppRoutes() {
         <Route path="/cms/:area?" element={<PermissionRoute permissions={CMS_PERMISSIONS}><CmsPage /></PermissionRoute>} />
         <Route path="/change-password" element={<ChangePasswordPage />} />
         <Route path="/help" element={<HelpPage />} />
+        <Route path="/security" element={<SecuritySettingsPage />} />
         <Route path="/workforce" element={<PermissionRoute permissions={["employees.view"]}><WorkforceDashboardPage /></PermissionRoute>} />
 
         {/* ESDMS-018: no PermissionRoute gate — MyWorkforcePage is fully

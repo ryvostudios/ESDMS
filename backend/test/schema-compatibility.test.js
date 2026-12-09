@@ -10,14 +10,15 @@ import { inspectSchemaCompatibility } from "../src/shared/db/schema-compatibilit
 // produce against a live server.
 
 const HEALTHY_SCHEMA = {
-  applied_count: 52,
-  latest_applied: "1787441000000_it-manager-authority",
+  applied_count: 53,
+  latest_applied: "1787442000000_privileged-security",
   expected_applied: true,
   cloud_storage_columns_present: true,
   cms_columns_present: true,
   cms_app_icon_present: true,
   module_states_present: true,
   it_authority_requests_present: true,
+  privileged_security_present: true,
   role_field_audience_present: true,
   cms_audit_scope_trigger_present: true,
   required_column_present: true,

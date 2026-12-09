@@ -5,8 +5,8 @@ _Update this file at every checkpoint. Keep it short._
 | | |
 |---|---|
 | Active branch | `feature/esdms-v2-platform` (from `main` @ `03552e0`) |
-| Completed | Phase 0 (`b8b6b4d`), Phase 1 (`da4d56c`), 2A/2B (`67bbfa9`, `e1ccb9c`), 2C (`c8c5253`), 2D IT Manager authority (see `git log`) |
-| In progress | Phase 2E — MFA (TOTP), step-up and privileged recovery |
+| Completed | Phase 0 (`b8b6b4d`), Phase 1 (`da4d56c`), 2A/2B (`67bbfa9`, `e1ccb9c`), 2C (`c8c5253`), 2D (`07b1d0a`), 2E MFA/step-up/recovery (see `git log`) |
+| In progress | Phase 2F — IT Administration overview, maintenance notice; then 2G verification |
 | Push status | **Not pushed**: blocked by X-07 (Render settings unverified) |
 | Last updated | 2026-12-09 |
 
@@ -79,6 +79,29 @@ _Update this file at every checkpoint. Keep it short._
 - **Browser (500px):** request → approve → listed as the current IT
   Manager.
 
+## Phase 2E results (MFA, step-up, recovery)
+
+- **Migration** `1787442000000_privileged-security`: tables `user_mfa` and
+  `password_recovery_tokens`, plus the recovery and MFA-reset permissions
+  (CEO, IT Manager).
+- **TOTP MFA:** standard library only, RFC vectors verified. Secrets are
+  sealed with `SECURITY_MASTER_KEY`; replay-protected; 10 single-use
+  recovery codes.
+- **Sign-in:** MFA accounts get a challenge, then a session after the code.
+- **Step-up:** guards modules, roles, IT authority, recovery and MFA resets.
+  The client prompts and retries once.
+- **Recovery:** the owner sets their own password through a single-use link
+  delivered in the URL fragment. An MFA owner's own code is required.
+  CEO/IT accounts are recoverable in the app only with MFA. Sessions are
+  revoked, notices sent, everything audited and rate-limited.
+- **Bug caught in the browser and fixed:** the step-up dialog stole focus
+  because of an unstable `onClose`. A regression test now covers it.
+- **Tests:** `privileged-security.test.js` (6), `security.test.jsx` (4).
+  See the 2E commit for the full-suite numbers.
+- **Browser:** MFA enrollment (QR, recovery codes); step-up prompt with
+  password + code, then the module change retried; two-step sign-in;
+  `/recover` invalid link.
+
 ## Baseline follow-up
 
 - **unzipper:** it's loaded at exceljs import but never exercised, because
@@ -119,19 +142,12 @@ _Update this file at every checkpoint. Keep it short._
 
 ## Exact next action
 
-Phase 2E: MFA and privileged recovery.
-- **TOTP:** RFC 6238 with the standard library (`crypto.createHmac`). No
-  new dependency.
-- **Storage:** TOTP secrets encrypted with the existing cloud-credential
-  encryption (AES-GCM via `CLOUD_STORAGE_MASTER_KEY`, or a dedicated
-  `MFA_MASTER_KEY`). Hashed recovery codes.
-- **Step-up:** a short-lived re-verification claim (password + TOTP) that
-  `requireStepUp` checks on IT authority approval, module changes, role
-  changes and recovery.
-- **Recovery:** the IT Manager or CEO starts it for any account (the CEO
-  account included) with a mandatory reason. It issues a single-use,
-  expiring reset token (hashed); the owner sets their own password; all
-  sessions are revoked; an in-app security notice is sent (email/WhatsApp
-  delivery stays pending under X-05); it's rate-limited and audited.
-- **Rollout:** MFA enrollment stays optional until a rollout plan is
-  approved.
+- **Phase 2F, IT Administration Center:**
+  - a System overview area with real values only: revision, readiness,
+    migration level, storage provider, outbox pending/failed/uncertain,
+    module state counts, recent security events, warnings (no IT Manager,
+    CEO/IT without MFA, MFA key missing, backups not implemented);
+  - a company-wide maintenance notice banner (CMS content key);
+  - navigation ordering stays deferred (module visibility already covers
+    hiding).
+- **Phase 2G:** full verification and the Phase 2 report.

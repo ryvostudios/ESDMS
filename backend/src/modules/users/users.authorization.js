@@ -103,17 +103,17 @@ export async function guardUmCreateAuthority(actor, requestedRole) {
 // Authority to administer access is itself CEO-delegated, not transitive.
 export function isReservedDelegationPermission(code) {
   return code === "cms.integrations.manage" || code.startsWith("users.") || code.startsWith("permission_overrides.") ||
-    code === "roles.manage" || code.startsWith("modules.") || code.startsWith("it_authority.") ||
+    code === "roles.manage" || code.startsWith("modules.") || code.startsWith("it_authority.") || code.startsWith("security.") ||
     code.startsWith("employees.account.") || code.endsWith(".all_sites") ||
     code.endsWith(".all_departments");
 }
 
 // CEO: unrestricted. IT Manager: the delegated application administrator,
-// may grant anything except the CEO-only IT-authority capabilities.
+// may grant anything except the CEO-only IT-authority and recovery capabilities.
 // Everyone else: only what they hold, never reserved governance authority.
 export function canDelegatePermissions(actor, codes) {
   if (actor.role === CEO_ROLE) return true;
-  if (actor.role === IT_MANAGER_ROLE) return codes.every((code) => !code.startsWith("it_authority."));
+  if (actor.role === IT_MANAGER_ROLE) return codes.every((code) => !code.startsWith("it_authority.") && !code.startsWith("security."));
   return codes.every((code) => actor.permissions.has(code) && !isReservedDelegationPermission(code));
 }
 

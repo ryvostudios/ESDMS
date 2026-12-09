@@ -57,3 +57,17 @@ export class ModuleReadOnlyError extends AppError {
     super(409, "MODULE_READ_ONLY", message, details);
   }
 }
+
+// Sensitive administration without a recent re-verification. The client
+// prompts for password (+ code) and retries once.
+export class StepUpRequiredError extends AppError {
+  constructor(requireMfa = false) {
+    super(403, "STEP_UP_REQUIRED", "Confirm your password to continue.", { requireMfa });
+  }
+}
+
+export class MfaRequiredError extends AppError {
+  constructor() {
+    super(403, "MFA_REQUIRED", "This action requires two-step verification. Turn it on in Security settings first.");
+  }
+}

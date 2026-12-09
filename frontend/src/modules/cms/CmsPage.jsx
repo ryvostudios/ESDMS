@@ -2,6 +2,7 @@ import { CloudStoragePanel } from './CloudStoragePanel.jsx';
 import { ModuleManagementPanel } from './ModuleManagementPanel.jsx';
 import { RolesPanel } from './RolesPanel.jsx';
 import { ItAuthorityPanel } from './ItAuthorityPanel.jsx';
+import { RecoveryAdminPanel } from '../security/RecoveryAdminPanel.jsx';
 import { useEffect, useState, useCallback } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { apiClient } from '../../core/api/client.js';
@@ -40,6 +41,7 @@ export function CmsPage() {
     {area==='modules' && <ModuleManagementPanel/>}
     {area==='roles' && <RolesPanel/>}
     {area==='it-authority' && <ItAuthorityPanel/>}
+    {area==='security' && <RecoveryAdminPanel/>}
     {area==='system' && <ReadOnly path="system" render={data=><section className={styles.panel}><h2>Serving status</h2><p>{data.ready?'Ready':'Not ready — release verification required'}</p><dl className={styles.details}>{Object.entries(data).map(([key,value])=><div key={key}><dt>{key.replace(/([A-Z])/g,' $1')}</dt><dd>{String(value??'Not available')}</dd></div>)}</dl><p>Frontend revision: {import.meta.env.VITE_BUILD_REVISION || 'development'}</p></section>}/>}
   </div>;
 }

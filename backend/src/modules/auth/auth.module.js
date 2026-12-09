@@ -10,9 +10,12 @@ export default Object.freeze({
   dependsOn: [],
   siteScoped: false,
   apiPrefixes: [
-    "/auth"
+    "/auth",
+    "/security"
   ],
-  permissionPrefixes: [],
+  permissionPrefixes: [
+    "security."
+  ],
   navigation: [],
   configuration: [],
   reports: [],

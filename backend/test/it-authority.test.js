@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import argon2 from "argon2";
 import pool from "../src/config/database.js";
 import { startTestServer, seedUsers, TEST_PASSWORD } from "./setup.js";
-import { authHeader, apiRequest } from "./gate-pass-helpers.js";
+import { authHeader, apiRequest, withStepUp } from "./gate-pass-helpers.js";
 
 let server, users, tokens, itUserId, itEmployeeId;
 const IT_EMAIL = "it-candidate@test.eset.local";
@@ -30,6 +30,8 @@ before(async () => {
   for (const [key, email] of Object.entries({ ceo: "ceo", hr: "hr", um: "um", other: "teamlead-othersite" })) {
     tokens[key] = await authHeader(server.baseUrl, `${email}@test.eset.local`);
   }
+  tokens.ceo = await withStepUp(server.baseUrl, tokens.ceo);
+  tokens.hr = await withStepUp(server.baseUrl, tokens.hr);
 });
 after(async () => {
   await pool.query("DELETE FROM module_states");
@@ -73,7 +75,7 @@ test("HR requests, cannot approve; the CEO approves; sessions are revoked; every
 });
 
 test("the IT Manager administers the platform company-wide but gets no business data and cannot touch CEO or IT authority", async () => {
-  const it = await authHeader(server.baseUrl, IT_EMAIL);
+  const it = await withStepUp(server.baseUrl, await authHeader(server.baseUrl, IT_EMAIL));
   const me = await call(it, "GET", "/auth/me");
   assert.equal(me.body.data.user.role, "IT_MANAGER");
   // Company-wide administration.

@@ -24,6 +24,7 @@ export const NAV_ITEMS = [
   { label: "Workforce Ops", to: "/workforce/operations", icon: ClipboardCheckIcon, permission: ["leave.approve", "employee_documents.view", "rotation.adjust"] },
   { label: "Reports", to: "/workforce/reports", icon: ClipboardCheckIcon, allPermissions: ["workforce.reports.view", "workforce.export"] },
   { label: "System Administration", to: "/cms", icon: ClipboardCheckIcon, permission: CMS_PERMISSIONS },
+  { label: "Security", to: "/security", icon: HomeIcon },
   { label: "Help", to: "/help", icon: HomeIcon },
   {
     label: "Material Catalog",

@@ -2,7 +2,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import pool from "../src/config/database.js";
 import { startTestServer, seedUsers } from "./setup.js";
-import { authHeader, apiRequest } from "./gate-pass-helpers.js";
+import { authHeader, apiRequest, withStepUp } from "./gate-pass-helpers.js";
 
 let server, users, tokens;
 const call = (token, method, path, body) => apiRequest(server.baseUrl, method, `/api/v1${path}`, { token, body });
@@ -27,6 +27,7 @@ before(async () => {
     const granted = await call(tokens.ceo, "PUT", `/users/${id}/permissions/roles.manage`, { effect: "GRANT", reason: "Delegated role management (test)" });
     assert.equal(granted.status, 200, JSON.stringify(granted.body));
   }
+  for (const key of ["ceo", "hr", "um"]) tokens[key] = await withStepUp(server.baseUrl, tokens[key]);
 });
 after(async () => {
   const employeeRole = (await pool.query("SELECT id FROM roles WHERE name = 'EMPLOYEE'")).rows[0].id;
