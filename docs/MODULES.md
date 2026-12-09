@@ -354,6 +354,9 @@ Gate Pass is now a stable, protected existing module. Workforce/Employee
 Management is the current active development target, per explicit
 instruction, with Inventory deferred until after it.
 
+Attendance (V2 Phase 3) is implemented as its own module — see
+`docs/v2/ATTENDANCE.md`.
+
 Planned governance model: CEO (highest application authority, terminal-only
 bootstrap, no self-promotion by anyone else) → Upper Management (broad
 access, individually restrictable by CEO) → HR (employee administration,

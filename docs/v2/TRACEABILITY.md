@@ -17,6 +17,9 @@ commit or doc).
 | ID | Requirement | Phase | Status | Evidence / existing basis |
 |---|---|---|---|---|
 | R3.1 | Modular monolith; module owns routes/services/repos/UI/tests | all | Existing | `backend/src/modules/*`, `frontend/src/modules/*` |
+| R3a | Attendance as an independent registered module (manifest, gate, read interfaces, lifecycle, independence) | 3 | Done | `attendance.module.js`, `ATTENDANCE.md`; lifecycle/independence test in `attendance.test.js` |
+| R7.6 | Attendance notifications (correction requested/decided, amendments, finalized, missing sheets) | 3H | Done (per-user preferences: Phase 6) | `attendance.notify.js`, `attendance.jobs.js`; `attendance-reports.test.js` |
+| R7.7 | Rotation integration contract | 3 | Done | `attendance.read-model.js` (finalized facts + event feed) |
 | R3.2 | Central code-defined module registry (id, name, category, status, deps, permissions, nav, widgets, config, reports, events, site availability) | 2A | Done (widgets: field reserved for Phase 5) | `*.module.js` manifests, `shared/modules/module-registry.js`, MODULE_REGISTRY.md; registry test in `module-lifecycle.test.js` |
 | R3.3 | Lifecycle states: enabled / read-only / disabled / maintenance / not implemented | 2B | Done | `module_states`, `module-gate.js`; `module-lifecycle.test.js` |
 | R3.4 | Backend enforcement of module state (API, jobs, notifications, reports, existing sessions) | 2B | Done | `moduleGate` on all 32 business mounts incl. `/reports/*`; site rows in `authenticate`; outbox `claimBatch` pause; per-request evaluation. In-app notification feed stays readable (links land on the guarded page) |
@@ -77,11 +80,11 @@ commit or doc).
 
 | ID | Requirement | Status | Existing basis |
 |---|---|---|---|
-| R7.1 | Admin Lead role template; site-scoped marking | 2C/3 | Partial | Template exists without attendance permissions (`role-templates.js`); marking is Phase 3 |
-| R7.2 | Daily checklist UI (filters, bulk, draft/submit, completion) | Open | — |
-| R7.3 | Status catalogue linked to leave types; scheduled vs actual; discrepancies flagged | Open | `leave_types`, rotation ledger |
-| R7.4 | Employment dates, site assignment, transfers | Partial | `employment_assignments`, `temporary_assignments` |
-| R7.5 | History, registers, calendars, corrections, locking, exports, concurrency | Open | — |
+| R7.1 | Admin Lead role template; site-scoped marking | 3B | Done | `role-templates.js` (attendance only, nothing confidential); `assertActAtSite`; `attendance.test.js` |
+| R7.2 | Daily checklist UI (filters, bulk, draft/submit, completion) | 3C | Done | `AttendanceSheetPage.jsx` (search/department/status filters, one-tap statuses, explicit 'mark remaining present', remarks, draft, review & finalize, progress, unsaved-change guard, pagination); `attendance.test.jsx` |
+| R7.3 | Status catalogue linked to leave types; scheduled vs actual; discrepancies flagged | 3A/3C | Done (planned rotation pending Phase 4 data) | `attendance_statuses` categories + leave_type link; planned leave via the Leave read model; flags |
+| R7.4 | Employment dates, site assignment, transfers | 3A | Done | `workforce.read-model.js` (joining, separation from history, temporary + effective-dated assignments); unique (employee, date) |
+| R7.5 | History, registers, calendars, corrections, locking, exports, concurrency | 3D–3G | Done (attachments on corrections deferred) | corrections/amendments, correction window, My Attendance calendar, overview, 7 Excel reports; concurrency tests |
 
 ## §8 Phase 4 — Rotation & leave
 

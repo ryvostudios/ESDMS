@@ -14,15 +14,17 @@ stays open here until the owner answers.
 | P-04 | Does entitlement expire one year after the earned date or on the calendar anniversary (and what about 29 Feb)? | Phase 4 | Default: earned date + 1 calendar year, with 29 Feb → 28 Feb; configurable |
 | P-05 | Which leave categories must NOT expire (statutory or contractual)? | Phase 4 | Expiry is configured per category; default "1 year" applies only where HR enables it |
 | P-06 | Opening rotation/leave balances for existing employees (source and cut-over date) | Phase 4 go-live | Graphical opening-balance entry with a mandatory reason; nothing fabricated |
-| P-07 | Is Half Day a supported attendance status? | Phase 3 | Configurable status, off by default |
-| P-08 | Attendance correction window and lock period | Phase 3 | Configurable; no default lock until confirmed |
+| P-07 | Is Half Day used, and where? | Phase 3 | Implemented: per-site policy toggle, off by default; credit fixed at 0.5; rotation treatment is Phase 4 policy |
+| P-08 | Attendance correction window | Phase 3 | Implemented: optional days per site/company; unset = no age lock, but every change to finalized attendance is an audited amendment with a reason |
 | P-09 | Minimum staffing levels per department/site | Phase 5 | Optional configuration; warnings only, never blocking |
 | P-10 | Who is the IT Manager? | Phase 2 go-live | Implemented: HR requests → CEO approves in System Administration → IT Manager Authority; or the one-time `user:bootstrap-it-manager` operator script (refuses if one exists). |
 | P-15 | How broad may the IT Manager's delegation be? | Phase 2 go-live | Implemented (V2-ADR-009): ordinary and administrative permissions yes; protected authority and confidential business data (pay, contracts, employee documents, business history, workforce exports, procurement prices, field audiences) no. So roles containing those (e.g. the HR system role) are assigned by the CEO, or by holders. Confirm. |
 | P-11 | Backup retention period and destination ownership (company Dropbox / Google Drive / OneDrive account) | Phase 8 | Configurable; no live destination connected |
 | P-12 | MFA method for privileged operations | Phase 2 | Implemented: authenticator-app TOTP (RFC 6238) + 10 single-use recovery codes; no SMS. Confirm. |
 | P-16 | Mandatory MFA rollout for CEO/IT Manager (target policy) | Go-live | Built and tested: set `MFA_REQUIRED_ROLES=CEO,IT_MANAGER` (no lockout; enroll-then-continue). Not enabled. Needs: rollout date, helpdesk/recovery owner, confirmation that CEO/IT have stored recovery codes. |
-| P-13 | Which statuses besides the listed ones count as "other authorized attendance statuses"? | Phase 3 | Configurable status catalogue |
+| P-13 | Company-specific attendance statuses and their credit | Phase 3 | Implemented: HR adds statuses mapped to a fixed category with a 0–1 credit (informational until Phase 4) |
+| P-17 | Who should take attendance (Admin Lead holders per site) and who is enrolled from when | Attendance go-live | Admin Lead template ready; enrollment is explicit per employee with an effective date and reason |
+| P-18 | Should finalize notices and missing-sheet reminders be on? | Attendance go-live | Both off by default (per-site policy) |
 | P-14 | Should in-flight records block turning a module off? | Phase 2 | Implemented default: DISABLED is refused while a module has in-progress work (gate passes pending/outside, demands in review, IPOs purchasing, DCs being received, receipts pending, leave awaiting decision); READ_ONLY/MAINTENANCE stay allowed. Confirm or adjust. |
 
 ## B. External prerequisites (not available to the developer)

@@ -336,6 +336,45 @@ assignment and account creation. So no proxy route remains.
 **Interim limitation.** A manually delivered recovery link is not a
 verified owner-notification channel (X-05 stays open).
 
+## V2-ADR-010 — Attendance module (Phase 3)
+
+Full design: `docs/v2/ATTENDANCE.md`. Key decisions:
+
+- **Independent module.** It depends only on Workforce, which it reads via
+  `workforce/workforce.read-model.js`. Leave is optional, read via
+  `leave/leave.read-model.js` and omitted when Leave is unavailable. That
+  avoids a hard dependency that would make attendance unusable when an
+  unrelated optional module is off.
+- **No fabricated data.** Nobody is enrolled and no records are created by
+  the migration. HR enrolls explicitly, with effective dates.
+- **Company calendar dates.** One record per employee per date across all
+  sites (DB unique), so transfer days can't duplicate. Site and department
+  are snapshotted on the record.
+- **Statuses carry a fixed semantic category.** Reports and future
+  entitlement rules use the category, never display names. Credit is
+  informational until rotation policy is confirmed. Archiving keeps
+  history.
+- **Explicit marking only.** Finalize is refused while anyone is unmarked.
+  Drafts use revision checks with idempotent replay; finalize is idempotent.
+- **Finalized attendance is never silently overwritten.** Every change is an
+  append-only amendment with the original value, a record revision bump, an
+  `AMENDED` event and an audit entry. Corrections can't be self-decided, and
+  concurrent decisions can't both apply.
+- **Correction window is optional** (NULL by default, P-08). Until it's set,
+  there's no age lock, but the audited amendment path is still required.
+- **Event feed without a sequence.** The runtime role has no sequence
+  privileges, so `attendance_events` uses UUIDs ordered by
+  `(created_at, id)`. Consumers use an overlap window and stay idempotent by
+  `(record, revision)`.
+- **Reminders are opt-in per site policy and idempotent per site/date/user.**
+  They run in an in-process interval: best-effort, but safe on restarts and
+  with multiple instances because of idempotency. A durable external
+  scheduler is Phase 8's concern (X-04).
+- **Shared infrastructure reused:** the governance audit log (ATTENDANCE_*
+  actions), the IN_APP outbox via `resolveEligibleRecipients` (respects DENY
+  and activity), ExcelJS with `sanitizeCell`, and `WORKFORCE_EXPORT_GENERATED`
+  for export auditing.
+
 ## Migration notes
 
 | Migration | Phase | Notes |

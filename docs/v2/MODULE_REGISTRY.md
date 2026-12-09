@@ -81,7 +81,7 @@ database. Nothing executable is ever uploaded or loaded from the database.
 
 ```
 fleet ← gate_pass
-workforce ← leave, rotation
+workforce ← leave, rotation, attendance (attendance reads leave optionally, no dependency)
 material_catalog ← material_demand ⇄ ipo
 material_demand ← procurement ← ipo ← delivery_challan ← receiving
 ```

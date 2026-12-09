@@ -5,8 +5,8 @@ _Update this file at every checkpoint. Keep it short._
 | | |
 |---|---|
 | Active branch | `feature/esdms-v2-platform` (from `main` @ `03552e0`) |
-| Completed | Phase 0 (`b8b6b4d`), Phase 1 (`da4d56c`), Phase 2 complete: 2A/2B (`67bbfa9`, `e1ccb9c`), 2C (`c8c5253`), 2D (`07b1d0a`), 2E (`b2fe8c2`), 2F/2G (see `git log`) |
-| In progress | Nothing. Phase 3 (Attendance) waits for owner go-ahead |
+| Completed | Phases 0–2 (`b8b6b4d` … `c3d3cc1`), Phase 2 security follow-up (`050e79c`), Phase 3 Attendance (see `git log`) |
+| In progress | Nothing. Phase 4 (rotation and leave entitlement engine) waits for owner go-ahead |
 | Push status | **Not pushed**: blocked by X-07 (Render settings unverified) |
 | Last updated | 2026-12-09 |
 
@@ -102,6 +102,33 @@ _Update this file at every checkpoint. Keep it short._
   password + code, then the module change retried; two-step sign-in;
   `/recover` invalid link.
 
+## Phase 3 results (Attendance), details in `ATTENDANCE.md`
+
+- **Phase 2 follow-up** (`050e79c`, V2-ADR-009):
+  - Confidential business-data authority is now separate from IT
+    administration, which closes the proxy-account route.
+  - CEO-delegated role management for HR/UM is verified.
+  - The mandatory MFA policy is built but off (`MFA_REQUIRED_ROLES`); sign-in
+    can't be locked out.
+  - Per-account rate limit on the second sign-in step.
+- **3A schema:** migration `1787444000000_attendance-foundation`, nine
+  tables. Nobody is enrolled automatically; all policy starts unset/off.
+- **3B permissions:** 13 `attendance.*` permissions. The Admin Lead template
+  covers attendance only.
+- **3C daily sheet:** checklist UI, explicit bulk marking, drafts with safe
+  retry, review & finalize.
+- **3D lifecycle and corrections:** idempotent finalize, employee corrections,
+  reasoned amendments with history, optional correction window, an event
+  feed for Rotation.
+- **3E My Attendance:** calendar, day details, corrections from a chosen
+  date.
+- **3F overview:** KPIs, by department, monthly trend, missing submissions.
+- **3G reports:** 7 Excel reports with branding, frozen panes, filters,
+  colours, totals, summary and legend sheets; injection-safe and audited.
+- **3H notifications:** correction requested/decided, amendments, optional
+  finalize notices, opt-in idempotent missing-sheet reminders. Module
+  lifecycle and independence are verified.
+
 ## Phase 2F/2G results
 
 - **System Overview** (IT dashboard), with real values only. Backups are
@@ -161,13 +188,12 @@ _Update this file at every checkpoint. Keep it short._
 
 ## Exact next action
 
-1. **Owner:** resolve X-07 (Render deploy settings), so the branch can be
-   pushed with the authorized `ryvostudios` account and a draft PR opened.
-   Then confirm P-14, P-15 and P-16.
-2. **Development:** Phase 3, Attendance, after go-ahead.
-   - Read `docs/v2/MASTER_SPEC.md` §7 first.
-   - Register `attendance` as an implemented module: remove it from
-     `PLANNED` and add a manifest.
-   - Add `attendance.*` permissions to the Admin Lead template only once the
-     features exist.
-   - Policy decisions P-07, P-08 and P-13 are needed first.
+1. **Owner:**
+   - Resolve X-07 (Render deploy settings), so the branch can be pushed with
+     the authorized `ryvostudios` account and a draft PR opened.
+   - Confirm P-14/P-15/P-16/P-17/P-18.
+   - Confirm the rotation formula (P-01–P-06) before Phase 4.
+2. **Development:** Phase 4 after go-ahead.
+   - Consume attendance only through `attendance.read-model.js`.
+   - Extend the existing `rotation_policies`, `employee_rotation_ledger` and
+     `leave_*` tables; don't build competing ones.

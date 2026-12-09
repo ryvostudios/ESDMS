@@ -81,6 +81,9 @@ CI never deploys.
 | 2026-12-09 | 2E (`b2fe8c2`) | 923/923 | 442/442 | MFA, step-up, recovery |
 | 2026-12-09 | 2F/2G | 925/925 (clean rerun) | 443/443 | One run under heavy parallel load (browser checks, dev API, preview) had 1 transient `pg-pool` connection timeout in `workforce-import.test.js`; the file passes alone, and the clean rerun is recorded in the commit |
 
+| 2026-12-09 | Phase 2 follow-up (`050e79c`) | 928/929 → deliberate `/auth/me` contract update, re-run 15/15 | 443/443 | Delegation classes, MFA policy |
+| 2026-12-09 | Phase 3 Attendance | 946/946 (clean full run, no parallel load) | 448/448, lint, build | `attendance.test.js` (13), `attendance-reports.test.js` (4), `attendance.test.jsx` (5) |
+
 ## Browser verification (Chrome via the Claude-in-Chrome extension; production preview build; synthetic dev data)
 
 - **Phase 1:** login install → instructions dialog; help page; 390px drawer; offline banner; the service worker cache holds no `/api/`.
@@ -95,6 +98,14 @@ CI never deploys.
   - Module Management, Roles, Password Recovery & MFA and Security pages at 1280px (no overflow, no errors).
   - The maintenance notice appears in the app shell and on sign-in.
 - **Window sizing:** the automation window couldn't be resized below or above 500px, so desktop layouts were checked in a same-origin 1280px iframe, which applies the same CSS media queries.
+- **Phase 3 (desktop 1440px live; 390px and 768px in same-origin iframes):**
+  - Daily sheet with six synthetic employees: tapped Absent and Leave, then "Mark remaining present" through the in-app confirmation (4 marked).
+  - Review & finalize showed Present 4 / Absent 1 / Leave 1 and saved 6 changes first; the sheet then read "Finalized" and draft saving was gone.
+  - My Attendance calendar showed the day as Present, with December 2026 laid out correctly.
+  - The overview showed finalized counts and 8 missing earlier sheets (correct: enrolled from 1 December).
+  - The monthly register downloaded as XLSX (200).
+  - No horizontal overflow at 390/768px; status buttons are 44px.
+  - **Found and fixed:** browser-native `window.confirm` prompts replaced with the in-app confirmation dialog.
 - **Not covered:** real iOS/Android/Safari devices, and the native install prompt.
 
 ## Phase 2G verification matrix
