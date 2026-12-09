@@ -28,6 +28,7 @@ import procurementPricingRoutes from "./modules/procurement/procurement-pricing.
 import ipoRoutes from "./modules/ipo/ipo.routes.js";
 import deliveryChallanRoutes from "./modules/delivery-challan/delivery-challan.routes.js";
 import receivingRoutes from "./modules/receiving/receiving.routes.js";
+import attendanceRoutes from "./modules/attendance/attendance.routes.js";
 import reportRoutes from "./modules/reports/reports.routes.js";
 import procurementReportRoutes from "./modules/reports/procurement-reports.routes.js";
 import notificationRoutes from "./shared/notifications/notifications.routes.js";
@@ -131,6 +132,7 @@ app.use("/api/v1/receiving", moduleGate("receiving"), receivingRoutes);
 app.use("/api/v1/reports/workforce", moduleGate("workforce"), reportRoutes);
 app.use("/api/v1/reports/procurement", moduleGate("procurement"), procurementReportRoutes);
 app.use("/api/v1/workforce-config", moduleGate("workforce"), workforceConfigRoutes);
+app.use("/api/v1/attendance", moduleGate("attendance"), attendanceRoutes);
 app.use("/api/v1/notifications", notificationRoutes);
 app.use("/api/v1/modules", moduleRoutes);
 

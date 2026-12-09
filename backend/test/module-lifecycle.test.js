@@ -120,7 +120,9 @@ test("dependencies are explicit: no silent cascade, a coherent batch is accepted
   assert.equal(plan.status, 200);
   assert.equal(plan.body.data.valid, false);
 
-  const batch = await apply(tokens.ceo, ["workforce", "leave", "rotation"].map((id) => company(id, "DISABLED")));
+  // Attendance depends on Workforce. It may have draft sheets in progress
+  // (DISABLED would be refused), so it goes to MAINTENANCE in the same batch.
+  const batch = await apply(tokens.ceo, [...["workforce", "leave", "rotation"].map((id) => company(id, "DISABLED")), company("attendance", "MAINTENANCE")]);
   assert.equal(batch.status, 200, JSON.stringify(batch.body));
   assert.equal((await call(tokens.hr, "GET", "/employees")).status, 503);
   assert.equal((await call(tokens.hr, "GET", "/leave-types")).status, 503);
@@ -188,7 +190,7 @@ test("module state changes require a recent step-up", async () => {
 });
 
 test("protected, planned and out-of-scope changes are refused; every applied change is audited", async () => {
-  for (const moduleId of ["authentication", "access_governance", "system_administration", "attendance"]) {
+  for (const moduleId of ["authentication", "access_governance", "system_administration", "hse"]) {
     assert.equal((await apply(tokens.ceo, [company(moduleId, "DISABLED")])).status, 400, moduleId);
   }
   assert.equal((await apply(tokens.hr, [company("fleet", "DISABLED")])).status, 403);

@@ -58,6 +58,9 @@ test("a user with no overrides has exactly their role's permissions", async () =
       // procurement.view_prices / procurement.purchase / procurement.pricing
       // are all absent, which is what keeps every price out of this user's
       // API responses, documents and exports.
+      // Own-attendance self-service (V2 Phase 3): own records only.
+      "attendance.self.correct",
+      "attendance.self.view",
       "dc.view",
       "demand.create",
       // Deleting one's own untouched DRAFT is the inverse of creating it, so

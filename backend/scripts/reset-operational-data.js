@@ -57,6 +57,13 @@ const OPERATIONAL_TABLES_IN_DELETE_ORDER = [
   "company_items",
 
   // Workforce records, then the employees they hang off.
+  // Attendance (QA records); its configuration below is preserved.
+  "attendance_events",
+  "attendance_amendments",
+  "attendance_correction_requests",
+  "attendance_records",
+  "attendance_sessions",
+  "attendance_eligibility",
   "employee_rotation_ledger",
   "leave_requests",
   "employee_compensation_records",
@@ -107,12 +114,15 @@ const PRESERVED_TABLES = [
   "departments", "positions", "employment_types", "rotation_policies",
   "leave_types", "employee_document_types", "employee_profile_sections",
   "employee_custom_fields", "cms_settings", "module_states", "user_mfa",
+  "attendance_policies", "attendance_statuses", "public_holidays",
   "cloud_storage_active", "cloud_storage_connections",
 ];
 
 // Tables whose triggers refuse DELETE (or UPDATE) by design. Disabled only
 // inside the reset transaction, and re-enabled before it commits.
 const TABLES_WITH_PROTECTIVE_TRIGGERS = [
+  "attendance_amendments",
+  "attendance_events",
   "carry_forward_allocations",
   "delivery_challans",
   "delivery_challan_lines",
@@ -282,6 +292,8 @@ async function main() {
     await client.query("UPDATE cms_settings SET updated_by_user_id=NULL WHERE updated_by_user_id<>$1",[originalCeo.id]);
     await client.query("UPDATE module_states SET changed_by_user_id=NULL WHERE changed_by_user_id<>$1",[originalCeo.id]);
     await client.query("UPDATE roles SET created_by_user_id=NULL WHERE created_by_user_id<>$1",[originalCeo.id]);
+    await client.query("UPDATE attendance_policies SET updated_by_user_id=NULL WHERE updated_by_user_id<>$1",[originalCeo.id]);
+    await client.query("UPDATE public_holidays SET created_by_user_id=NULL WHERE created_by_user_id<>$1",[originalCeo.id]);
     await client.query("UPDATE document_number_settings SET updated_by_user_id=NULL WHERE updated_by_user_id<>$1",[originalCeo.id]);
 
     for (const table of TABLES_WITH_PROTECTIVE_TRIGGERS) {

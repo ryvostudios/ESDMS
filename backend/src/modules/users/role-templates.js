@@ -5,8 +5,8 @@ export const ROLE_TEMPLATES = Object.freeze([
   {
     key: "admin_lead",
     name: "Admin Lead",
-    description: "Site administration lead. Attendance marking will be added when the Attendance module is released (V2 Phase 3); until then this template grants no attendance capability.",
-    permissions: ["employees.view", "receiving.view", "receiving.fallback_receive"],
+    description: "Takes daily attendance for enrolled employees at their assigned site and finalizes it. No payroll, compensation, price or governance access.",
+    permissions: ["employees.view", "attendance.view_site", "attendance.mark", "attendance.finalize", "attendance.self.view", "attendance.self.correct"],
   },
   {
     key: "assistant_hr_manager",

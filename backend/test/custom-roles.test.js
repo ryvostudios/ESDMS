@@ -171,12 +171,13 @@ test("editing is revisioned, site-bounded and audited; archival is safe", async 
   assert.deepEqual(update.metadata.added, ["leave.approve"]);
 });
 
-test("templates are suggestions filtered by the viewer's ceiling; Admin Lead grants no attendance capability", async () => {
+test("templates are suggestions filtered by the viewer's ceiling; Admin Lead is attendance-only and carries nothing confidential", async () => {
   const templates = await call(tokens.hr, "GET", "/roles/templates");
   assert.equal(templates.status, 200);
   const adminLead = templates.body.data.find((template) => template.key === "admin_lead");
   assert.ok(adminLead);
-  assert.ok(adminLead.permissions.every((code) => !code.startsWith("attendance.")));
+  assert.ok(["attendance.mark", "attendance.finalize", "attendance.view_site"].every((code) => adminLead.permissions.includes(code)));
+  assert.ok(adminLead.permissions.every((code) => /^(attendance|employees\.view)/.test(code)), "no payroll, price or governance authority");
   assert.ok(adminLead.grantable.every((code) => adminLead.permissions.includes(code)));
   const procurement = templates.body.data.find((template) => template.key === "procurement_manager");
   assert.deepEqual(procurement.grantable, [], "HR holds none of the procurement permissions");

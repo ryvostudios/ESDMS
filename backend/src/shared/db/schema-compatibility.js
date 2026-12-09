@@ -16,8 +16,8 @@ import { USER_PROFILE_QUERY } from "../users/user-profile.query.js";
 // relation in the range table at executor start, before a single row is read.
 const SERVING_PROBE_USER_ID = "00000000-0000-0000-0000-000000000000";
 
-export const EXPECTED_MIGRATION = "1787443000000_maintenance-notice";
-export const EXPECTED_MIGRATION_COUNT = 54;
+export const EXPECTED_MIGRATION = "1787444000000_attendance-foundation";
+export const EXPECTED_MIGRATION_COUNT = 55;
 
 // Readiness answers ONE question: can this instance actually serve traffic
 // right now, as the role it is actually connected as.
@@ -158,6 +158,7 @@ const SCHEMA_STATE_SQL = `
     to_regclass('public.module_states') IS NOT NULL AS module_states_present,
     to_regclass('public.it_authority_requests') IS NOT NULL AS it_authority_requests_present,
     (to_regclass('public.user_mfa') IS NOT NULL AND to_regclass('public.password_recovery_tokens') IS NOT NULL) AS privileged_security_present,
+    (to_regclass('public.attendance_records') IS NOT NULL AND to_regclass('public.attendance_events') IS NOT NULL) AS attendance_present,
     EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='roles' AND column_name='field_audience') AS role_field_audience_present,
     EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='public.governance_audit_log'::regclass
       AND tgname='governance_audit_scope_snapshot' AND tgenabled='O' AND NOT tgisinternal) AS cms_audit_scope_trigger_present,
@@ -230,6 +231,7 @@ const REQUIRED_SCHEMA_OBJECTS = [
   ["module_states_present", "table module_states"],
   ["it_authority_requests_present", "table it_authority_requests"],
   ["privileged_security_present", "tables user_mfa and password_recovery_tokens"],
+  ["attendance_present", "attendance tables"],
   ["role_field_audience_present", "column roles.field_audience"],
   ["cms_audit_scope_trigger_present", "trigger governance_audit_scope_snapshot"],
   ["required_column_present", "material_demands.draft_delete_eligible"],

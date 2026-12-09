@@ -2,6 +2,7 @@ import config from "./config/env.js";
 import app from "./app.js";
 import { checkDatabaseConnection } from "./config/database.js";
 import { startOutboxProcessor } from "./shared/notifications/outbox.processor.js";
+import { startAttendanceJobs } from "./modules/attendance/attendance.jobs.js";
 
 async function startServer() {
   try {
@@ -13,11 +14,13 @@ async function startServer() {
     });
 
     const stopOutboxProcessor = startOutboxProcessor();
+    const stopAttendanceJobs = startAttendanceJobs();
 
     function shutdown(signal) {
       console.log(`${signal} received. Shutting down.`);
 
       stopOutboxProcessor();
+      stopAttendanceJobs();
       server.close(() => {
         process.exit(0);
       });

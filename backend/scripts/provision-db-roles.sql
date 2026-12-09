@@ -168,7 +168,8 @@ TO esdms_runtime;
 
 GRANT SELECT, UPDATE ON TABLE public.cms_settings, public.cloud_storage_connections, public.cloud_storage_active TO esdms_runtime;
 -- Module lifecycle rows are updated in place on re-enable, never deleted.
-GRANT SELECT, INSERT, UPDATE ON TABLE public.cloud_storage_objects, public.module_states, public.it_authority_requests, public.password_recovery_tokens TO esdms_runtime;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.cloud_storage_objects, public.module_states, public.it_authority_requests, public.password_recovery_tokens, public.attendance_policies, public.attendance_statuses, public.attendance_eligibility, public.public_holidays, public.attendance_sessions, public.attendance_records, public.attendance_correction_requests, public.attendance_amendments, public.attendance_events TO esdms_runtime;
+-- attendance_amendments/attendance_events are append-only: a trigger refuses UPDATE/DELETE whatever the grant.
 
 -- Capability definitions are migration-owned reference data. Runtime may
 -- read them but never rewrite bundle membership. Assignment provenance is
@@ -314,6 +315,15 @@ ALTER TABLE public.module_states ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.it_authority_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.user_mfa ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.password_recovery_tokens ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.attendance_policies ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.attendance_statuses ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.attendance_eligibility ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.public_holidays ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.attendance_sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.attendance_records ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.attendance_correction_requests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.attendance_amendments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.attendance_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.departments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.document_number_counters ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.document_number_settings ENABLE ROW LEVEL SECURITY;
@@ -393,6 +403,15 @@ BEGIN
     'it_authority_requests',
     'user_mfa',
     'password_recovery_tokens',
+    'attendance_policies',
+    'attendance_statuses',
+    'attendance_eligibility',
+    'public_holidays',
+    'attendance_sessions',
+    'attendance_records',
+    'attendance_correction_requests',
+    'attendance_amendments',
+    'attendance_events',
     'cloud_storage_connections',
     'cloud_storage_active',
     'cloud_storage_oauth_states',
@@ -602,6 +621,15 @@ expected_privileges(table_name, privilege_type) AS (
     ('module_states', 'SELECT'), ('module_states', 'INSERT'), ('module_states', 'UPDATE'),
     ('it_authority_requests', 'SELECT'), ('it_authority_requests', 'INSERT'), ('it_authority_requests', 'UPDATE'),
     ('password_recovery_tokens', 'SELECT'), ('password_recovery_tokens', 'INSERT'), ('password_recovery_tokens', 'UPDATE'),
+    ('attendance_policies', 'SELECT'), ('attendance_policies', 'INSERT'), ('attendance_policies', 'UPDATE'),
+    ('attendance_statuses', 'SELECT'), ('attendance_statuses', 'INSERT'), ('attendance_statuses', 'UPDATE'),
+    ('attendance_eligibility', 'SELECT'), ('attendance_eligibility', 'INSERT'), ('attendance_eligibility', 'UPDATE'),
+    ('public_holidays', 'SELECT'), ('public_holidays', 'INSERT'), ('public_holidays', 'UPDATE'),
+    ('attendance_sessions', 'SELECT'), ('attendance_sessions', 'INSERT'), ('attendance_sessions', 'UPDATE'),
+    ('attendance_records', 'SELECT'), ('attendance_records', 'INSERT'), ('attendance_records', 'UPDATE'),
+    ('attendance_correction_requests', 'SELECT'), ('attendance_correction_requests', 'INSERT'), ('attendance_correction_requests', 'UPDATE'),
+    ('attendance_amendments', 'SELECT'), ('attendance_amendments', 'INSERT'), ('attendance_amendments', 'UPDATE'),
+    ('attendance_events', 'SELECT'), ('attendance_events', 'INSERT'), ('attendance_events', 'UPDATE'),
     ('cms_settings', 'SELECT'),
     ('cms_settings', 'UPDATE'),
     ('permission_bundles', 'SELECT'),

@@ -98,6 +98,15 @@ export const RUNTIME_TABLE_PRIVILEGES = Object.freeze({
   module_states: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
   it_authority_requests: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
   password_recovery_tokens: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
+  attendance_policies: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
+  attendance_statuses: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
+  attendance_eligibility: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
+  public_holidays: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
+  attendance_sessions: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
+  attendance_records: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
+  attendance_correction_requests: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
+  attendance_amendments: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
+  attendance_events: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
   user_mfa: DML,
   // Capability definitions are migration-owned reference data: readable by
   // the runtime, never rewritten by it.
