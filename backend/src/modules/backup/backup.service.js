@@ -53,7 +53,7 @@ export async function overview() {
   const [{ rows: [settings] }, { rows: schedules }, { rows: dests }, { rows: [last] }] = await Promise.all([
     pool.query("SELECT * FROM backup_settings"),
     pool.query("SELECT * FROM job_schedules WHERE job LIKE 'backup.%' ORDER BY job"),
-    pool.query("SELECT id, provider, label, folder, role, enabled, status, last_verified_at, last_success_at, last_error, connection_id FROM backup_destinations WHERE archived_at IS NULL ORDER BY role, created_at"),
+    pool.query("SELECT id, provider, label, folder, role, enabled, status, last_verified_at, last_success_at, last_error, revision FROM backup_destinations WHERE archived_at IS NULL ORDER BY role, created_at"),
     pool.query(`SELECT
         (SELECT max(finished_at) FROM backup_runs WHERE kind = 'FULL' AND status = 'COMPLETED') AS last_complete,
         (SELECT max(verified_at) FROM backup_runs WHERE kind = 'FULL' AND verified_at IS NOT NULL AND status IN ('COMPLETED','PARTIAL')) AS last_verified,
@@ -76,7 +76,7 @@ export async function overview() {
       archiveReports: settings.archive_reports, archiveMaxConfidentiality: settings.archive_max_confidentiality, revision: settings.revision },
     schedules: schedules.map(scheduleView),
     destinations: dests.map((d) => ({ id: d.id, provider: d.provider, label: d.label, folder: d.folder, role: d.role, enabled: d.enabled, status: d.status,
-      lastVerifiedAt: d.last_verified_at, lastSuccessAt: d.last_success_at, lastError: d.last_error })),
+      lastVerifiedAt: d.last_verified_at, lastSuccessAt: d.last_success_at, lastError: d.last_error, revision: d.revision })),
     runs: await runsWithUploads(),
     timezone: config.appTimezone,
   };

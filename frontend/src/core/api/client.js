@@ -69,7 +69,7 @@ async function request(method, path, options = {}) {
   return payload;
 }
 
-async function blobRequest(method, path, body) {
+async function blobRequest(method, path, body, retried = false) {
   const isForm = body instanceof FormData;
   const response = await fetch(`${API_BASE_URL}${path}`, {
     method,
@@ -85,6 +85,9 @@ async function blobRequest(method, path, body) {
 
     const isJson = response.headers.get("content-type")?.includes("application/json");
     const payload = isJson ? await response.json().catch(() => null) : null;
+    if (response.status === 403 && payload?.error?.code === "STEP_UP_REQUIRED" && requestStepUp && !retried && await requestStepUp(payload.error.details ?? {})) {
+      return blobRequest(method, path, body, true);
+    }
 
     throw new ApiError(
       response.status,

@@ -55,7 +55,11 @@ export async function archiveActor() {
 export async function archiveScope() {
   const actor = await archiveActor();
   const { rows: [u] } = await pool.query("SELECT s.name AS site, d.name AS department FROM users u JOIN sites s ON s.id = u.site_id LEFT JOIN departments d ON d.id = u.department_id WHERE u.id = $1", [actor.id]);
-  return { siteId: actor.siteId, departmentId: actor.departmentId, site: u.site, department: u.department, permissions: [...actor.permissions].sort(), allowed: allowedArchivePermissions() };
+  const { rows: sites } = await pool.query("SELECT id, name FROM sites WHERE is_active ORDER BY name");
+  // Report metadata only (titles and levels), so the selection can be made
+  // by staff who can't run these reports themselves.
+  const reports = PROVIDERS.filter((p) => !p.self).map((p) => ({ id: p.id, title: p.title, category: p.category, confidentiality: p.confidentiality, available: canRun(actor, p) }));
+  return { siteId: actor.siteId, departmentId: actor.departmentId, site: u.site, department: u.department, permissions: [...actor.permissions].sort(), allowed: allowedArchivePermissions(), sites, reports };
 }
 
 // Replaces the identity's grants, site and department. Every code must be
