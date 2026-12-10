@@ -9,6 +9,9 @@ import { providers as materials } from "../../modules/material-catalog/material-
 import { providers as procurement } from "../../modules/procurement/procurement.reports.js";
 import { providers as demand } from "../../modules/material-demand/material-demand.reports.js";
 import { providers as receiving } from "../../modules/receiving/receiving.reports.js";
+import { providers as administration } from "../../modules/users/users.reports.js";
+import { providers as system } from "../../modules/cms/cms.reports.js";
+import { providers as notifications } from "../notifications/notifications.reports.js";
 import { getModule } from "../modules/module-registry.js";
 import { validateDeclaration } from "./filters.js";
 
@@ -58,7 +61,6 @@ export function buildRegistry(list) {
 
 export const PROVIDERS = buildRegistry([
   ...workforce, ...attendance, ...leave, ...rotation, ...insights, ...gatePass, ...fleet, ...materials,
-  ...procurement, ...demand, ...receiving,
-  // Pending (Phase 7, next step): administration, audit and notification providers.
+  ...procurement, ...demand, ...receiving, ...administration, ...system, ...notifications,
 ]);
 export const providerById = (id) => PROVIDERS.find((p) => p.id === id) ?? null;
