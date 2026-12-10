@@ -206,6 +206,29 @@ export async function findAllocationsForDemand(clientOrPool, demandId) {
   return result.rows;
 }
 
+export async function findAllocationReportRows(scope, limit) {
+  const { rows } = await pool.query(
+    `WITH balances AS (${SOURCES_SQL})
+     SELECT target.demand_number AS target_demand, target.revision AS target_revision,
+            line.item_name_snapshot, line.uom_code_snapshot, c.source_type,
+            COALESCE(c.source_ipo_line_id, c.source_disposition_id, c.source_receipt_line_id) AS source_reference,
+            b.demand_number AS source_demand, b.ipo_number AS source_ipo,
+            c.source_quantity, c.allocated_quantity, c.status, c.created_at, c.released_at,
+            b.allocated_quantity AS active_allocations, b.available_quantity
+       FROM carry_forward_allocations c
+       JOIN material_demands target ON target.id = c.target_demand_id
+       JOIN material_demand_lines line ON line.id = c.target_demand_line_id
+       LEFT JOIN balances b ON b.source_type = c.source_type
+        AND b.source_id = COALESCE(c.source_ipo_line_id, c.source_disposition_id, c.source_receipt_line_id)
+        AND b.site_id = c.site_id AND b.department_id = c.department_id
+      WHERE ($1::uuid IS NULL OR c.site_id = $1) AND ($2::uuid IS NULL OR c.department_id = $2)
+        AND ($3::date IS NULL OR c.created_at >= $3::date)
+        AND ($4::date IS NULL OR c.created_at < $4::date + interval '1 day')
+        AND ($5::text IS NULL OR target.demand_number ILIKE $5 OR b.demand_number ILIKE $5 OR line.item_name_snapshot ILIKE $5)
+      ORDER BY c.created_at DESC, c.id LIMIT $6`, [...scope, limit]);
+  return rows;
+}
+
 // Ordered by the SOURCE, deliberately, not by line_no.
 //
 // Inserting each allocation makes the guard trigger lock that allocation's

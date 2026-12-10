@@ -221,6 +221,9 @@ test("procurement price confidentiality holds through the center", async () => {
   assert.ok(leadHeaders.length > 5);
   assert.ok(!leadHeaders.some((h) => /price|amount|estimate|total/i.test(h)), leadHeaders.join());
   assert.equal((await exportFile(tokens.teamLead, xlsx("procurement.purchasing-history"))).status, 403);
+  for (const report of ["procurement.pricing-revisions", "procurement.previous-price-comparison"]) {
+    assert.equal((await exportFile(tokens.teamLead, xlsx(report))).status, 403);
+  }
   const ceo = await workbookOf((await exportFile(tokens.ceo, xlsx("procurement.demand-history"))).buffer);
   assert.ok(ceo.worksheets.some((s) => s.getRow(5).values.includes("Estimated Unit Price")), "authorized users get price columns");
 });

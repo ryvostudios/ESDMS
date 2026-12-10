@@ -207,13 +207,19 @@ Add `<module>.reports.js` exporting `providers`, and one import line in
   collect them. Vehicle movements are in the Gate Pass reports.
 - **Stock and inventory:** a future Inventory module; receiving reports are
   not stock.
-- **Deferred:**
-  - procurement pricing-revision history;
-  - previous-price comparisons across demands;
-  - carry-forward allocation reports.
 
-  Estimated and actual prices already appear side by side in purchasing and
-  traceability for users with price access.
+Phase 9 adds three providers to the original 105 definitions:
+
+| Report | Records and access |
+|---|---|
+| `procurement.pricing-revisions` | Recorded pricing versions, authors, submission dates, estimates, latest visible estimates and final decision references. Draft prices require pricing authority. Export and a price capability are both required. |
+| `procurement.previous-price-comparison` | Latest visible estimates against the authoritative latest finalized purchase as of export time. Differences and changes use the shared exact decimal comparison. Missing prior values stay blank. Export and a price capability are both required. |
+| `material_demand.carry-forward-allocations` | Active and released allocation records with the source's current availability from the carry-forward repository. Available quantity refers to carry-forward demand. No financial fields are queried. |
+
+The new reports use site, department, period and search filters. The tests in
+`carry-forward.test.js` verify real synthetic workflow values and
+`report-center.test.js` verifies denial without price authority. Native Excel
+inspection remains tracked as T-05.
 
 **Not registered centrally:** Workforce's legacy "rotation balance", "rotation
 ledger" and "leave history" catalogue entries duplicate the Rotation and

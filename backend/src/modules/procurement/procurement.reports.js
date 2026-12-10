@@ -1,4 +1,5 @@
 import { renderProcurementExport } from "../reports/procurement-reports.service.js";
+import { pricingHistoryProviders } from "./pricing-history.reports.js";
 
 // Procurement chain report providers over the existing scoped datasets.
 // Price columns are decided by the dataset SQL itself: without a price
@@ -10,6 +11,7 @@ const P = (key, module, category, title, description, confidentiality, extra = {
   permissions: ["procurement.export"], scopes: ["site", "department"], filters, render: run(extra.dataset ?? key), ...extra });
 
 export const providers = [
+  ...pricingHistoryProviders,
   P("demand-history", "procurement", "PROCUREMENT", "Material demand register", "Demands and their lines with line decisions, exclusion reasons and approval dates (estimated prices only with price access).", "RESTRICTED", { dataset: "demand-history" }),
   P("ipo-history", "procurement", "PROCUREMENT", "IPO register and line items", "Internal purchase orders with status dates and their lines (estimates only with price access).", "RESTRICTED", { dataset: "ipo-history" }),
   P("purchasing-history", "procurement", "PROCUREMENT", "Purchasing history and pending purchasing", "Approved, purchased and outstanding quantities per IPO line with estimated and actual prices.", "RESTRICTED",
