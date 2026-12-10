@@ -224,7 +224,7 @@ TRACEABILITY as deferred, not built.
 
 | Capability | Status |
 |---|---|
-| In-app center, read state, preferences, defaults, Action Center, announcements, admin | Implemented and tested (API, UI). Browser: HR, Gate Keeper, Procurement and employee checked; Admin Lead, UM, IT Manager and CEO pending (TESTING.md) |
+| In-app center, read state, preferences, defaults, Action Center, announcements, admin | Implemented and tested (API, UI, browser: 8 synthetic roles at 390–1440px, TESTING.md) |
 | Web Push delivery logic | Tested with a fake push service; **no VAPID keys configured; not verified on a real device or in production** |
 | WhatsApp | Unchanged; simulated unless an official provider is configured |
 | Email | Not implemented |

@@ -56,6 +56,19 @@ describe("daily attendance sheet", () => {
     });
   });
 
+  test("a link can open a past day; a future or malformed date falls back to today", async () => {
+    perms.codes = new Set(["attendance.mark"]);
+    api.sheet.mockResolvedValue({ data: sheetData() });
+    await act(async () => render(<MemoryRouter initialEntries={["/attendance?date=2026-11-02"]}><AttendanceSheetPage /></MemoryRouter>));
+    expect(api.sheet).toHaveBeenLastCalledWith("site-1", "2026-11-02");
+    cleanup(); api.sheet.mockClear();
+    await act(async () => render(<MemoryRouter initialEntries={["/attendance?date=2999-01-01"]}><AttendanceSheetPage /></MemoryRouter>));
+    expect(api.sheet.mock.calls.at(-1)[1]).not.toBe("2999-01-01");
+    cleanup(); api.sheet.mockClear();
+    await act(async () => render(<MemoryRouter initialEntries={["/attendance?date=../x"]}><AttendanceSheetPage /></MemoryRouter>));
+    expect(api.sheet.mock.calls.at(-1)[1]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
   test("a failed save keeps every change for a safe retry", async () => {
     perms.codes = new Set(["attendance.mark"]);
     api.sheet.mockResolvedValue({ data: sheetData() });

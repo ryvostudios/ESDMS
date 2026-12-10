@@ -168,14 +168,34 @@ CI never deploys.
   - **Procurement:** empty Action Center; pricing, IPO and receiving
     providers ran with no errors.
   - **Employee:** announcement widget; opening a notice from the bell marked
-    it read (4 → 3) and opened My Workforce → Leave.
+    it read (4 → 3) and opened My Workforce → Leave. Notification
+    Management refused (API 403, page "Access denied").
+  - **Admin Lead:** Action Center lists today's sheet and the five earlier
+    unfinalized days; the link opens the sheet on that day. A notice link to
+    a gate pass the account can't view shows "Access denied" (the linked
+    page enforces authorization).
+  - **Upper Management:** homepage, Action Center (3 providers, no errors),
+    company-only publishing section on Announcements.
+  - **IT Manager:** Notification Management shows In-app Configured, Push
+    Not configured, WhatsApp Simulated, Email Not available, real 7-day
+    counts, job runs and the catalog. A company default was changed and
+    reverted through the UI; both changes were audited
+    (`NOTIFICATION_DEFAULTS_CHANGED`, actor IT Manager).
+  - **CEO** (signed in through two-step verification): 16 providers, no
+    errors (no gate pass permissions on dev, so no gate pass items);
+    company and technical announcement types; Notification Management.
   - **Widths:** `/`, `/actions`, `/notifications`, `/announcements` and
-    `/settings/notifications` had no horizontal overflow at 390, 768, 1280
-    and 1440px for HR, Gate Keeper and Procurement.
-  - **Found and fixed:** the attention count added issue kinds (11) instead
-    of employees (6); publishers received their own announcement.
-  - **Not done (Chrome extension disconnected):** employee width sweep, Admin
-    Lead, Upper Management, IT Manager (`/cms/notifications`) and CEO.
+    `/settings/notifications` (plus `/cms/notifications` for IT Manager and
+    CEO, and the dated attendance sheet for the Admin Lead) had no
+    horizontal overflow at 390, 768, 1280 and 1440px for all eight roles.
+  - **Found and fixed:**
+    - the attention count added issue kinds (11) instead of employees (6);
+    - publishers received their own announcement;
+    - attendance-sheet actions showed an invented time ("since … 05:00")
+      and raw ISO dates; they now show the sheet date as the due date;
+    - the attendance sheet ignored `?date=`, so the Action Center link and
+      the missing-sheet notice opened today instead of the missing day;
+    - job statuses wrapped mid-word in the admin tables.
   - **Push** was not tested in a browser or on a device (no VAPID keys).
 - **Phase 6 synthetic load (T-01):** `npm test -- test/perf/synthetic-load.perf.js`;
   results in NOTIFICATIONS.md §11.

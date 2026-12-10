@@ -5,8 +5,8 @@ _Update this file at every checkpoint. Keep it short._
 | | |
 |---|---|
 | Active branch | `feature/esdms-v2-platform` (from `main` @ `03552e0`) |
-| Completed | Phases 0–2 (`b8b6b4d` … `c3d3cc1`), Phase 2 security follow-up (`050e79c`), Phase 3 Attendance, Phase 4 Rotation & Leave (`abc46d2` …), Phase 4 follow-up (`2737cda`), Phase 5 Dashboards (`c54449d` … see `git log`), Phase 6 code (`ef4056e` … see `git log`) |
-| In progress | Phase 6 (notifications, Action Center, jobs, announcements) implemented and tested; browser matrix partly done (Chrome extension disconnected) |
+| Completed | Phases 0–2 (`b8b6b4d` … `c3d3cc1`), Phase 2 security follow-up (`050e79c`), Phase 3 Attendance, Phase 4 Rotation & Leave (`abc46d2` …), Phase 4 follow-up (`2737cda`), Phase 5 Dashboards (`c54449d` … see `git log`), Phase 6 Notifications and Action Center (`ef4056e` … see `git log`) |
+| In progress | Nothing. Phase 6 is verified; Phase 7 waits for owner go-ahead |
 | Push status | **Not pushed**: blocked by X-07 (Render settings unverified) |
 | Last updated | 2026-12-10 |
 
@@ -124,12 +124,13 @@ _Update this file at every checkpoint. Keep it short._
   **No production schedule (Phase 8).**
 - **6K announcements** and **6L Notification Management** (`/cms/notifications`;
   templates deferred, uncertain deliveries never resent).
-- **6M:** backend 997/997, frontend 473/473, lint, build. T-01 measured
-  (NOTIFICATIONS.md §11). Browser: see `TESTING.md` (partial).
+- **6M:** backend 997/997, frontend 474/474, lint, build. T-01 measured
+  (NOTIFICATIONS.md §11). Browser: all 8 roles at 4 widths (`TESTING.md`).
 - **Found and fixed in 6M:** the attention count added issue kinds instead of
   people; publishers were notified of their own announcements; a timing flake
   in the Phase 2E MFA replay test; concurrent queries on one transaction
-  client in the delivery policy.
+  client in the delivery policy; attendance links that opened today instead
+  of the missing day; an invented time on attendance actions.
 
 ## Phase 5 results (Dashboards), details in `DASHBOARDS.md`
 
@@ -298,9 +299,7 @@ _Update this file at every checkpoint. Keep it short._
 1. **Owner:**
    - Resolve X-07 (Render deploy settings), so the branch can be pushed with
      the authorized `ryvostudios` account and a draft PR opened.
-   - Reconnect the Chrome extension so the remaining Phase 6 browser checks
-     can run (Admin Lead, Upper Management, IT Manager, CEO; employee widths).
    - Decide when to generate VAPID keys (T-03); push stays "Not configured"
      until then.
-2. **Development:** finish the Phase 6 browser matrix, then Phase 7 (Reports
-   & Exports Center) after go-ahead. Company Mail stays Phase 10.
+2. **Development:** Phase 7 (Reports & Exports Center) after go-ahead.
+   Company Mail stays Phase 10.

@@ -24,7 +24,7 @@
 .empty { border: 1px dashed var(--color-border-strong); color: var(--color-text-muted); }
 .prefTable { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
 .prefTable th, .prefTable td { padding: var(--space-2); border-bottom: 1px solid var(--color-border); text-align: left; }
-.prefTable td:not(:first-child), .prefTable th:not(:first-child) { text-align: center; width: 90px; }
+.prefTable td:not(:first-child), .prefTable th:not(:first-child) { text-align: center; width: 90px; white-space: nowrap; }
 .sub td:first-child { padding-left: var(--space-5); color: var(--color-text-muted); }
 .check { width: 22px; height: 22px; }
 .body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--text-sm); }

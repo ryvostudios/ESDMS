@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../../../core/auth/AuthContext.jsx";
 import { API_BASE_URL } from "../../../core/config/env.js";
 import { Button } from "../../../shared/components/Button.jsx";
@@ -22,7 +23,13 @@ export function AttendanceSheetPage() {
   const { user, hasPermission } = useAuth();
   const [sites, setSites] = useState([]);
   const [siteId, setSiteId] = useState(user.siteId);
-  const [date, setDate] = useState(localToday());
+  const [params] = useSearchParams();
+  // A link may open a specific day (Action Center, missing-sheet notice);
+  // anything malformed or in the future falls back to today.
+  const [date, setDate] = useState(() => {
+    const asked = params.get("date");
+    return asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) && asked <= localToday() ? asked : localToday();
+  });
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [changes, setChanges] = useState({});

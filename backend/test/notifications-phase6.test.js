@@ -80,6 +80,9 @@ test("registry: presentation shows whitelisted text only; push text is generic",
     assert.ok(link === null || (link.startsWith("/") && !link.startsWith("//")), `${def.type} link`);
   }
   assert.equal(present({ event_type: "NOT_REGISTERED", payload: { x: 1 } }).title, "Notification");
+  const missing = (date) => present({ event_type: "ATTENDANCE_SUBMISSION_MISSING", payload: { date } }).link;
+  assert.equal(missing("2026-12-04"), "/attendance?date=2026-12-04", "opens the missing day");
+  assert.equal(missing("2026-12-04&x=//evil"), "/attendance", "anything else falls back");
 });
 
 test("gate pass: submission notifies approvers, rejection the requester; reading never changes the pass", async () => {
