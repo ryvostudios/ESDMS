@@ -6,6 +6,7 @@ import { ModuleManagementPanel } from './ModuleManagementPanel.jsx';
 import { RolesPanel } from './RolesPanel.jsx';
 import { OverviewPanel } from './OverviewPanel.jsx';
 import { NavigationEditor } from './NavigationEditor.jsx';
+import { ThemeEditor } from './ThemeEditor.jsx';
 import { ItAuthorityPanel } from './ItAuthorityPanel.jsx';
 import { RecoveryAdminPanel } from '../security/RecoveryAdminPanel.jsx';
 import { useEffect, useState, useCallback } from 'react';
@@ -40,6 +41,7 @@ export function CmsPage() {
     {area==='workforce' && <WorkforceConfigPage section="workforce"/>}
     {area==='permissions' && <PermissionCatalog/>}
     {['branding','content'].includes(area) && <Settings key={area} category={area}/>}
+    {area==='branding' && <ThemeEditor/>}
     {area==='content' && <NavigationEditor/>}
     {area==='integrations' && <CloudStoragePanel/>}
     {area==='integrations' && <ReadOnly path="integrations" render={items=><><p>Other integration status</p><div className={styles.cards}>{items.map(item=><section className={styles.panel} key={item.name}><h2>{item.name}</h2><p>{item.state.replaceAll('_',' ')}</p><p>{item.detail}</p></section>)}</div></>}/>}

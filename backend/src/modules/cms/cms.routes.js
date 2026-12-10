@@ -14,6 +14,7 @@ import { overview } from './overview.service.js';
 import { requireStepUp } from '../../shared/authorization/require-step-up.js';
 import { requirePasswordChanged } from '../../shared/authorization/require-password-changed.js';
 import { getNavigation, getNavigationEditor, saveNavigation } from './navigation.service.js';
+import { getPalette, getThemeEditor, savePalette } from './theme.service.js';
 const router = Router();
 const reply = fn => asyncHandler(async(req,res)=>{res.set('Cache-Control','no-store');res.json({success:true,data:await fn(req)});});
 // Only explicitly public plain-text content is returned, never configuration credentials.
@@ -26,6 +27,7 @@ router.get('/branding/logo',asyncHandler(async(req,res)=>{
   res.type(logo.mimeType).send(logo.buffer);
 }));
 router.get('/branding/public',reply(()=>service.publicWebBranding()));
+router.get('/branding/palette',reply(async()=> (await getPalette()).value));
 router.get('/branding/manifest.webmanifest',asyncHandler(async(req,res)=>{
   const {body,etag}=await service.publicManifest();
   res.set({'Cache-Control':'no-cache','ETag':`"${etag}"`,'Content-Type':'application/manifest+json; charset=utf-8'});
@@ -40,6 +42,8 @@ router.get('/branding/app-icon/:size',asyncHandler(async(req,res)=>{
   res.type('image/png').send(buffer);
 }));
 router.use(authenticate);
+router.get('/branding/palette/editor', requirePasswordChanged, requirePermission('cms.branding.manage'), reply(getThemeEditor));
+router.put('/branding/palette/editor', requirePasswordChanged, requirePermission('cms.branding.manage'), requireStepUp(), reply(req=>savePalette(req.user,req.body)));
 router.get('/navigation', requirePasswordChanged, reply(getNavigation));
 router.get('/navigation/editor', requirePasswordChanged, requirePermission('cms.content.manage'), reply(getNavigationEditor));
 router.put('/navigation/editor', requirePasswordChanged, requirePermission('cms.content.manage'), requireStepUp(), reply(req=>saveNavigation(req.user,req.body)));

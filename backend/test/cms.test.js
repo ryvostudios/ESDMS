@@ -37,6 +37,34 @@ test('Organization sites retain assigned-site filtering and CEO company visibili
   const hr=await call(tokens.hr,'GET','/cms/sites');assert.equal(hr.status,200);assert.deepEqual(hr.body.data.map(s=>s.id),[users.mainSite]);
   const ceo=await call(tokens.ceo,'GET','/cms/sites');assert.ok(ceo.body.data.some(s=>s.id===users.otherSite));
 });
+test('company palette takes only supported accessible colors with revisioned audited saves', async () => {
+  const endpoint = '/cms/branding/palette/editor';
+  assert.equal((await call(tokens.employee, 'GET', endpoint)).status, 403);
+  const first = await call(tokens.ceo, 'GET', endpoint);
+  assert.equal(first.status, 200, JSON.stringify(first.body));
+  const { revision, defaults } = first.body.data;
+  const changed = { ...defaults, primary: '#204e70', secondary: '#15191e', accent: '#7ddbff' };
+  assert.equal((await call(tokens.ceo, 'PUT', endpoint, { revision, value: changed })).body.error.code, 'STEP_UP_REQUIRED');
+  const stepped = await withStepUp(server.baseUrl, tokens.ceo);
+  for (const value of [
+    { ...changed, primary: '#eeeeee' },
+    { ...changed, secondary: '#d2d2d2' },
+    { ...changed, accent: '#1d242b' },
+    { ...changed, background: '#171717' },
+    { ...changed, primary: 'red;display:none' },
+    { ...changed, warning: '#ffffff' },
+  ]) {
+    assert.equal((await call(stepped, 'PUT', endpoint, { revision, value })).status, 400);
+  }
+  assert.equal((await call(stepped, 'PUT', endpoint, { revision, value: changed })).status, 200);
+  assert.equal((await call(stepped, 'PUT', endpoint, { revision, value: null })).status, 409);
+  const publicPalette = await call(null, 'GET', '/cms/branding/palette');
+  assert.equal(publicPalette.raw.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(publicPalette.body.data, changed);
+  assert.equal((await call(stepped, 'GET', endpoint)).body.data.history[0].revision, revision + 1);
+  assert.equal((await call(stepped, 'PUT', endpoint, { revision: revision + 1, value: null })).status, 200);
+  assert.equal((await call(null, 'GET', '/cms/branding/palette')).body.data, null);
+});
 test('navigation settings only edit supported presentation and have revisioned audited writes', async () => {
   const endpoint = '/cms/navigation/editor';
   const anonymous = await call(null, 'GET', '/cms/navigation');
@@ -127,7 +155,7 @@ test('audit projection retains historical site, paginates deterministically and 
 test('system and integration status only expose fixed safe projections, no credential endpoints',async()=>{
   const system=await call(tokens.ceo,'GET','/cms/system');assert.equal(system.status,200,JSON.stringify(system.body));
   assert.deepEqual(Object.keys(system.body.data).sort(),['backendRevision','environment','expectedMigration','latestMigration','expectedProvisioning','actualProvisioning','ready','schemaCompatible','authServingHealthy','runtimeAccessHealthy','runtimeProvisioningCompatible'].sort());
-  assert.equal(system.body.data.expectedMigration,'1787451000000_attendance-correction-evidence');
+  assert.equal(system.body.data.expectedMigration,'1787452000000_company-theme');
   const integrations=await call(tokens.ceo,'GET','/cms/integrations');assert.equal(integrations.status,200);
   assert.ok(integrations.body.data.filter(i=>['Dropbox','Google Drive','Attendance'].includes(i.name)).every(i=>i.state==='not_configured'));
   assert.equal((await call(tokens.ceo,'POST','/cms/integrations',{token:'not accepted'})).status,404);

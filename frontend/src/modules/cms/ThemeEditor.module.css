@@ -1,0 +1,63 @@
+.editor {
+  margin-block: var(--space-6);
+}
+
+.inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  gap: var(--space-3);
+}
+
+.inputs input[type="color"] {
+  min-block-size: 42px;
+  padding: var(--space-1);
+}
+
+.preview {
+  display: grid;
+  grid-template-columns: minmax(100px, 1fr) minmax(120px, 2fr);
+  margin-block: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.previewNav,
+.previewPage {
+  padding: var(--space-3);
+}
+
+.previewNav {
+  background: var(--company-secondary);
+  color: var(--color-text-inverse);
+  border-inline-start: 4px solid var(--company-accent);
+}
+
+.previewPage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  background: var(--company-background);
+}
+
+.previewAction,
+.previewWarning {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+}
+
+.previewAction {
+  color: var(--color-primary-contrast);
+  background: var(--company-primary);
+}
+
+.previewWarning {
+  color: var(--color-warning);
+  background: var(--color-warning-bg);
+}
+
+.controls {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}

@@ -70,6 +70,20 @@ accordingly. No position or department grants authority.
 
 ## Configuration and public text
 
+### Company palette
+
+System Administration → Branding → Company palette lets an administrator
+with `cms.branding.manage` preview and set the primary action color, secondary
+dark navigation color, navigation accent and a supported light background.
+The palette uses the existing logo and identity settings. **Preview defaults**
+followed by **Save theme** restores the compiled palette. Saves require
+step-up authentication and the current revision. The editor shows change
+history, and the governance log retains the palette before and after each save.
+
+The server accepts fixed hexadecimal tokens and verifies minimum contrast for
+light controls, dark navigation labels, keyboard focus and the navigation
+accent. Warning and status colors remain application-controlled.
+
 ### Primary navigation
 
 System Administration → Application Content → Primary navigation lets a holder

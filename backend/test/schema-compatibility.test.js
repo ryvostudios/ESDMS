@@ -10,13 +10,14 @@ import { inspectSchemaCompatibility } from "../src/shared/db/schema-compatibilit
 // produce against a live server.
 
 const HEALTHY_SCHEMA = {
-  applied_count: 62,
-  latest_applied: "1787451000000_attendance-correction-evidence",
+  applied_count: 63,
+  latest_applied: "1787452000000_company-theme",
   expected_applied: true,
   cloud_storage_columns_present: true,
   cms_columns_present: true,
   cms_app_icon_present: true,
   cms_navigation_present: true,
+  cms_theme_present: true,
   module_states_present: true,
   it_authority_requests_present: true,
   privileged_security_present: true,
