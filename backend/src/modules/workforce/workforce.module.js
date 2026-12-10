@@ -56,16 +56,6 @@ export default Object.freeze({
   configuration: [
     "workforce"
   ],
-  reports: [
-    {
-      id: "workforce.catalog",
-      name: "Workforce XLSX report catalog"
-    },
-    {
-      id: "workforce.documents_zip",
-      name: "Employee documents ZIP export"
-    }
-  ],
   notifications: {
     entityTypes: [
       "EMPLOYEE_CONTRACT",

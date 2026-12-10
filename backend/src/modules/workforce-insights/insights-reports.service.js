@@ -11,12 +11,14 @@ import { DEFINITIONS, classify, overview } from "./overview.service.js";
 export const INSIGHT_REPORTS = [
   { key: "summary", title: "Workforce summary" },
   { key: "departments", title: "Department availability" },
+  { key: "distribution", title: "Workforce status distribution" },
 ];
 const LABEL = { present: "Present (confirmed)", absent: "Absent (confirmed)", on_leave: "On leave (confirmed)", on_rotation: "On rotation (confirmed)", off_duty: "Off duty / holiday (confirmed)",
   other: "Other (confirmed)", planned_leave: "Approved leave (planned)", planned_rotation: "Approved rotation (planned)", unmarked: "Not marked yet", not_enrolled: "Not enrolled in attendance", unknown: "Attendance unavailable" };
 const FILL = { present: "FFDDF2E3", absent: "FFF8DADA", on_leave: "FFDCE6F8", planned_leave: "FFDCE6F8", on_rotation: "FFE9E0F7", planned_rotation: "FFE9E0F7", off_duty: "FFE6E9EC", unmarked: "FFFBEBD0" };
 
-export async function buildInsightReport(actor, key, query) {
+// Renders into `workbook` (module endpoint and the Reports & Exports Center).
+export async function renderInsightReport(actor, key, query, workbook) {
   const meta = INSIGHT_REPORTS.find((r) => r.key === key);
   if (!meta) throw new NotFoundError("Report not found.");
   const { f, siteId, date, people } = await classify(actor, query, "workforce_insights.export");
@@ -31,6 +33,16 @@ export async function buildInsightReport(actor, key, query) {
       summary: Object.entries(LABEL).map(([k, v]) => [v, people.filter((p) => p.bucket === k).length]),
       legend: Object.entries(LABEL).map(([k, v]) => [v, DEFINITIONS[k], FILL[k]]),
     };
+  } else if (key === "distribution") {
+    built = {
+      columns: [{ key: "status", header: "Status", width: 32, fill: (r) => FILL[r.bucket] }, { key: "n", header: "Employees", total: true, type: "number" },
+        { key: "share", header: "Share", type: "percent" }, { key: "definition", header: "Definition", width: 70 }],
+      rows: Object.entries(LABEL).map(([k, v]) => {
+        const n = people.filter((p) => p.bucket === k).length;
+        return { bucket: k, status: v, n, share: people.length ? n / people.length : 0, definition: DEFINITIONS[k] };
+      }),
+      summary: [["Employees (each counted once)", people.length]], freezeColumns: 1,
+    };
   } else {
     const o = await overview(actor, { ...f, siteId: siteId ?? undefined, bucket: undefined, date });
     built = {
@@ -42,9 +54,13 @@ export async function buildInsightReport(actor, key, query) {
       legend: [["Expected available", DEFINITIONS.expected_available], ["Below minimum", "Fewer expected available than the advisory minimum (warning only)", "FFF8DADA"]],
     };
   }
-  const workbook = new ExcelJS.Workbook();
   tableReport(workbook, { brand: await branding(), title: meta.title, context: `Date ${date}${siteId ? "" : " · all sites in scope"}`, freezeColumns: 2, ...built });
-  await recordGovernanceAudit(pool, { actorUserId: actor.id, action: "WORKFORCE_EXPORT_GENERATED",
-    metadata: { module: "workforce_insights", report: key, siteId, departmentId: f.departmentId ?? null, date, rows: built.rows.length } });
+  return { count: built.rows.length, metadata: { module: "workforce_insights", report: key, siteId, departmentId: f.departmentId ?? null, date, rows: built.rows.length } };
+}
+
+export async function buildInsightReport(actor, key, query) {
+  const workbook = new ExcelJS.Workbook();
+  const { metadata } = await renderInsightReport(actor, key, query, workbook);
+  await recordGovernanceAudit(pool, { actorUserId: actor.id, action: "WORKFORCE_EXPORT_GENERATED", metadata });
   return { buffer: Buffer.from(await workbook.xlsx.writeBuffer()), filename: safeExportFilename(`workforce_${key}`, "xlsx") };
 }

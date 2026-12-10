@@ -36,7 +36,6 @@ export default Object.freeze({
     }
   ],
   configuration: [],
-  reports: [],
   notifications: {
     entityTypes: [
       "GATE_PASS"

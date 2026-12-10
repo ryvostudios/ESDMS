@@ -21,7 +21,8 @@ const PAGE = 50;
 const ATTENDANCE_VIEW = ["attendance.view_site", "attendance.view_all", "attendance.view_department", "attendance.correct", "attendance.corrections.review", "attendance.audit.view"];
 const PENDING_VIEW = ["leave.view", "leave.review", "leave.review_department", "leave.approve", "leave.review_transferred"];
 
-export async function calendar(actor, query) {
+// `all` (exports only): every employee in scope instead of one page.
+export async function calendar(actor, query, { all = false } = {}) {
   const f = parse(schema, query);
   const siteId = siteScope(actor, "workforce_insights.calendar", f.siteId);
   const from = f.from ?? `${today().slice(0, 7)}-01`;
@@ -69,7 +70,7 @@ export async function calendar(actor, query) {
     }),
   }));
 
-  const page = everyone.slice((f.page - 1) * PAGE, f.page * PAGE);
+  const page = all ? everyone : everyone.slice((f.page - 1) * PAGE, f.page * PAGE);
   const span = (a, status) => ({ kind: a.kind, category: a.leave_type_name, startDate: a.start_date, endDate: a.end_date, returnOn: addDays(a.end_date, 1), status });
   return {
     from, to, days, siteId,

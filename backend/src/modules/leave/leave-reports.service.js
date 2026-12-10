@@ -23,6 +23,12 @@ export const LEAVE_REPORTS = [
   { key: "expiring", title: "Upcoming leave entitlement expiry" },
   { key: "opening", title: "Leave opening balances and adjustments" },
   { key: "employee", title: "My leave history", self: true },
+  { key: "expired", title: "Expired leave balances" },
+  { key: "reserved", title: "Reserved leave entitlements" },
+  { key: "status-summary", title: "Leave status summary" },
+  { key: "my-balances", title: "My leave balances", self: true, ownOnly: true },
+  { key: "my-upcoming", title: "My upcoming approved absence", self: true, ownOnly: true },
+  { key: "my-adjustments", title: "My leave opening balances and adjustments", self: true, ownOnly: true },
 ];
 
 const query = z.object({ siteId: z.string().uuid().optional(), departmentId: z.string().uuid().optional(), employeeId: z.string().uuid().optional(),
@@ -123,7 +129,7 @@ const BUILDERS = {
       `SELECT e.employee_code AS code, e.full_legal_name AS name, dp.name AS dept, x.kind, lt.name AS type_name, x.start_date, x.end_date, x.duration_units, x.status
          FROM leave_requests x ${EMP} LEFT JOIN leave_types lt ON lt.id = x.leave_type_id
         WHERE ${SCOPE} AND ($4::uuid IS NULL OR x.leave_type_id = $4) AND x.status IN ('APPROVED','CANCELLATION_REQUESTED')
-          AND x.end_date >= $5 AND x.start_date <= $6 ORDER BY x.start_date, e.full_legal_name`, [...p, today, f.to]);
+          AND x.end_date >= $5 AND x.start_date <= $6 AND ($7::text IS NULL OR x.kind = $7) ORDER BY x.start_date, e.full_legal_name`, [...p, today, f.to, f.kind ?? null]);
     return {
       columns: [...empCols, { key: "category", header: "Category", width: 18 }, { key: "start_date", header: "Leaves", date: true }, { key: "end_date", header: "Last day away", date: true },
         { key: "return_on", header: "Expected back", date: true }, { key: "days", header: "Days", total: true }, { key: "note", header: "Note", width: 24, fill: (r) => (r.note ? FILL.SUBMITTED : null) }],
@@ -168,10 +174,58 @@ const BUILDERS = {
     };
   },
 };
+// Days that expired unused (remaining at expiry), by expiry date.
+BUILDERS.expired = async (p, f, today) => {
+  const { rows } = await pool.query(
+    `SELECT e.employee_code AS code, e.full_legal_name AS name, dp.name AS dept, lt.name AS type_name, x.earned_on, x.expires_on, ${REMAINING} AS remaining
+       FROM entitlement_lots x ${EMP} JOIN leave_types lt ON lt.id = x.leave_type_id
+      WHERE x.module = 'LEAVE' AND x.reversed_at IS NULL AND ${SCOPE} AND ($4::uuid IS NULL OR x.leave_type_id = $4)
+        AND x.expires_on <= $5 AND x.expires_on BETWEEN $6 AND $7 AND ${REMAINING} > 0
+      ORDER BY x.expires_on, e.full_legal_name`, [...p, today, f.from, f.to]);
+  return {
+    columns: [...empCols, { key: "type_name", header: "Category", width: 18 }, { key: "expires_on", header: "Expired on", date: true, fill: () => "FFF8DADA" },
+      { key: "days", header: "Days lost", total: true }, { key: "earned_on", header: "Earned on", date: true }],
+    rows: rows.map((r) => ({ ...r, days: d(r.remaining) })),
+  };
+};
+// Days already reserved by approved requests for dates after today.
+BUILDERS.reserved = async (p, f, today) => {
+  const { rows } = await pool.query(
+    `SELECT e.employee_code AS code, e.full_legal_name AS name, dp.name AS dept, lt.name AS type_name,
+            sum(a.amount_units) AS units, min(a.absence_date) AS first_day, max(a.absence_date) AS last_day
+       FROM entitlement_allocations a JOIN entitlement_lots x ON x.id = a.lot_id ${EMP} JOIN leave_types lt ON lt.id = x.leave_type_id
+      WHERE x.module = 'LEAVE' AND a.state = 'ACTIVE' AND a.absence_date > $5 AND ${SCOPE} AND ($4::uuid IS NULL OR x.leave_type_id = $4)
+      GROUP BY e.id, dp.name, lt.name ORDER BY first_day, e.full_legal_name`, [...p, today]);
+  return {
+    columns: [...empCols, { key: "type_name", header: "Category", width: 18 }, { key: "days", header: "Days reserved", total: true },
+      { key: "first_day", header: "First reserved day", date: true }, { key: "last_day", header: "Last reserved day", date: true }],
+    rows: rows.map((r) => ({ ...r, days: d(r.units) })),
+    summary: [["Days reserved for future approved absence", rows.reduce((s, r) => s + d(r.units), 0)]],
+  };
+};
+// Requests overlapping the period, counted by category and status.
+BUILDERS["status-summary"] = async (p, f) => {
+  const { rows } = await pool.query(
+    `SELECT x.kind, lt.name AS type_name, x.status, count(*)::int AS n, sum(x.duration_units) AS units
+       FROM leave_requests x ${EMP} LEFT JOIN leave_types lt ON lt.id = x.leave_type_id
+      WHERE ${SCOPE} AND ($4::uuid IS NULL OR x.leave_type_id = $4) AND x.end_date >= $5 AND x.start_date <= $6
+      GROUP BY x.kind, lt.name, x.status ORDER BY x.kind, lt.name NULLS FIRST, x.status`, [...p, f.from, f.to]);
+  return {
+    columns: [{ key: "category", header: "Category", width: 24 }, { key: "status_label", header: "Status", width: 24, fill: (r) => FILL[r.status] },
+      { key: "n", header: "Requests", total: true, type: "number" }, { key: "days", header: "Days", total: true }],
+    rows: rows.map((r) => ({ ...r, category: category(r), status_label: STATUS_LABEL[r.status], days: d(r.units) })),
+    summary: [["Requests", rows.reduce((s, r) => s + r.n, 0)]],
+    freezeColumns: 1,
+  };
+};
+BUILDERS["my-balances"] = (p, f, today) => BUILDERS.balances(p, f, today);
+BUILDERS["my-upcoming"] = (p, f, today) => BUILDERS.upcoming(p, f, today);
+BUILDERS["my-adjustments"] = (p, f) => BUILDERS.opening(p, f);
 // Employee history: every leave and rotation request, all time, no reasons.
 BUILDERS.employee = async (p) => BUILDERS.requests(p, { kind: null, status: null, from: "1900-01-01", to: "9999-12-31" });
 
-export async function buildLeaveReport(actor, key, rawQuery) {
+// Renders into `workbook` (module endpoint and the Reports & Exports Center).
+export async function renderLeaveReport(actor, key, rawQuery, workbook) {
   const meta = LEAVE_REPORTS.find((r) => r.key === key);
   if (!meta) throw new NotFoundError("Report not found.");
   const parsed = query.safeParse(rawQuery ?? {});
@@ -179,23 +233,28 @@ export async function buildLeaveReport(actor, key, rawQuery) {
   const f = parsed.data;
   const today = currentDateInAppTimezone();
   let params;
-  if (actor.permissions.has("leave.export")) {
+  if (actor.permissions.has("leave.export") && !meta.ownOnly) {
     const scope = employeeSiteFilter(actor);
     if (scope && f.siteId && f.siteId !== scope) throw new ForbiddenError("Reports are limited to your assigned site.");
     params = [scope ?? f.siteId ?? null, f.departmentId ?? null, f.employeeId ?? null, f.leaveTypeId ?? null];
   } else if (meta.self && actor.employeeId && actor.permissions.has("leave.self.view")) {
+    if (f.employeeId && f.employeeId !== actor.employeeId) throw new ForbiddenError();
     params = [null, null, actor.employeeId, null];
   } else throw new ForbiddenError();
   if (key === "employee" && !params[2]) throw new ValidationError("Choose an employee for this report.");
   const from = f.from ?? `${today.slice(0, 4)}-01-01`;
-  const to = f.to ?? (["upcoming", "expiring"].includes(key) ? `${Number(today.slice(0, 4)) + 1}${today.slice(4)}` : `${today.slice(0, 4)}-12-31`);
+  const to = f.to ?? (["upcoming", "expiring", "my-upcoming"].includes(key) ? `${Number(today.slice(0, 4)) + 1}${today.slice(4)}` : `${today.slice(0, 4)}-12-31`);
   if (from > to) throw new ValidationError("The start date must be on or before the end date.");
   const built = await BUILDERS[key](params, { ...f, kind: f.kind ?? null, status: f.status ?? null, from, to }, today);
+  tableReport(workbook, { brand: await branding(), title: meta.title, context: ["employee", "my-balances", "reserved"].includes(key) ? `As of ${today}` : `Period ${from} to ${to} · as of ${today} · days`, ...built,
+    summary: built.summary ?? [["Total days", built.rows.reduce((s, r) => s + (Number(r.days) || 0), 0)]],
+    legend: built.legend ?? Object.entries(STATUS_LABEL).map(([k, v]) => [v, `Request status ${k.toLowerCase().replace(/_/g, " ")}`, FILL[k]]) });
+  return { count: built.rows.length, metadata: { module: "leave", report: key, siteId: params[0], departmentId: params[1], employeeId: params[2], leaveTypeId: params[3], from, to, rows: built.rows.length } };
+}
+
+export async function buildLeaveReport(actor, key, rawQuery) {
   const workbook = new ExcelJS.Workbook();
-  tableReport(workbook, { brand: await branding(), title: meta.title, context: key === "employee" ? `All requests · as of ${today}` : `Period ${from} to ${to} · as of ${today} · days`, ...built,
-    summary: [["Total days", built.rows.reduce((s, r) => s + (Number(r.days) || 0), 0)]],
-    legend: Object.entries(STATUS_LABEL).map(([k, v]) => [v, `Request status ${k.toLowerCase().replace(/_/g, " ")}`, FILL[k]]) });
-  await recordGovernanceAudit(pool, { actorUserId: actor.id, action: "WORKFORCE_EXPORT_GENERATED",
-    metadata: { module: "leave", report: key, siteId: params[0], departmentId: params[1], employeeId: params[2], leaveTypeId: params[3], from, to, rows: built.rows.length } });
+  const { metadata } = await renderLeaveReport(actor, key, rawQuery, workbook);
+  await recordGovernanceAudit(pool, { actorUserId: actor.id, action: "WORKFORCE_EXPORT_GENERATED", metadata });
   return { buffer: Buffer.from(await workbook.xlsx.writeBuffer()), filename: safeExportFilename(`leave_${key}`, "xlsx") };
 }

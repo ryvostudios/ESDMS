@@ -32,7 +32,6 @@ export default Object.freeze({
     "users",
     "roles"
   ],
-  reports: [],
   notifications: {
     entityTypes: []
   }

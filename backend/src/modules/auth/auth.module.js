@@ -18,7 +18,6 @@ export default Object.freeze({
   ],
   navigation: [],
   configuration: [],
-  reports: [],
   notifications: {
     entityTypes: []
   }

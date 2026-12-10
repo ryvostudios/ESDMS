@@ -17,15 +17,6 @@ export default Object.freeze({
     { label: "My Attendance", path: "/attendance/me" },
   ],
   configuration: ["attendance-settings"],
-  reports: [
-    { id: "attendance.daily", name: "Daily attendance" },
-    { id: "attendance.monthly-register", name: "Monthly attendance register" },
-    { id: "attendance.annual-summary", name: "Annual attendance summary" },
-    { id: "attendance.employee", name: "Employee attendance" },
-    { id: "attendance.department", name: "Department attendance" },
-    { id: "attendance.corrections", name: "Attendance correction history" },
-    { id: "attendance.missing", name: "Missing attendance submissions" },
-  ],
   notifications: { entityTypes: ["ATTENDANCE_SESSION", "ATTENDANCE_CORRECTION"] },
   outstandingWork: {
     label: "draft attendance sheets or pending correction requests",

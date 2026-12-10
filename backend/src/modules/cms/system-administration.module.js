@@ -35,7 +35,6 @@ export default Object.freeze({
     "system",
     "modules"
   ],
-  reports: [],
   notifications: {
     entityTypes: []
   },

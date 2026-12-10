@@ -29,12 +29,6 @@ export default Object.freeze({
     }
   ],
   configuration: [],
-  reports: [
-    {
-      id: "procurement.history",
-      name: "Procurement history Excel export"
-    }
-  ],
   notifications: {
     entityTypes: []
   },

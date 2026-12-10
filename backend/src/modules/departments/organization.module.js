@@ -21,7 +21,6 @@ export default Object.freeze({
   configuration: [
     "organization"
   ],
-  reports: [],
   notifications: {
     entityTypes: []
   }

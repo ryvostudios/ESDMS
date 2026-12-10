@@ -56,6 +56,8 @@ expected_critical_privileges(table_name, privilege_type) AS (
     ('push_subscriptions', 'SELECT'), ('push_subscriptions', 'INSERT'), ('push_subscriptions', 'UPDATE'),
     ('job_runs', 'SELECT'), ('job_runs', 'INSERT'), ('job_runs', 'UPDATE'),
     ('announcements', 'SELECT'), ('announcements', 'INSERT'), ('announcements', 'UPDATE'),
+    ('report_exports', 'SELECT'), ('report_exports', 'INSERT'), ('report_exports', 'UPDATE'),
+    ('report_saved_configs', 'SELECT'), ('report_saved_configs', 'INSERT'), ('report_saved_configs', 'UPDATE'),
     ('user_mfa', 'SELECT'), ('user_mfa', 'INSERT'), ('user_mfa', 'UPDATE'), ('user_mfa', 'DELETE'),
     ('cms_settings', 'SELECT'),
     ('cms_settings', 'UPDATE'),

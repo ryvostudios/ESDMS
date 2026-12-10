@@ -125,6 +125,8 @@ export const RUNTIME_TABLE_PRIVILEGES = Object.freeze({
   notification_defaults: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
   push_subscriptions: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
   job_runs: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
+  report_exports: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
+  report_saved_configs: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
   announcements: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
   user_mfa: DML,
   // Capability definitions are migration-owned reference data: readable by

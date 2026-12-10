@@ -21,6 +21,11 @@ export const ROTATION_REPORTS = [
   { key: "expired", title: "Expired rotation entitlements" },
   { key: "opening", title: "Rotation opening balances and adjustments" },
   { key: "employee", title: "My rotation entitlement history", self: true },
+  { key: "reserved", title: "Reserved rotation days" },
+  { key: "assignments", title: "Rotation policy assignments" },
+  { key: "exceptions", title: "Attendance-based accrual exceptions" },
+  { key: "my-balances", title: "My rotation balance", self: true, ownOnly: true },
+  { key: "my-adjustments", title: "My rotation opening balance and adjustments", self: true, ownOnly: true },
 ];
 
 const query = z.object({ siteId: z.string().uuid().optional(), departmentId: z.string().uuid().optional(), employeeId: z.string().uuid().optional(),
@@ -140,7 +145,55 @@ BUILDERS.employee = async (p, today) => {
   };
 };
 
-export async function buildRotationReport(actor, key, rawQuery) {
+// Renders into `workbook` (module endpoint and the Reports & Exports Center).
+// Days reserved by approved rotations for dates after today.
+BUILDERS.reserved = async (p, today) => {
+  const { rows } = await pool.query(
+    `SELECT e.employee_code AS code, e.full_legal_name AS name, dp.name AS dept, sum(a.amount_units) AS units, min(a.absence_date) AS first_day, max(a.absence_date) AS last_day
+       FROM entitlement_allocations a JOIN entitlement_lots l ON l.id = a.lot_id ${EMP}
+      WHERE l.module = 'ROTATION' AND a.state = 'ACTIVE' AND a.absence_date > $4 AND ${SCOPE}
+      GROUP BY e.id, dp.name ORDER BY first_day, e.full_legal_name`, [...p, today]);
+  return {
+    columns: [...empCols, { key: "days", header: "Days reserved", total: true }, { key: "first_day", header: "First reserved day", date: true }, { key: "last_day", header: "Last reserved day", date: true }],
+    rows: rows.map((r) => ({ ...r, days: d(r.units) })),
+  };
+};
+// Which policy each employee is enrolled in, and over which dates.
+BUILDERS.assignments = async (p, today, from, to) => {
+  const { rows } = await pool.query(
+    `SELECT e.employee_code AS code, e.full_legal_name AS name, dp.name AS dept, rp.name AS policy, l.accrual_from, l.ended_on,
+            l.opening_confirmed_at IS NOT NULL AS confirmed, l.reason
+       FROM rotation_enrollments l ${EMP} JOIN rotation_policies rp ON rp.id = l.policy_id
+      WHERE ${SCOPE} AND l.accrual_from <= $5 AND (l.ended_on IS NULL OR l.ended_on >= $4)
+      ORDER BY e.full_legal_name, l.accrual_from`, [...p, from, to]);
+  return {
+    columns: [...empCols, { key: "policy", header: "Policy", width: 22 }, { key: "accrual_from", header: "Accrues from", date: true }, { key: "ended_on", header: "Ended on", date: true },
+      { key: "opening", header: "Opening balance", width: 16, fill: (r) => (r.confirmed ? null : AMBER) }, { key: "reason", header: "Reason", width: 30 }],
+    rows: rows.map((r) => ({ ...r, opening: r.confirmed ? "Confirmed" : "Not confirmed" })),
+    summary: [["Enrollments", rows.length], ["Opening balance not confirmed", rows.filter((r) => !r.confirmed).length]],
+    legend: [["Not confirmed", "Accrual waits until HR confirms the opening balance", AMBER]],
+  };
+};
+// Earned days changed by a later attendance correction (reversed, or flagged
+// for HR reconciliation). The figures come from the accrual's own records.
+BUILDERS.exceptions = async (p, today, from, to) => {
+  const { rows } = await pool.query(
+    `SELECT e.employee_code AS code, e.full_legal_name AS name, dp.name AS dept, l.earned_on, l.amount_units, l.reversed_at IS NOT NULL AS reversed,
+            l.needs_reconciliation, l.reason
+       FROM entitlement_lots l ${EMP}
+      WHERE l.module = 'ROTATION' AND (l.reversed_at IS NOT NULL OR l.needs_reconciliation) AND ${SCOPE} AND l.earned_on BETWEEN $4 AND $5
+      ORDER BY l.earned_on, e.full_legal_name`, [...p, from, to]);
+  return {
+    columns: [...empCols, { key: "earned_on", header: "Earned on", date: true }, { key: "days", header: "Days", total: true },
+      { key: "state", header: "Exception", width: 26, fill: (r) => (r.needs_reconciliation ? AMBER : GREY) }, { key: "reason", header: "Reason", width: 34 }],
+    rows: rows.map((r) => ({ ...r, days: d(r.amount_units), state: r.needs_reconciliation ? "Needs HR reconciliation" : "Reversed by correction" })),
+    legend: [["Needs HR reconciliation", "Days already used when a correction removed them", AMBER], ["Reversed by correction", "Removed before use", GREY]],
+  };
+};
+BUILDERS["my-balances"] = (p, today, from, to) => BUILDERS.balances(p, today, from, to);
+BUILDERS["my-adjustments"] = (p, today, from, to) => BUILDERS.opening(p, today, from, to);
+
+export async function renderRotationReport(actor, key, rawQuery, workbook) {
   const meta = ROTATION_REPORTS.find((r) => r.key === key);
   if (!meta) throw new NotFoundError("Report not found.");
   const parsed = query.safeParse(rawQuery ?? {});
@@ -148,11 +201,12 @@ export async function buildRotationReport(actor, key, rawQuery) {
   const input = parsed.data;
   const today = currentDateInAppTimezone();
   let params;
-  if (actor.permissions.has("rotation.export")) {
+  if (actor.permissions.has("rotation.export") && !meta.ownOnly) {
     const scope = employeeSiteFilter(actor);
     if (scope && input.siteId && input.siteId !== scope) throw new ForbiddenError("Reports are limited to your assigned site.");
     params = [scope ?? input.siteId ?? null, input.departmentId ?? null, input.employeeId ?? null];
   } else if (meta.self && actor.employeeId && actor.permissions.has("rotation.self.view")) {
+    if (input.employeeId && input.employeeId !== actor.employeeId) throw new ForbiddenError();
     params = [null, null, actor.employeeId];
   } else throw new ForbiddenError();
   if (key === "employee" && !params[2]) throw new ValidationError("Choose an employee for this report.");
@@ -160,13 +214,16 @@ export async function buildRotationReport(actor, key, rawQuery) {
   const to = input.to ?? (key === "expiring" ? `${Number(today.slice(0, 4)) + 1}${today.slice(4)}` : today);
   if (from > to) throw new ValidationError("The start date must be on or before the end date.");
   const built = await BUILDERS[key](params, today, from, to);
-  const workbook = new ExcelJS.Workbook();
-  const brand = await branding();
-  tableReport(workbook, { brand, title: meta.title, context: `Period ${from} to ${to} · as of ${today} · days`, ...built,
-    summary: [["Total days", built.rows.reduce((s, r) => s + (Number(r.days) || 0), 0)]],
-    legend: [["Available", "Usable now", GREEN], ["Expiring / needs attention", "Expires soon, or reversed by an attendance correction", AMBER],
+  tableReport(workbook, { brand: await branding(), title: meta.title, context: `Period ${from} to ${to} · as of ${today} · days`, ...built,
+    summary: built.summary ?? [["Total days", built.rows.reduce((s, r) => s + (Number(r.days) || 0), 0)]],
+    legend: built.legend ?? [["Available", "Usable now", GREEN], ["Expiring / needs attention", "Expires soon, or reversed by an attendance correction", AMBER],
       ["Expired", "No longer usable; kept for history", GREY], ["Expired unused", "Days lost at expiry", RED]] });
-  await recordGovernanceAudit(pool, { actorUserId: actor.id, action: "WORKFORCE_EXPORT_GENERATED",
-    metadata: { module: "rotation", report: key, siteId: params[0], departmentId: params[1], employeeId: params[2], from, to, rows: built.rows.length } });
+  return { count: built.rows.length, metadata: { module: "rotation", report: key, siteId: params[0], departmentId: params[1], employeeId: params[2], from, to, rows: built.rows.length } };
+}
+
+export async function buildRotationReport(actor, key, rawQuery) {
+  const workbook = new ExcelJS.Workbook();
+  const { metadata } = await renderRotationReport(actor, key, rawQuery, workbook);
+  await recordGovernanceAudit(pool, { actorUserId: actor.id, action: "WORKFORCE_EXPORT_GENERATED", metadata });
   return { buffer: Buffer.from(await workbook.xlsx.writeBuffer()), filename: safeExportFilename(`rotation_${key}`, "xlsx") };
 }

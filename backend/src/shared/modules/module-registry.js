@@ -16,6 +16,7 @@ import ipo from "../../modules/ipo/ipo.module.js";
 import deliveryChallan from "../../modules/delivery-challan/delivery-challan.module.js";
 import receiving from "../../modules/receiving/receiving.module.js";
 import attendance from "../../modules/attendance/attendance.module.js";
+import reportCenter from "../reports/report-center.module.js";
 
 // The single, trusted list of ESDMS modules (docs/v2/MODULE_REGISTRY.md).
 // Adding a module = write its <name>.module.js manifest, import it here,
@@ -35,7 +36,7 @@ const PLANNED = [
   ["it_helpdesk", "IT Help Desk", "Platform", "IT support tickets. Not approved for this upgrade.", []],
 ].map(([id, name, category, description, dependsOn]) => ({
   id, name, category, description, dependsOn, status: "planned", core: false, siteScoped: false,
-  apiPrefixes: [], permissionPrefixes: [], navigation: [], configuration: [], reports: [], notifications: { entityTypes: [] },
+  apiPrefixes: [], permissionPrefixes: [], navigation: [], configuration: [], notifications: { entityTypes: [] },
 }));
 
 function deepFreeze(value) {
@@ -49,7 +50,7 @@ function deepFreeze(value) {
 export const MODULES = deepFreeze([
   authentication, accessGovernance, organization, systemAdministration, notifications,
   workforce, leave, rotation, attendance, workforceInsights, fleet, gatePass,
-  materialCatalog, materialDemand, procurement, ipo, deliveryChallan, receiving,
+  materialCatalog, materialDemand, procurement, ipo, deliveryChallan, receiving, reportCenter,
   ...PLANNED,
 ]);
 

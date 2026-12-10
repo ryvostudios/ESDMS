@@ -22,7 +22,6 @@ export default Object.freeze({
     }
   ],
   configuration: [],
-  reports: [],
   notifications: {
     entityTypes: []
   }

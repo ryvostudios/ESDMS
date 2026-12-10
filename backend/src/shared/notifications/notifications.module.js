@@ -17,7 +17,6 @@ export default Object.freeze({
   permissionPrefixes: ["notifications.", "announcements."],
   navigation: [],
   configuration: [],
-  reports: [],
   notifications: {
     entityTypes: []
   },

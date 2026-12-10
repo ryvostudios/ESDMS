@@ -19,10 +19,6 @@ export default Object.freeze({
     { label: "Workforce Setup", path: "/workforce/setup" },
   ],
   configuration: ["staffing-thresholds"],
-  reports: [
-    { id: "workforce_insights.summary", name: "Workforce summary (status by employee)" },
-    { id: "workforce_insights.departments", name: "Department availability" },
-  ],
   notifications: { entityTypes: [] },
   dashboard: [
     { id: "workforce_insights.summary", priority: 20, title: "Workforce today", permissions: ["workforce_insights.overview"], scopes: ["site", "company"], optional: true,

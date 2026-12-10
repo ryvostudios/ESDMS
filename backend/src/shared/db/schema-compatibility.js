@@ -16,8 +16,8 @@ import { USER_PROFILE_QUERY } from "../users/user-profile.query.js";
 // relation in the range table at executor start, before a single row is read.
 const SERVING_PROBE_USER_ID = "00000000-0000-0000-0000-000000000000";
 
-export const EXPECTED_MIGRATION = "1787447000000_notifications-actions-announcements";
-export const EXPECTED_MIGRATION_COUNT = 58;
+export const EXPECTED_MIGRATION = "1787448000000_reports-center";
+export const EXPECTED_MIGRATION_COUNT = 59;
 
 // Readiness answers ONE question: can this instance actually serve traffic
 // right now, as the role it is actually connected as.
@@ -162,6 +162,7 @@ const SCHEMA_STATE_SQL = `
     (to_regclass('public.entitlement_lots') IS NOT NULL AND to_regclass('public.entitlement_allocations') IS NOT NULL AND to_regclass('public.leave_request_messages') IS NOT NULL) AS entitlements_present,
     (to_regclass('public.dashboard_preferences') IS NOT NULL AND to_regclass('public.staffing_thresholds') IS NOT NULL) AS dashboards_present,
     (to_regclass('public.notification_reads') IS NOT NULL AND to_regclass('public.push_subscriptions') IS NOT NULL AND to_regclass('public.announcements') IS NOT NULL) AS notification_center_present,
+    (to_regclass('public.report_exports') IS NOT NULL AND to_regclass('public.report_saved_configs') IS NOT NULL) AS report_center_present,
     EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='roles' AND column_name='field_audience') AS role_field_audience_present,
     EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='public.governance_audit_log'::regclass
       AND tgname='governance_audit_scope_snapshot' AND tgenabled='O' AND NOT tgisinternal) AS cms_audit_scope_trigger_present,
@@ -238,6 +239,7 @@ const REQUIRED_SCHEMA_OBJECTS = [
   ["entitlements_present", "entitlement tables"],
   ["dashboards_present", "dashboard tables"],
   ["notification_center_present", "notification center tables"],
+  ["report_center_present", "report center tables"],
   ["role_field_audience_present", "column roles.field_audience"],
   ["cms_audit_scope_trigger_present", "trigger governance_audit_scope_snapshot"],
   ["required_column_present", "material_demands.draft_delete_eligible"],

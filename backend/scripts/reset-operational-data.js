@@ -102,6 +102,8 @@ const OPERATIONAL_TABLES_IN_DELETE_ORDER = [
   "push_subscriptions",
   "job_runs",
   "announcements",
+  "report_exports",
+  "report_saved_configs",
   "user_permission_bundle_assignments",
   "user_permission_overrides",
 

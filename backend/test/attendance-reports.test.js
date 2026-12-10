@@ -72,21 +72,23 @@ test("the monthly register: employees as rows, dates as columns, codes, totals, 
   assert.equal(report.status, 200);
   assert.match(report.type, /spreadsheetml/);
   assert.match(report.disposition, /attendance_monthly_register_.*\.xlsx/);
-  const sheet = report.workbook.getWorksheet("Register");
+  const sheet = report.workbook.getWorksheet("Attendance Register");
   assert.match(String(sheet.getCell("A2").value), /Monthly attendance register — 2026-10/);
   const header = sheet.getRow(5).values;
-  assert.equal(header[4], "1");
-  assert.equal(header[3 + 31], "31", "one column per calendar day");
-  assert.deepEqual(sheet.views[0], { ...sheet.views[0], state: "frozen", xSplit: 3, ySplit: 5 });
+  assert.match(String(header[5]), /^1\nTh$/, "day number and weekday (1 Oct 2026 is a Thursday)");
+  assert.match(String(header[4 + 31]), /^31\n/, "one column per calendar day");
+  assert.equal(header[4], "Position");
+  assert.ok(header.includes("Unmarked") && header.includes("Not expected") && header.includes("Present credit"));
+  assert.deepEqual(sheet.views[0], { ...sheet.views[0], state: "frozen", xSplit: 4, ySplit: 5 });
   assert.ok(sheet.autoFilter);
   assert.equal(sheet.pageSetup.orientation, "landscape");
   const rows = [];
   sheet.eachRow((row, n) => { if (n > 5) rows.push(row.values); });
   const safe = rows.find((r) => r[2] === "Report Safe");
-  assert.equal(safe[3 + 5], "P", "5 October shows the Present code");
+  assert.equal(safe[4 + 5], "P", "5 October shows the Present code");
+  assert.ok(safe.slice(5, 5 + 31).every((v) => v === undefined || v === "" || v === "·" || typeof v === "string"), "only codes, blanks and the not-expected mark");
   assert.ok(rows.some((r) => r[2] === "Total"));
-  assert.ok(report.workbook.getWorksheet("Legend"));
-  assert.ok(report.workbook.getWorksheet("Summary"));
+  for (const name of ["Status Legend", "Summary", "Department Summary"]) assert.ok(report.workbook.getWorksheet(name), name);
 });
 
 test("formula injection is neutralized in names and remarks", async () => {
@@ -100,7 +102,7 @@ test("formula injection is neutralized in names and remarks", async () => {
 });
 
 test("every report key builds; scope and self-export rules hold", async () => {
-  for (const key of ["daily", "annual-summary", "department", "corrections", "missing"]) {
+  for (const key of ["daily", "annual-summary", "department", "site", "corrections", "missing", "eligibility"]) {
     const report = await download(tokens.hr, key, { siteId: users.mainSite, from: "2026-10-01", to: "2026-10-31" });
     assert.equal(report.status, 200, key);
   }

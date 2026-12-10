@@ -24,7 +24,6 @@ export default Object.freeze({
     }
   ],
   configuration: [],
-  reports: [],
   notifications: {
     entityTypes: [
       "DELIVERY_CHALLAN"

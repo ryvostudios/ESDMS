@@ -19,17 +19,6 @@ export default Object.freeze({
     { label: "Leave Settings", path: "/workforce/leave-admin" },
   ],
   configuration: ["leave-types"],
-  reports: [
-    { id: "leave.requests", name: "Leave and rotation requests" },
-    { id: "leave.decisions", name: "Leave approval history" },
-    { id: "leave.balances", name: "Leave balances by category" },
-    { id: "leave.allocation", name: "Leave entitlement allocation" },
-    { id: "leave.consumption", name: "Leave consumption" },
-    { id: "leave.upcoming", name: "Upcoming approved leave and rotation" },
-    { id: "leave.expiring", name: "Upcoming leave entitlement expiry" },
-    { id: "leave.opening", name: "Leave opening balances and adjustments" },
-    { id: "leave.employee", name: "Employee leave history" },
-  ],
   notifications: {
     entityTypes: ["LEAVE_REQUEST", "LEAVE_ENTITLEMENT"],
     events: [

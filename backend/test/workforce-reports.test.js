@@ -65,7 +65,7 @@ test("HR's export (no compensation.export) contains no compensation column or va
   await workbook.xlsx.load(buffer);
   const sheet = workbook.getWorksheet("Employee Master");
 
-  const headerRow = sheet.getRow(1).values;
+  const headerRow = sheet.getRow(5).values;
   assert.ok(!headerRow.some((v) => typeof v === "string" && v.toLowerCase().includes("compensation")));
 });
 
@@ -77,7 +77,7 @@ test("formula-injection is neutralized: a leading '=' in a name is stored as lit
 
   let found = false;
   sheet.eachRow((row, rowNumber) => {
-    if (rowNumber === 1) return;
+    if (rowNumber <= 5) return; // title block + header (shared layout)
     const nameCell = row.getCell(2);
     if (typeof nameCell.value === "string" && nameCell.value.includes("Injected Name")) {
       found = true;
@@ -104,12 +104,12 @@ test("an actor with compensation.export sees the compensation column and correct
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(buffer);
   const sheet = workbook.getWorksheet("Employee Master");
-  const headerRow = sheet.getRow(1).values;
+  const headerRow = sheet.getRow(5).values;
   assert.ok(headerRow.some((v) => typeof v === "string" && v.includes("Compensation")));
 
   let matched = false;
   sheet.eachRow((row, rowNumber) => {
-    if (rowNumber === 1) return;
+    if (rowNumber <= 5) return; // title block + header (shared layout)
     if (row.getCell(1).value === created.body.data.employeeCode) {
       matched = true;
       assert.equal(row.getCell(9).value, 55000);
@@ -240,7 +240,7 @@ test("ESDMS-012/007: the expiring-documents REPORT matches the ordinary endpoint
   await workbook.xlsx.load(Buffer.from(await response.arrayBuffer()));
   const documentTypeNames = [];
   workbook.getWorksheet("Expiring Documents").eachRow((row, rowNumber) => {
-    if (rowNumber === 1) return;
+    if (rowNumber <= 5) return; // title block + header (shared layout)
     documentTypeNames.push(row.getCell(3).value);
   });
 

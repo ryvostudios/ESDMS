@@ -15,15 +15,6 @@ export default Object.freeze({
   permissionPrefixes: ["rotation."],
   navigation: [{ label: "Rotation", path: "/workforce/rotation" }],
   configuration: ["rotation-policies"],
-  reports: [
-    { id: "rotation.balances", name: "Rotation balances" },
-    { id: "rotation.accrual", name: "Rotation accrual history" },
-    { id: "rotation.consumption", name: "Rotation consumption history" },
-    { id: "rotation.expiring", name: "Upcoming rotation expiry" },
-    { id: "rotation.expired", name: "Expired rotation entitlements" },
-    { id: "rotation.opening", name: "Rotation opening balances and adjustments" },
-    { id: "rotation.employee", name: "Employee rotation entitlement history" },
-  ],
   notifications: {
     entityTypes: ["ROTATION_ENTITLEMENT"],
     events: ["ROTATION_ENTITLEMENT_EARNED", "ENTITLEMENT_EXPIRING", "ENTITLEMENT_ADJUSTED"],
