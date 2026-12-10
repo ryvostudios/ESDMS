@@ -12,8 +12,8 @@ contract for modules.
 | `recipient-resolver.js` | Active users with an effective capability (DENY applied) in site (and optionally department) scope, CEO or all-scope holders | Unchanged; all capability-based routing uses it. |
 | `shared/notifications/notify.js` | IN_APP to users or to a capability, idempotent keys | **The single producer entry point.** Now applies the event registry, preferences and push fan-out. |
 | `whatsapp-provider.js` | Official provider when configured, otherwise DISABLED rows; simulated mode recorded as SIMULATED | Unchanged; shown as Simulated or Not configured, never as working. |
-| `GET /notifications` | Last 50 rows for the user, or for the user's role at the user's site | Replaced by a paginated, filterable feed with read state. The old shape stays for the bell. |
-| Producers | Gate Pass (approved/completed, PDFs); demand, pricing, IPO, DC, receiving events; leave, rotation and attendance events; security notices | Kept and registered; gaps filled (see §4). |
+| `GET /notifications` | Last 50 rows for the user, or for the user's role at the user's site, **including the raw payload** | Replaced by a paginated, filterable feed with read state. `data` stays an array; `meta` is added. The raw payload is no longer returned: only the registry title and whitelisted summary. |
+| Producers | Gate Pass (approved to guards, completed, PDFs); demand, pricing, IPO, DC, receiving events; leave, rotation and attendance events; security notices | Kept and registered; gaps filled (see §8). |
 | Reminders | Attendance missing sheets, leave/rotation expiry, upcoming absence and return: idempotent by outbox key; run by in-process timers | Consolidated in a **job registry** with persisted run state, a bounded runner, an authenticated trigger for the Phase 8 scheduler, and a CLI. Timers remain only as a convenience. |
 
 ## 2. Event registry (`shared/notifications/registry.js`)
@@ -62,6 +62,20 @@ trusted code, not templates.
     recorded DISABLED (not configured).
   - **Stale or invalid:** older than 24 h at send time → VOID; a 404/410
     response revokes the subscription.
+  - **Opt-in only.** Push is off by default for every category; the browser
+    permission prompt appears only after the user presses "Turn on push for
+    this device" (`/settings/notifications`).
+  - **Shared devices.** One browser endpoint belongs to one user: the last
+    account to subscribe it owns it. Signing out removes this device's
+    subscription on the server and in the browser before the session ends.
+  - **Configuration.** `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and
+    `VAPID_SUBJECT` come from the environment only (generate with
+    `npx web-push generate-vapid-keys`); only the public key is ever
+    returned. The service worker imports `public/push-handler.js`, which
+    opens same-origin paths only.
+  - **Not verified on real devices or in production** (no keys are
+    configured anywhere yet). Delivery logic is covered by tests with a fake
+    push service.
 
 ## 4. Action Center (`shared/actions/`)
 
@@ -86,6 +100,28 @@ Each module exports `providers` from `<module>.actions.js`:
   so the two can't disagree.
 - **No invented urgency.** Due dates appear only where the record has one
   (for example a gate pass's expected return date).
+- **READ_ONLY modules contribute nothing** (no action can be taken there);
+  DISABLED and MAINTENANCE modules are listed as unavailable.
+
+Registered providers:
+
+| Provider | Built on | Who |
+|---|---|---|
+| `leave.review-queue` | Leave `queue()` (SUBMITTED at HR stage, cancellation requests) | Leave reviewers |
+| `leave.transferred` | Leave `queue()` stage MINE | Transfer recipients |
+| `leave.respond` | Own requests in INFO_REQUESTED | The employee |
+| `attendance.corrections` | `listCorrections` (PENDING) | Correction reviewers |
+| `attendance.sheets` | `submissionStatus` for the last 7 days at the user's site | Admin Leads (mark/finalize) |
+| `rotation.reconciliation` | Rotation `balances` (setup RECONCILIATION) | `rotation.adjust` |
+| `workforce_insights.setup` | `setupExceptions` (one item per kind of gap) | `workforce_insights.setup` |
+| `gate_pass.approvals` | `listGatePasses` (PENDING_APPROVAL, not own) | Approvers |
+| `gate_pass.overdue` | Vehicles outside past their expected return date | Gate keepers, site office |
+| `material_demand.initial-review`, `material_demand.final-approval` | `listDemands` | Reviewers, approvers |
+| `procurement.pricing` | `listPricingQueue` | Procurement |
+| `ipo.purchasing` | `listIpos` (GENERATED/ACKNOWLEDGED/PURCHASING) | Purchasers |
+| `receiving.deliveries`, `receiving.confirmations` | `listOpenDeliveries`, `listReceipts` | Receivers, departments |
+| `users.it-authority` | IT authority `overview` (PENDING) | `it_authority.approve` |
+| `notifications.failed-deliveries`, `notifications.failed-jobs` | Outbox and `job_runs` counts | `notifications.manage` |
 
 ## 5. Jobs (`shared/jobs/`)
 
@@ -105,6 +141,19 @@ Each module exports `providers` from `<module>.actions.js`:
   sending.
 - **Not yet operational.** Nothing is scheduled in production until Phase 8
   configures and verifies a scheduler.
+- **The HTTP trigger** is disabled (404) unless `JOB_RUNNER_TOKEN` is set to
+  at least 32 characters; the bearer token is compared in constant time and
+  user sessions can't use it. Runs are recorded in `job_runs` with
+  `trigger = HTTP` (there is no user actor to audit).
+
+Registered jobs: `rotation.accrual`, `rotation.expiry-reminders`,
+`leave.reminders`, `attendance.missing-submissions`,
+`gate_pass.overdue-returns` (new), `workforce.document-expiry` (new;
+employee-visible document types only, HR thresholds 30/7/1),
+`notifications.announcements` (scheduled publishing). The three earlier
+per-module timers were replaced by one runner timer (5 min). A job of a
+DISABLED or MAINTENANCE module is skipped. `backup.weekly` is reserved for
+Phase 8.
 
 ## 6. Announcements
 
@@ -118,6 +167,13 @@ Each module exports `providers` from `<module>.actions.js`:
   (idempotent), and the announcement appears in a dashboard widget.
 - **Unchanged:** the maintenance notice and the CMS content settings stay
   independent.
+- **Editing.** Drafts can change freely. Published announcements keep their
+  audience and publication time (people were already notified); text,
+  priority and expiry can change, with revision checks. Archiving hides it.
+- **UI scope.** `/announcements` lets publishers create drafts (title, text,
+  priority, publish and expiry time), publish and archive. Audience by
+  department or role and editing are available in the API but not yet in
+  the page.
 
 ## 7. Future email (Phase 10 boundary)
 
@@ -126,3 +182,73 @@ Each module exports `providers` from `<module>.actions.js`:
   individual employee's Outlook mailbox.
 - **Company Mail is separate.** Turning it, or any external provider, off
   never affects in-app delivery.
+
+## 8. Coverage added in Phase 6
+
+| Event | Recipients | When |
+|---|---|---|
+| `GATE_PASS_SUBMITTED` | Approvers at the site (`gate_pass.approve`), not the requester | Submit |
+| `GATE_PASS_APPROVED` (to requester) | The requester (guards were already told) | Approve |
+| `GATE_PASS_REJECTED` | The requester (number only; never the reason) | Reject |
+| `GATE_PASS_RETURN_OVERDUE` | Requester and site approvers, once per pass | Job |
+| `DEMAND_INITIAL_DECIDED` | The requester (approved or rejected) | Initial review completes |
+| `DOCUMENT_EXPIRING` | The employee | Job |
+| `ANNOUNCEMENT_PUBLISHED` | The announcement's audience | Publish or scheduled time |
+
+Every literal event type produced for IN_APP is registered
+(`test/notifications-phase6.test.js` scans the source).
+
+## 9. Notification Management (`/cms/notifications`)
+
+`notifications.manage` (CEO, IT Manager). Shows:
+
+- channel states: In-app Configured; Push Configured or Not configured;
+  WhatsApp Simulated or Configured ("production delivery not verified");
+  Email Not available;
+- 7-day delivery counts by channel and status (real outbox counts, nothing
+  else);
+- failed and uncertain deliveries (metadata only; no payload or phone
+  number). **Retry is offered only for FAILED rows of an external or
+  background channel.** UNCERTAIN rows are never resent from here, because
+  the message may already have arrived;
+- company defaults (audited as `NOTIFICATION_DEFAULTS_CHANGED`; retries as
+  `NOTIFICATION_RETRIED`);
+- background job runs and the event catalog.
+
+**Templates are deferred.** Wording lives with each module's registry entry
+(trusted code). An administrator template editor would need a safe,
+non-executable template format and review; it is recorded in
+TRACEABILITY as deferred, not built.
+
+## 10. Verification status
+
+| Capability | Status |
+|---|---|
+| In-app center, read state, preferences, defaults, Action Center, announcements, admin | Implemented and tested (API, UI). Browser: HR, Gate Keeper, Procurement and employee checked; Admin Lead, UM, IT Manager and CEO pending (TESTING.md) |
+| Web Push delivery logic | Tested with a fake push service; **no VAPID keys configured; not verified on a real device or in production** |
+| WhatsApp | Unchanged; simulated unless an official provider is configured |
+| Email | Not implemented |
+| Scheduled reminders | Run by the in-process timer, the CLI and the token-protected endpoint; **no production schedule (Phase 8)** |
+
+## 11. Performance (T-01, synthetic)
+
+`npm test -- test/perf/synthetic-load.perf.js` (disposable database on the
+isolated test cluster): 2,000 employees, 120,000 attendance records, 3,000
+gate passes, 300,000 notifications (150 per user), 90,000 reads. Laptop,
+median of 7:
+
+| Endpoint | Median |
+|---|---|
+| `/notifications/unread-count`, `/notifications` (incl. unread, search) | 4–7 ms |
+| `/dashboard` | 3 ms |
+| `/actions` (site manager) | 8 ms |
+| `/actions/summary` (CEO) | 154 ms |
+| `/actions`, `/dashboard/attention` (HR) | ~285 ms |
+| `/workforce-insights/setup` (HR) | 283 ms |
+| `/workforce-insights/overview` (CEO) | 352 ms |
+
+The feed and unread-count plans use `notification_outbox_recipient_user_id_index`
+and `notification_outbox_role_feed` (under 0.4 ms). HR's Action Center cost
+is the setup classification of every employee (batched queries, not N+1).
+No new index is justified by these plans. Revisit (cache the setup summary)
+if a site grows well beyond a few thousand employees.

@@ -49,5 +49,7 @@ stays open here until the owner answers.
 
 | ID | Item | Status |
 |---|---|---|
-| T-01 | Inspect dashboard query plans with a realistic employee count (hundreds to thousands) and add indexes only where justified | Open |
+| T-01 | Inspect dashboard query plans with a realistic employee count (hundreds to thousands) and add indexes only where justified | Partly done (Phase 6): 2,000 employees / 300k notifications measured, feed plans use indexes, no new index justified. HR Action Center ~0.3 s (setup classification). Open: re-measure on production-like hardware and data |
+| T-03 | Generate VAPID keys for each environment (`npx web-push generate-vapid-keys`), store them as secrets, and verify push on real devices | Open (push stays "Not configured" until then) |
+| T-04 | Set `JOB_RUNNER_TOKEN` (≥ 32 random characters) when the Phase 8 scheduler is configured | Open (endpoint disabled until then) |
 | T-02 | Test on real iPhone, Android and Safari devices | Open |

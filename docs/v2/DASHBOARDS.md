@@ -31,13 +31,14 @@ records.
 
   A widget with no component renders its own permitted links. A new module
   adds its manifest entries and, optionally, one line in the registry.
-- **Attention counts** (`GET /dashboard/attention`, Phase 6 preparation).
-  These are module-registered counters (`*.attention.js`). They run only
-  where both the permission and the module allow it. Failures are isolated
-  and logged, and are shown as "couldn't check".
-- **Mandatory items.** "Needs your attention" can't be hidden. Company
-  announcements and the maintenance notice already appear on every page via
-  the app shell.
+- **Attention counts** (`GET /dashboard/attention`). Since Phase 6 these are
+  the Action Center summary (`shared/actions/`, NOTIFICATIONS.md §4), each
+  linking to `/actions?provider=…`. They run only where both the permission
+  and the module allow it. Failures are isolated and logged, and are shown
+  as "couldn't check".
+- **Mandatory items.** "Needs your attention" can't be hidden. The
+  maintenance notice appears on every page via the app shell; Phase 6 adds
+  an optional "Announcements" widget.
 - **Settings.** IT Manager and CEO (`dashboard.configure`, ordinary authority)
   set the default period and which optional widgets are off for everyone, in
   System Administration → Dashboards.

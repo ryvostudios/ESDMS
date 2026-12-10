@@ -71,7 +71,7 @@ commit or doc).
 | R6.5 | Structured CMS extensions | 2F | Partial | Done: maintenance notice (`1787443000000_maintenance-notice`), branding, content, support help, integrations. The open items are tracked separately below |
 | R6.5a | Supported theme colour editing | later checkpoint | Open (deferred) | — |
 | R6.5b | Navigation ordering | later checkpoint | Open (deferred) | Module visibility already via Module Management |
-| R6.5c | Notification template editor | Phase 6 | Open (deferred) | — |
+| R6.5c | Notification template editor | Phase 6 | Deferred (needs a safe non-executable template format; wording is code-defined per event) | `shared/notifications/registry.js` |
 | R6.5d | Supported PDF template editing | later checkpoint | Open (deferred) | Document branding exists (issuer name, contact, logo) |
 | R6.5e | Help content editor | later checkpoint | Open (deferred) | Support text exists (`support.help`) |
 | R6.6 | IT dashboard with genuine status values | 2F | Done | System Overview (`overview.service.js`, `OverviewPanel.jsx`): readiness, migration, revision, storage (unverified, said so), job queue, module counts, privileged MFA coverage, security events, warnings; backups reported as not implemented; `cms-overview.test.js` (2), `OverviewPanel.test.jsx` |
@@ -119,9 +119,16 @@ Design: `ENTITLEMENTS.md`, V2-ADR-011. Company figures stay open (P-01–P-06, P
 | R9.6 | HR setup and exceptions | 5 | Done | `setup.service.js`, `WorkforceSetupPage.jsx` |
 | R9.7 | Dashboard personalization + app-wide settings | 5 | Done (no page builder) | `dashboard_preferences`, `dashboard_settings`, Customize dialog, System Administration → Dashboards |
 | R9.8 | Contextual dashboard exports | 5 | Done | Overview exports; insights summary/department reports; leave `expiring` |
-| R9.9 | Query plans at realistic company size | 5 | Open (T-01) | Only small synthetic data examined |
-| R10.1 | Notification events + bell/unread/history/preferences | 6 | Partial | `notification_outbox`, NotificationBell |
-| R10.2 | Action Center with module-registered action types | 6 | Partial (attention counters registered by Attendance, Gate Pass, Leave, Rotation, Insights; full Action Center Phase 6) | `shared/dashboard/attention.js` |
+| R9.9 | Query plans at realistic company size | 5–6 | Partly done (T-01): 2,000 employees / 300k notifications measured; no index justified | `test/perf/synthetic-load.perf.js`, NOTIFICATIONS.md §11 |
+| R10.1 | Notification events + bell/unread/history/preferences | 6 | Done | `registry.js`, `<module>.notifications.js`, `notification-center.service.js`, `delivery-policy.js`, NotificationBell, `/notifications`, `/settings/notifications` |
+| R10.1a | Web Push / PWA notifications, opt-in, device management | 6 | Done in code; **not verified on real devices or production (no VAPID keys)** | `push.service.js`, `public/push-handler.js`, `modules/notifications/push.js` |
+| R10.1b | Company defaults and mandatory events | 6 | Done | `notification_defaults`, `preferences.service.js` |
+| R10.2 | Action Center with module-registered action types | 6 | Done (17 providers; attention counts = Action Center summary) | `shared/actions/*`, `<module>.actions.js`, `/actions` |
+| R10.3 | Coverage gaps (gate pass submit/approve/reject/overdue, demand initial decision, document expiry) | 6 | Done | NOTIFICATIONS.md §8 |
+| R10.4 | Durable reminders and job runner; Phase 8 scheduler entry point | 6 | Done (production schedule: Phase 8, X-04) | `shared/jobs/*`, `npm run jobs:run`, `POST /system/jobs/run` |
+| R10.5 | Announcements (company, technical) | 6 | Done (department/role audience and editing: API only) | `announcements.service.js`, `/announcements`, dashboard widget |
+| R10.6 | Notification Management admin area | 6 | Done (templates deferred, R6.5c) | `notification-admin.service.js`, `/cms/notifications` |
+| R10.7 | Email channel / digests | 10 | Open (not started; Company Mail is Phase 10) | Provider boundary documented |
 | R11.1 | Reports & Exports Center with module-registered reports | 7 | Partial (Attendance, Leave, Rotation register reports in manifests) | `reports/*.service.js` (ExcelJS, ZIP) |
 | R11.2 | Excel quality + formula-injection protection + backend confidentiality + export audit | 7 | Partial | Existing exports |
 | R12.1 | Management archive vs encrypted DR backup | 8 | Open | — |

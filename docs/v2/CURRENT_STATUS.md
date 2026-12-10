@@ -5,10 +5,10 @@ _Update this file at every checkpoint. Keep it short._
 | | |
 |---|---|
 | Active branch | `feature/esdms-v2-platform` (from `main` @ `03552e0`) |
-| Completed | Phases 0–2 (`b8b6b4d` … `c3d3cc1`), Phase 2 security follow-up (`050e79c`), Phase 3 Attendance, Phase 4 Rotation & Leave (`abc46d2` …), Phase 4 follow-up (`2737cda`), Phase 5 Dashboards (`c54449d` … see `git log`) |
-| In progress | Nothing. Phase 6 (notifications and Action Center) waits for owner go-ahead |
+| Completed | Phases 0–2 (`b8b6b4d` … `c3d3cc1`), Phase 2 security follow-up (`050e79c`), Phase 3 Attendance, Phase 4 Rotation & Leave (`abc46d2` …), Phase 4 follow-up (`2737cda`), Phase 5 Dashboards (`c54449d` … see `git log`), Phase 6 code (`ef4056e` … see `git log`) |
+| In progress | Phase 6 (notifications, Action Center, jobs, announcements) implemented and tested; browser matrix partly done (Chrome extension disconnected) |
 | Push status | **Not pushed**: blocked by X-07 (Render settings unverified) |
-| Last updated | 2026-12-09 |
+| Last updated | 2026-12-10 |
 
 ## Phase 2A/2B results (module registry and lifecycle)
 
@@ -101,6 +101,35 @@ _Update this file at every checkpoint. Keep it short._
 - **Browser:** MFA enrollment (QR, recovery codes); step-up prompt with
   password + code, then the module change retried; two-step sign-in;
   `/recover` invalid link.
+
+## Phase 6 results (Notifications and Action Center), details in `NOTIFICATIONS.md`
+
+- **Migration** `1787447000000_notifications-actions-announcements` (level 58).
+- **6B registry:** 48 events across 9 modules (title, whitelisted summary,
+  in-app link, category, priority, mandatory, channels). The feed no longer
+  returns raw payloads.
+- **6C center:** paged feed with filters, per-user read state, server unread
+  count in the bell, `/notifications`. Reading never changes a record.
+- **6D/6E coverage:** gate pass submitted/approved-to-requester/rejected/
+  overdue, demand initial decision, document expiry, announcements.
+- **6F/6G Action Center:** 17 providers built on each module's own
+  services; `/actions` with filters, search, sort and paging. The homepage
+  attention panel is the same summary.
+- **6H preferences:** per user and company defaults; mandatory events
+  can't be switched off.
+- **6I push:** opt-in Web Push with device management and release on sign-out.
+  **No VAPID keys configured: not verified on any real device (T-03).**
+- **6J jobs:** registry, locked runner, `job_runs`, CLI and token-protected
+  endpoint (disabled until `JOB_RUNNER_TOKEN`, T-04). Three timers became one.
+  **No production schedule (Phase 8).**
+- **6K announcements** and **6L Notification Management** (`/cms/notifications`;
+  templates deferred, uncertain deliveries never resent).
+- **6M:** backend 997/997, frontend 473/473, lint, build. T-01 measured
+  (NOTIFICATIONS.md §11). Browser: see `TESTING.md` (partial).
+- **Found and fixed in 6M:** the attention count added issue kinds instead of
+  people; publishers were notified of their own announcements; a timing flake
+  in the Phase 2E MFA replay test; concurrent queries on one transaction
+  client in the delivery policy.
 
 ## Phase 5 results (Dashboards), details in `DASHBOARDS.md`
 
@@ -269,9 +298,9 @@ _Update this file at every checkpoint. Keep it short._
 1. **Owner:**
    - Resolve X-07 (Render deploy settings), so the branch can be pushed with
      the authorized `ryvostudios` account and a draft PR opened.
-   - Confirm P-14/P-15/P-16/P-17/P-18.
-   - Confirm the rotation formula (P-01–P-06) before Phase 4.
-2. **Development:** Phase 4 after go-ahead.
-   - Consume attendance only through `attendance.read-model.js`.
-   - Extend the existing `rotation_policies`, `employee_rotation_ledger` and
-     `leave_*` tables; don't build competing ones.
+   - Reconnect the Chrome extension so the remaining Phase 6 browser checks
+     can run (Admin Lead, Upper Management, IT Manager, CEO; employee widths).
+   - Decide when to generate VAPID keys (T-03); push stays "Not configured"
+     until then.
+2. **Development:** finish the Phase 6 browser matrix, then Phase 7 (Reports
+   & Exports Center) after go-ahead. Company Mail stays Phase 10.

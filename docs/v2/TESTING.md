@@ -150,6 +150,36 @@ CI never deploys.
     - "Available 0" department label was misleading next to expected availability (relabelled).
 - **Not covered:** real iOS/Android/Safari devices, and the native install prompt.
 
+- **Phase 6 (production preview build; isolated dev DB; synthetic accounts):**
+  - **Setup.** New synthetic `proc.dev` (employee with explicit pricing and
+    purchasing grants; CEO is the only default holder) and `guard.dev`
+    (GATE_GUARD) on the dev cluster; two synthetic gate passes (one awaiting
+    approval, one vehicle overdue back); `npm run jobs:run -- gate_pass.overdue-returns`
+    sent one overdue notice (correct: no approver role exists at the dev site).
+    Sessions were opened by a temporary local helper so no password or token
+    entered the browser transcript; it was deleted afterwards.
+  - **HR:** homepage attention, announcements widget and bell badge; Action
+    Center; drafted and published a synthetic announcement (markup shown as
+    text); bell panel with titles, summaries and unread markers; settings
+    page honest about push ("not set up on this server") with required
+    notices "Always on". Signed out through the UI.
+  - **Gate Keeper:** Action Center shows the overdue vehicle with its real
+    due date and links to the guard's own gate pass page.
+  - **Procurement:** empty Action Center; pricing, IPO and receiving
+    providers ran with no errors.
+  - **Employee:** announcement widget; opening a notice from the bell marked
+    it read (4 → 3) and opened My Workforce → Leave.
+  - **Widths:** `/`, `/actions`, `/notifications`, `/announcements` and
+    `/settings/notifications` had no horizontal overflow at 390, 768, 1280
+    and 1440px for HR, Gate Keeper and Procurement.
+  - **Found and fixed:** the attention count added issue kinds (11) instead
+    of employees (6); publishers received their own announcement.
+  - **Not done (Chrome extension disconnected):** employee width sweep, Admin
+    Lead, Upper Management, IT Manager (`/cms/notifications`) and CEO.
+  - **Push** was not tested in a browser or on a device (no VAPID keys).
+- **Phase 6 synthetic load (T-01):** `npm test -- test/perf/synthetic-load.perf.js`;
+  results in NOTIFICATIONS.md §11.
+
 ## Phase 2G verification matrix
 
 | Required check | Evidence |

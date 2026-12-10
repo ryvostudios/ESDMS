@@ -98,8 +98,21 @@ Declare widgets in the manifest's `dashboard` array (`id`, `title`,
 `permissions`, `requiresEmployee`, `scopes`, `optional`, `priority`,
 `drillDown`, `quickActions`). Optionally map the id to a component in
 `frontend/src/core/dashboard/widget-registry.js`; without one, the widget
-shows its permitted links. Attention counters go in `<module>.attention.js`
-and are listed in `shared/dashboard/attention.js`. See `DASHBOARDS.md`.
+shows its permitted links. See `DASHBOARDS.md`.
+
+## Notifications, actions and jobs (Phase 6)
+
+- **Events:** `<module>.notifications.js` exports `events`, imported by
+  `shared/notifications/registry.js`.
+- **Action providers:** `<module>.actions.js` exports `providers`, imported
+  by `shared/actions/registry.js`. They replace the Phase 5 attention
+  counters and the unused manifest `actions` arrays; the homepage attention
+  panel is the Action Center summary.
+- **Jobs:** add an entry to `shared/jobs/registry.js` with the owning
+  module id; the runner skips it while that module is DISABLED or in
+  MAINTENANCE.
+
+See `NOTIFICATIONS.md`.
 
 ## Adding a module (checklist)
 

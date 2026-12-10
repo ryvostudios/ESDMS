@@ -442,6 +442,41 @@ Full design: `docs/v2/ENTITLEMENTS.md`. Key decisions:
   - file signatures (`shared/http/file-signatures.js`);
   - notify helpers (`shared/notifications/notify.js`).
 
+## V2-ADR-013 — Notifications, Action Center and jobs (Phase 6)
+
+Full design and interfaces: `docs/v2/NOTIFICATIONS.md`. Key decisions:
+
+- **One outbox.** `notification_outbox` stays the only delivery store and
+  gains a PUSH channel. Preferences and push fan-out are applied inside
+  `enqueue`, so every producer, old or new, follows the same rules.
+- **A code registry of events, not templates.** Each module declares its
+  events (title, whitelisted summary, in-app link, category, priority,
+  mandatory, channels). The feed never returns raw payloads, and the push
+  lock-screen text is the generic title only. An administrator template
+  editor is deferred: it would need a non-executable format and review.
+- **Read state is per user** (`notification_reads`), so notices addressed
+  to a role at a site work. Reading never changes a business record.
+- **Preferences only remove deliveries.** Mandatory events (security
+  notices, direct assignments, required answers) ignore opt-outs. Push is
+  off by default; the browser permission is requested only on a click.
+- **The Action Center has no state of its own.** Providers call each
+  module's existing authorized list services; items disappear when the
+  module's record changes, and nothing is approved or completed from it.
+  The homepage attention counts are the Action Center summary, so they
+  can't disagree. A failing provider is shown as "couldn't check", never 0.
+- **Jobs.** One registry, one bounded runner (advisory lock per job,
+  `job_runs` per company date), entered by a best-effort timer, a CLI and a
+  token-protected HTTP endpoint for the Phase 8 scheduler. No production
+  schedule is claimed.
+- **Honest provider states.** Notification Management shows Configured, Not
+  configured, Simulated or Not available, with real counts only. Only
+  definite failures can be retried; UNCERTAIN external deliveries are never
+  resent from the UI.
+- **web-push 4.0.0** (maintained, standards-based VAPID, small dependency
+  tree: http_ece, jws, asn1.js, https-proxy-agent). `npm audit --omit=dev`
+  shows no advisory for it or its dependencies (the existing glob/minimatch/
+  unzipper findings are unchanged, see V2-ADR-003).
+
 ## V2-ADR-012 — Dashboards and Workforce Insights (Phase 5)
 
 Full design: `docs/v2/DASHBOARDS.md`. Key decisions:
@@ -483,6 +518,7 @@ Full design: `docs/v2/DASHBOARDS.md`. Key decisions:
 
 | Migration | Phase | Notes |
 |---|---|---|
+| `1787447000000_notifications-actions-announcements` | 6 | Outbox channel check adds `PUSH`; feed indexes `notification_outbox_user_feed` and `notification_outbox_role_feed`. New tables: `notification_reads`, `notification_preferences`, `push_subscriptions` (https endpoints, unique) and `job_runs` (cleared by the QA reset); `notification_defaults` (preserved); `announcements` (cleared). All have RLS and runtime SELECT/INSERT/UPDATE (plus DELETE where the reset needs it) via provisioning. Permissions `notifications.manage` (CEO, IT Manager), `announcements.company.publish` (CEO, HR, UM), `announcements.technical.publish` (CEO, IT Manager); audit actions `NOTIFICATION_DEFAULTS_CHANGED`, `NOTIFICATION_RETRIED`, `ANNOUNCEMENT_CHANGED`, `JOB_RUN_TRIGGERED` (reserved). Verified clean (test runs) and upgraded (dev 57 → 58). |
 | `1787446000000_dashboards-and-insights` | 5 | `dashboard_preferences` (per user, cascades with the user, cleared by the reset), `dashboard_settings` (single row, preserved), `staffing_thresholds` (preserved, advisory), `rotation_enrollments.progress_units/progress_as_of`; 6 permissions; audit actions `DASHBOARD_SETTINGS_CHANGED`, `STAFFING_THRESHOLD_CHANGED`. All three tables have RLS and runtime SELECT/INSERT/UPDATE. Verified clean (test runs) and upgraded (dev 56 → 57). |
 | `1787445000000_entitlements-foundation` | 4 | 10 new tables, all with RLS and runtime SELECT/INSERT/UPDATE via provisioning: rotation/leave rule versions, rotation enrollments, entitlement lots/allocations/adjustments, request messages/attachments, event cursors, reminder settings. Ledger rows are delete-protected by triggers, and lots are amount/date-immutable. `leave_requests` gains kind/stage/reviewer/revision etc. Status widened to `varchar(24)`, with new states INFO_REQUESTED and CANCELLATION_REQUESTED; legacy rows get `duration_units`. 17 permissions plus audit actions. Policies, versions and settings are preserved by the QA reset; ledger and requests are cleared. Verified clean (every test run) and upgraded (dev 55 → 56; schema diffed against a scratch DB). |
 | `1787438000000_schema-state-search-path` | 0 | `ALTER FUNCTION … SET search_path`; metadata only, safe online, needs `db:release` |
