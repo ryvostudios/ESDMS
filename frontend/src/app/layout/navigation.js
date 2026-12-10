@@ -104,3 +104,19 @@ export const NAV_ITEMS = [
     permission: ["vehicle.view", "vehicle.manage"],
   },
 ];
+
+const PROTECTED_PATHS = new Set(["/", "/cms", "/security", "/help"]);
+
+export function applyNavigationSettings(entries) {
+  const optional = new Map(NAV_ITEMS.filter(({ to }) => !PROTECTED_PATHS.has(to)).map((item) => [item.to, item]));
+  const ordered = [];
+  for (const entry of entries) {
+    const item = optional.get(entry.path);
+    if (!item) continue;
+    optional.delete(entry.path);
+    ordered.push({ ...item, label: entry.label || item.label, group: entry.group, hidden: entry.hidden });
+  }
+  ordered.push(...optional.values());
+  let index = 0;
+  return NAV_ITEMS.map((item) => PROTECTED_PATHS.has(item.to) ? item : ordered[index++]);
+}

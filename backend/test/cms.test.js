@@ -4,7 +4,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import pool from '../src/config/database.js';
 import { startTestServer, seedUsers } from './setup.js';
-import { authHeader, apiRequest } from './gate-pass-helpers.js';
+import { authHeader, apiRequest, withStepUp } from './gate-pass-helpers.js';
 let server, users, tokens;
 const call = (token, method, path, body) => apiRequest(server.baseUrl,method,`/api/v1${path}`,{token,body});
 const grant = (id,code,effect='GRANT') => call(tokens.ceo,'PUT',`/users/${id}/permissions/${code}`,{effect});
@@ -36,6 +36,39 @@ test('CMS areas require effective capabilities; HR and explicitly authorized UM/
 test('Organization sites retain assigned-site filtering and CEO company visibility',async()=>{
   const hr=await call(tokens.hr,'GET','/cms/sites');assert.equal(hr.status,200);assert.deepEqual(hr.body.data.map(s=>s.id),[users.mainSite]);
   const ceo=await call(tokens.ceo,'GET','/cms/sites');assert.ok(ceo.body.data.some(s=>s.id===users.otherSite));
+});
+test('navigation settings only edit supported presentation and have revisioned audited writes', async () => {
+  const endpoint = '/cms/navigation/editor';
+  const anonymous = await call(null, 'GET', '/cms/navigation');
+  assert.equal(anonymous.status, 401);
+  assert.equal((await call(tokens.employee, 'GET', endpoint)).status, 403);
+  const editor = await call(tokens.ceo, 'GET', endpoint);
+  assert.equal(editor.status, 200, JSON.stringify(editor.body));
+  const { revision, paths } = editor.body.data;
+  assert.ok(paths.includes('/gate-passes'));
+  assert.ok(!paths.includes('/cms'));
+  const entries = [{ path: '/gate-passes', label: 'Site passes', group: 'Operations', hidden: true }];
+  assert.equal((await call(tokens.ceo, 'PUT', endpoint, { revision, entries })).body.error.code, 'STEP_UP_REQUIRED');
+  const stepped = await withStepUp(server.baseUrl, tokens.ceo);
+  for (const invalid of [
+    [{ path: '/cms', hidden: true }],
+    [{ path: '//example.invalid', label: 'External' }],
+    [{ path: '/gate-passes', label: '<b>Unsafe</b>' }],
+    [entries[0], entries[0]],
+    [{ path: '/gate-passes', permission: 'gate_pass.approve' }],
+  ]) {
+    assert.equal((await call(stepped, 'PUT', endpoint, { revision, entries: invalid })).status, 400);
+  }
+  const changed = await call(stepped, 'PUT', endpoint, { revision, entries });
+  assert.equal(changed.status, 200, JSON.stringify(changed.body));
+  assert.equal(changed.body.data.revision, revision + 1);
+  assert.equal((await call(stepped, 'PUT', endpoint, { revision, entries: [] })).status, 409);
+  assert.deepEqual((await call(tokens.employee, 'GET', '/cms/navigation')).body.data, changed.body.data);
+  const history = (await call(stepped, 'GET', endpoint)).body.data.history;
+  assert.equal(history[0].revision, revision + 1);
+  const restored = await call(stepped, 'PUT', endpoint, { revision: revision + 1, entries: [] });
+  assert.equal(restored.status, 200);
+  assert.deepEqual(restored.body.data.entries, []);
 });
 test('permission metadata is meaningful and editable without creation, rename or enforcement changes',async()=>{
   const catalog=await call(tokens.ceo,'GET','/cms/permissions');assert.equal(catalog.status,200);
@@ -94,7 +127,7 @@ test('audit projection retains historical site, paginates deterministically and 
 test('system and integration status only expose fixed safe projections, no credential endpoints',async()=>{
   const system=await call(tokens.ceo,'GET','/cms/system');assert.equal(system.status,200,JSON.stringify(system.body));
   assert.deepEqual(Object.keys(system.body.data).sort(),['backendRevision','environment','expectedMigration','latestMigration','expectedProvisioning','actualProvisioning','ready','schemaCompatible','authServingHealthy','runtimeAccessHealthy','runtimeProvisioningCompatible'].sort());
-  assert.equal(system.body.data.expectedMigration,'1787449000000_backup-recovery-scheduling');
+  assert.equal(system.body.data.expectedMigration,'1787450000000_navigation-settings');
   const integrations=await call(tokens.ceo,'GET','/cms/integrations');assert.equal(integrations.status,200);
   assert.ok(integrations.body.data.filter(i=>['Dropbox','Google Drive','Attendance'].includes(i.name)).every(i=>i.state==='not_configured'));
   assert.equal((await call(tokens.ceo,'POST','/cms/integrations',{token:'not accepted'})).status,404);

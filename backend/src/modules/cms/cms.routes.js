@@ -12,6 +12,8 @@ import { logoUpload, extractLogo, extractAppIcon } from './branding.upload.js';
 import * as modules from '../../shared/modules/modules.service.js';
 import { overview } from './overview.service.js';
 import { requireStepUp } from '../../shared/authorization/require-step-up.js';
+import { requirePasswordChanged } from '../../shared/authorization/require-password-changed.js';
+import { getNavigation, getNavigationEditor, saveNavigation } from './navigation.service.js';
 const router = Router();
 const reply = fn => asyncHandler(async(req,res)=>{res.set('Cache-Control','no-store');res.json({success:true,data:await fn(req)});});
 // Only explicitly public plain-text content is returned, never configuration credentials.
@@ -38,6 +40,9 @@ router.get('/branding/app-icon/:size',asyncHandler(async(req,res)=>{
   res.type('image/png').send(buffer);
 }));
 router.use(authenticate);
+router.get('/navigation', requirePasswordChanged, reply(getNavigation));
+router.get('/navigation/editor', requirePasswordChanged, requirePermission('cms.content.manage'), reply(getNavigationEditor));
+router.put('/navigation/editor', requirePasswordChanged, requirePermission('cms.content.manage'), requireStepUp(), reply(req=>saveNavigation(req.user,req.body)));
 router.use('/cloud-storage',cloudStorageRoutes);
 router.get('/',requirePermission(...AREAS.flatMap(a=>a.permissions)),reply(req=>AREAS.filter(a=>a.permissions.some(p=>req.user.permissions.has(p))).map(({id,label})=>({id,label}))));
 router.get('/sites',requirePermission('departments.manage','positions.manage'),reply(req=>repo.sites(employeeSiteFilter(req.user))));

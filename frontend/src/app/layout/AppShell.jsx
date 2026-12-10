@@ -8,6 +8,7 @@ import { AppMeshBackground } from "./AppMeshBackground.jsx";
 import { AppStatusBanner } from "../../shared/pwa/AppStatusBanner.jsx";
 import { ModuleStatesProvider } from "../../core/modules/ModuleStatesContext.jsx";
 import { ModuleGuard } from "../routing/ModuleUnavailable.jsx";
+import { NavigationProvider } from "./NavigationProvider.jsx";
 import styles from "./AppShell.module.css";
 
 export function AppShell() {
@@ -22,6 +23,7 @@ export function AppShell() {
 
   return (
     <ModuleStatesProvider>
+    <NavigationProvider>
     <div className={styles.shell}>
       <Sidebar />
       <MobileNav open={mobileNavOpen} onClose={() => setMobileNavOpen(false)} triggerRef={menuButtonRef} />
@@ -39,6 +41,7 @@ export function AppShell() {
         </main>
       </div>
     </div>
+    </NavigationProvider>
     </ModuleStatesProvider>
   );
 }

@@ -16,8 +16,8 @@ import { USER_PROFILE_QUERY } from "../users/user-profile.query.js";
 // relation in the range table at executor start, before a single row is read.
 const SERVING_PROBE_USER_ID = "00000000-0000-0000-0000-000000000000";
 
-export const EXPECTED_MIGRATION = "1787449000000_backup-recovery-scheduling";
-export const EXPECTED_MIGRATION_COUNT = 60;
+export const EXPECTED_MIGRATION = "1787450000000_navigation-settings";
+export const EXPECTED_MIGRATION_COUNT = 61;
 
 // Readiness answers ONE question: can this instance actually serve traffic
 // right now, as the role it is actually connected as.
@@ -155,6 +155,7 @@ const SCHEMA_STATE_SQL = `
       ((table_name='permissions' AND column_name IN ('display_name','category','help_text')) OR
        (table_name='governance_audit_log' AND column_name='scope_site_id'))) AS cms_columns_present,
     EXISTS (SELECT 1 FROM cms_settings WHERE key='company.app_icon' AND category='branding') AS cms_app_icon_present,
+    EXISTS (SELECT 1 FROM cms_settings WHERE key='navigation.primary' AND category='content') AS cms_navigation_present,
     to_regclass('public.module_states') IS NOT NULL AS module_states_present,
     to_regclass('public.it_authority_requests') IS NOT NULL AS it_authority_requests_present,
     (to_regclass('public.user_mfa') IS NOT NULL AND to_regclass('public.password_recovery_tokens') IS NOT NULL) AS privileged_security_present,
@@ -233,6 +234,7 @@ const REQUIRED_SCHEMA_OBJECTS = [
   ["cloud_storage_columns_present", "cloud storage connection, OAuth and object-reference columns"],
   ["cms_columns_present", "CMS permission metadata and audit scope columns"],
   ["cms_app_icon_present", "CMS application icon setting"],
+  ["cms_navigation_present", "CMS navigation setting"],
   ["module_states_present", "table module_states"],
   ["it_authority_requests_present", "table it_authority_requests"],
   ["privileged_security_present", "tables user_mfa and password_recovery_tokens"],

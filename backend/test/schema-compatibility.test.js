@@ -10,12 +10,13 @@ import { inspectSchemaCompatibility } from "../src/shared/db/schema-compatibilit
 // produce against a live server.
 
 const HEALTHY_SCHEMA = {
-  applied_count: 60,
-  latest_applied: "1787449000000_backup-recovery-scheduling",
+  applied_count: 61,
+  latest_applied: "1787450000000_navigation-settings",
   expected_applied: true,
   cloud_storage_columns_present: true,
   cms_columns_present: true,
   cms_app_icon_present: true,
+  cms_navigation_present: true,
   module_states_present: true,
   it_authority_requests_present: true,
   privileged_security_present: true,

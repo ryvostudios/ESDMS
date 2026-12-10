@@ -70,6 +70,22 @@ accordingly. No position or department grants authority.
 
 ## Configuration and public text
 
+### Primary navigation
+
+System Administration → Application Content → Primary navigation lets a holder
+of `cms.content.manage` order optional destinations, change labels, add group
+headings and hide entries. Preview uses the current account's permissions and
+module states. **Preview defaults**, followed by **Save navigation**, restores the
+standard menu. Changes apply immediately to the current session and on the
+next shell load for other sessions.
+
+The editor updates a company-wide revision under step-up authentication.
+Home, Help, Security and System Administration retain their standard entries.
+Only trusted registered destinations are configurable, and navigation has
+no effect on API authorization. Revision history includes the actor and time.
+The governance event records the exact settings before and after each save.
+
+
 Permission codes and enforcement remain application-controlled. The existing
 `permissions` table now holds display name, category and help text alongside its
 existing description. The CMS edits metadata only; no creation/rename API exists.

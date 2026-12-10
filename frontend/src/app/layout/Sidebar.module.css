@@ -92,6 +92,13 @@
   gap: var(--space-1);
 }
 
+.navGroup {
+  margin: var(--space-3) var(--space-3) 0;
+  color: var(--color-text-inverse-muted);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
 .navLink {
   position: relative;
   display: flex;
