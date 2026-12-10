@@ -1,7 +1,7 @@
 #!/bin/sh
 # Isolated, SCRAM-authenticated PostgreSQL clusters for ESDMS development.
 #
-#   ops/local-postgres/cluster.sh <test|dev> <init|start|stop|status|url>
+#   ops/local-postgres/cluster.sh <test|dev|restore> <init|start|stop|status|url>
 #
 # Why: the backend suite drops and recreates the cluster-wide esdms_runtime
 # role and asserts that a wrong password is refused. Run against a shared
@@ -12,6 +12,7 @@
 #
 #   test  port 55432, database eset_test   (anchor for disposable test DBs)
 #   dev   port 55433, database esdms_dev   (local app; db:release target)
+#   restore port 55434, database esdms_restore (isolated disaster-recovery drills)
 #
 # Data and the generated owner password live outside the repository in
 # ${ESDMS_PG_ROOT:-~/.esdms-pg}/<name>/ (password file mode 600).
@@ -21,7 +22,8 @@ name=${1:-}; action=${2:-}
 case "$name" in
   test) port=55432; db=eset_test ;;
   dev)  port=55433; db=esdms_dev ;;
-  *) echo "usage: $0 <test|dev> <init|start|stop|status|url>" >&2; exit 2 ;;
+  restore) port=55434; db=esdms_restore ;;
+  *) echo "usage: $0 <test|dev|restore> <init|start|stop|status|url>" >&2; exit 2 ;;
 esac
 root=${ESDMS_PG_ROOT:-$HOME/.esdms-pg}/$name
 data=$root/data
