@@ -37,12 +37,18 @@ const SAFE_PATH = /^\/(?!\/)[A-Za-z0-9/_\-?=&.%]*$/;
 
 // What a user may see for a stored notification: registry text, never the
 // raw payload.
-export function present(row) {
+// `viewer` (optional): a notice whose event declares `access` is shown in
+// full only while the reader still holds one of those permissions. Someone
+// who lost access keeps the history entry, but only its generic title.
+export function present(row, viewer = null) {
   const def = definitionOf(row.event_type);
   let summary = null;
   let link = null;
-  try { summary = def?.describe ? def.describe(row.payload ?? {}) : null; } catch { summary = null; }
-  try { link = def?.link ? def.link(row) : null; } catch { link = null; }
+  const restricted = Boolean(viewer && def?.access && !def.access.some((code) => viewer.permissions.has(code)));
+  if (!restricted) {
+    try { summary = def?.describe ? def.describe(row.payload ?? {}) : null; } catch { summary = null; }
+    try { link = def?.link ? def.link(row) : null; } catch { link = null; }
+  }
   return {
     title: def?.title ?? "Notification",
     summary: typeof summary === "string" ? summary.slice(0, 160) : null,
@@ -51,6 +57,7 @@ export function present(row) {
     priority: def?.priority ?? "NORMAL",
     mandatory: Boolean(def?.mandatory),
     link: typeof link === "string" && SAFE_PATH.test(link) ? link : null,
+    restricted,
   };
 }
 

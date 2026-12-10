@@ -115,6 +115,45 @@ test("gate pass: submission notifies approvers, rejection the requester; reading
   assert.equal((await call(tokens.teamLead, "GET", "/notifications?pageSize=500")).status, 400);
 });
 
+test("recipients: only people who can still open a gate pass are told; lost access hides details but keeps history", async () => {
+  const deny = (code) => pool.query(`INSERT INTO user_permission_overrides (user_id, permission_id, effect, granted_by_user_id, reason)
+    SELECT $1, id, 'DENY', $2, 'phase 7 review' FROM permissions WHERE code = $3`, [users.teamLead, users.ceo, code]);
+  const undeny = () => pool.query("DELETE FROM user_permission_overrides WHERE user_id = $1 AND reason = 'phase 7 review'", [users.teamLead]);
+  const kept = await submittedGatePass();
+  ok(await call(tokens.manager, "POST", `/gate-passes/${kept}/approve`));
+  assert.equal((await inApp(users.teamLead, "GATE_PASS_APPROVED", kept)).length, 1, "requester with access is told");
+
+  const id = await submittedGatePass();
+  await deny("gate_pass.view_own");
+  try {
+    ok(await call(tokens.manager, "POST", `/gate-passes/${id}/reject`, { reason: "Synthetic" }));
+    assert.equal((await inApp(users.teamLead, "GATE_PASS_REJECTED", id)).length, 0, "a requester who lost access isn't told");
+    const shown = (await call(tokens.teamLead, "GET", "/notifications?pageSize=50")).body.data.find((x) => x.entityId === kept && x.eventType === "GATE_PASS_APPROVED");
+    assert.ok(shown, "history is kept");
+    assert.equal(shown.restricted, true);
+    assert.equal(shown.summary, null);
+    assert.equal(shown.link, null);
+    assert.equal(shown.title, "Gate pass approved");
+  } finally {
+    await undeny();
+  }
+  const back = (await call(tokens.teamLead, "GET", "/notifications?pageSize=50")).body.data.find((x) => x.entityId === kept && x.eventType === "GATE_PASS_APPROVED");
+  assert.ok(back.link && back.summary && !back.restricted, "details return with access");
+
+  // Overdue job: the requester who lost access isn't reminded either.
+  const gp = await submittedGatePass({ expectedReturnDate: addDays(today, 1) });
+  ok(await call(tokens.manager, "POST", `/gate-passes/${gp}/approve`));
+  await pool.query("UPDATE gate_passes SET status = 'VEHICLE_OUTSIDE', departure_at = now(), departure_odometer = 1, departure_by_user_id = $3, expected_return_date = $2 WHERE id = $1", [gp, addDays(today, -2), users.guard]);
+  await deny("gate_pass.view_own");
+  try {
+    await runJob("gate_pass.overdue-returns", { trigger: "TEST" });
+    assert.equal((await inApp(users.teamLead, "GATE_PASS_RETURN_OVERDUE", gp)).length, 0);
+    assert.equal((await inApp(users.siteManager, "GATE_PASS_RETURN_OVERDUE", gp)).length, 1, "approvers who can view are reminded");
+  } finally {
+    await undeny();
+  }
+});
+
 test("notification center: role notices stay at their site; disabled modules hide links", async () => {
   const id = await submittedGatePass();
   ok(await call(tokens.manager, "POST", `/gate-passes/${id}/approve`));

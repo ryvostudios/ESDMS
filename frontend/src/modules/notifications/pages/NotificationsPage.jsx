@@ -79,6 +79,7 @@ export function NotificationsPage() {
                     {n.summary && <p className={styles.meta}>{n.summary}</p>}
                     <p className={styles.meta}>{n.categoryLabel} · {formatDateTime(n.createdAt)}{n.priority === "HIGH" && <> · <span className={`${styles.badge} ${styles.high}`}>Important</span></>}</p>
                     {!n.available && <p className={styles.meta}>This module is currently unavailable.</p>}
+                    {n.restricted && <p className={styles.meta}>Details hidden: you no longer have access to this record.</p>}
                   </div>
                   <div className={styles.actions}>
                     {n.link && <Button variant="secondary" onClick={() => open(n)}>Open</Button>}

@@ -59,11 +59,11 @@ export async function list(user, query) {
   // and total can overcount; move the entity_type test into SQL if it matters.
   const moduleState = effectiveStates(states, user.siteId);
   const data = rows.map((row) => {
-    const p = present(row);
+    const p = present(row, user);
     const available = !p.module || !UNAVAILABLE.has(moduleState[p.module]);
     return { id: row.id, eventType: row.event_type, entityType: row.entity_type, entityId: row.entity_id, createdAt: row.created_at, read: row.read,
       title: p.title, summary: p.summary, category: p.category, categoryLabel: CATEGORIES[p.category] ?? "System", priority: p.priority,
-      link: available ? p.link : null, available };
+      link: available ? p.link : null, available, restricted: p.restricted };
   }).filter((x) => !f.category || x.category === f.category);
   return { data, meta: { page: f.page, pageSize: f.pageSize, total, unread, categories: CATEGORIES } };
 }
