@@ -1,3 +1,5 @@
+import { notifyUsers } from "../../shared/notifications/notify.js";
+import { resolveEligibleRecipients } from "../../shared/notifications/recipient-resolver.js";
 import crypto from "node:crypto";
 import { withTransaction } from "../../shared/db/with-transaction.js";
 import { storageService } from "../../shared/storage/storage-service.js";
@@ -210,6 +212,22 @@ async function runTransition(actor, id, transitionName, extra = {}) {
       newStatus: definition.to,
       metadata: extra.reason ? { reason: extra.reason } : undefined,
     });
+
+    // V2 Phase 6: approvers learn of new requests; requesters of the decision.
+    // Same transaction as the transition; idempotent keys (both transitions
+    // happen at most once per pass). Number only — never the reason.
+    if (transitionName === "submit") {
+      const approvers = (await resolveEligibleRecipients({ capabilityCode: "gate_pass.approve", siteId: gatePass.site_id, executor: client }))
+        .filter((userId) => userId !== actor.id);
+      await notifyUsers(client, approvers, { eventType: "GATE_PASS_SUBMITTED", entityType: "GATE_PASS", entityId: id, siteId: gatePass.site_id,
+        payload: { gatePassNumber: gatePass.gate_pass_number }, key: `gp-submitted:${id}` });
+    } else if (transitionName === "approve") {
+      await notifyUsers(client, [gatePass.created_by_user_id].filter((u) => u !== actor.id), { eventType: "GATE_PASS_APPROVED", entityType: "GATE_PASS", entityId: id,
+        siteId: gatePass.site_id, payload: { gatePassNumber: gatePass.gate_pass_number }, key: `gp-approved:${id}` });
+    } else if (transitionName === "reject") {
+      await notifyUsers(client, [gatePass.created_by_user_id], { eventType: "GATE_PASS_REJECTED", entityType: "GATE_PASS", entityId: id, siteId: gatePass.site_id,
+        payload: { gatePassNumber: gatePass.gate_pass_number }, key: `gp-rejected:${id}` });
+    }
 
     if (transitionName === "approve") {
       await enqueue(client, [

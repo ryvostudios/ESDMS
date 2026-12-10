@@ -40,11 +40,6 @@ export default Object.freeze({
     ],
   },
   // Phase 6 Action Center registration (not rendered yet).
-  actions: [
-    { id: "leave.review-queue", label: "Leave and rotation requests awaiting review", permission: "leave.review" },
-    { id: "leave.transferred", label: "Requests transferred to you", permission: "leave.review_transferred" },
-    { id: "leave.respond", label: "Questions waiting for your answer", permission: "leave.self.respond" },
-  ],
   outstandingWork: {
     label: "leave or rotation requests awaiting a decision",
     sql: "SELECT count(*)::int AS n FROM leave_requests lr JOIN employees e ON e.id = lr.employee_id WHERE lr.status IN ('SUBMITTED','INFO_REQUESTED','CANCELLATION_REQUESTED') AND ($1::uuid IS NULL OR e.primary_site_id = $1)",

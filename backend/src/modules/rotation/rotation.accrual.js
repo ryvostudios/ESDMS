@@ -149,17 +149,3 @@ export async function lastAccrualRun(executor = pool) {
   const { rows } = await executor.query("SELECT updated_at, cardinality(pending_subjects) AS pending FROM module_event_cursors WHERE consumer = $1", [CONSUMER]);
   return rows[0] ?? null;
 }
-
-export function startRotationJobs(intervalMs = 5 * 60_000) {
-  const run = async () => {
-    try {
-      const result = await runAccrual();
-      if (!result.skipped) await remindExpiring("ROTATION", currentDateInAppTimezone());
-    } catch (error) {
-      logServerError(error, undefined, { operation: "rotation.accrual" });
-    }
-  };
-  const timer = setInterval(run, intervalMs);
-  timer.unref?.();
-  return () => clearInterval(timer);
-}

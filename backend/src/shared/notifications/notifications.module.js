@@ -10,9 +10,11 @@ export default Object.freeze({
   dependsOn: [],
   siteScoped: false,
   apiPrefixes: [
-    "/notifications"
+    "/notifications",
+    "/actions",
+    "/announcements"
   ],
-  permissionPrefixes: [],
+  permissionPrefixes: ["notifications.", "announcements."],
   navigation: [],
   configuration: [],
   reports: [],
@@ -20,6 +22,7 @@ export default Object.freeze({
     entityTypes: []
   },
   dashboard: [
-    { id: "notifications.recent", title: "Recent notifications", scopes: ["self"], optional: true },
+    { id: "notifications.announcements", priority: 1, title: "Announcements", scopes: ["self"], optional: true, drillDown: "/announcements" },
+    { id: "notifications.recent", title: "Recent notifications", scopes: ["self"], optional: true, drillDown: "/notifications" },
   ],
 });

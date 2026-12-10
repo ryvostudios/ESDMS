@@ -96,7 +96,12 @@ const OPERATIONAL_TABLES_IN_DELETE_ORDER = [
   "it_authority_requests",
   "password_recovery_tokens",
   "procurement_audit_log",
+  "notification_reads",
   "notification_outbox",
+  "notification_preferences",
+  "push_subscriptions",
+  "job_runs",
+  "announcements",
   "user_permission_bundle_assignments",
   "user_permission_overrides",
 
@@ -126,7 +131,7 @@ const PRESERVED_TABLES = [
   "employee_custom_fields", "cms_settings", "module_states", "user_mfa",
   "attendance_policies", "attendance_statuses", "public_holidays",
   "rotation_policy_versions", "leave_type_versions", "entitlement_settings",
-  "dashboard_settings", "staffing_thresholds",
+  "dashboard_settings", "staffing_thresholds", "notification_defaults",
   "cloud_storage_active", "cloud_storage_connections",
 ];
 
@@ -326,6 +331,7 @@ async function main() {
     await client.query("UPDATE entitlement_settings SET updated_by_user_id=NULL WHERE updated_by_user_id<>$1",[originalCeo.id]);
     await client.query("UPDATE dashboard_settings SET updated_by_user_id=NULL WHERE updated_by_user_id<>$1",[originalCeo.id]);
     await client.query("UPDATE staffing_thresholds SET updated_by_user_id=NULL WHERE updated_by_user_id<>$1",[originalCeo.id]);
+    await client.query("UPDATE notification_defaults SET updated_by_user_id=NULL WHERE updated_by_user_id<>$1",[originalCeo.id]);
 
     // All organization rows survive. The CEO identity and scope stay intact.
 

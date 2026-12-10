@@ -20,8 +20,8 @@ after(async()=>{
 test('CMS areas require effective capabilities; HR and explicitly authorized UM/manager stay bounded',async()=>{
   assert.equal((await call(null,'GET','/cms')).status,401);
   for(const path of ['/cms','/cms/permissions','/cms/audit','/cms/system','/cms/settings/content','/cms/sites','/cms/integrations']) assert.equal((await call(tokens.employee,'GET',path)).status,403,path);
-  // 15 since V2 Phase 5 added the Dashboards area (dashboard.configure).
-  const ceo=await call(tokens.ceo,'GET','/cms');assert.equal(ceo.status,200);assert.equal(ceo.body.data.length,15);
+  // 16 since V2 Phase 6 added Notification Management (notifications.manage).
+  const ceo=await call(tokens.ceo,'GET','/cms');assert.equal(ceo.status,200);assert.equal(ceo.body.data.length,16);
   const hr=await call(tokens.hr,'GET','/cms');assert.equal(hr.status,200);assert.ok(hr.body.data.some(a=>a.id==='organization'));assert.ok(hr.body.data.every(a=>['organization','users','roles','it-authority','workforce'].includes(a.id)));
   for(const token of [tokens.hr,tokens.um,tokens.manager]) assert.equal((await call(token,'GET','/cms/settings/content')).status,403);
   for(const id of [users.upperManagement,users.siteManager])assert.equal((await grant(id,'cms.permissions.view')).status,200);
@@ -94,7 +94,7 @@ test('audit projection retains historical site, paginates deterministically and 
 test('system and integration status only expose fixed safe projections, no credential endpoints',async()=>{
   const system=await call(tokens.ceo,'GET','/cms/system');assert.equal(system.status,200,JSON.stringify(system.body));
   assert.deepEqual(Object.keys(system.body.data).sort(),['backendRevision','environment','expectedMigration','latestMigration','expectedProvisioning','actualProvisioning','ready','schemaCompatible','authServingHealthy','runtimeAccessHealthy','runtimeProvisioningCompatible'].sort());
-  assert.equal(system.body.data.expectedMigration,'1787446000000_dashboards-and-insights');
+  assert.equal(system.body.data.expectedMigration,'1787447000000_notifications-actions-announcements');
   const integrations=await call(tokens.ceo,'GET','/cms/integrations');assert.equal(integrations.status,200);
   assert.ok(integrations.body.data.filter(i=>['Dropbox','Google Drive','Attendance'].includes(i.name)).every(i=>i.state==='not_configured'));
   assert.equal((await call(tokens.ceo,'POST','/cms/integrations',{token:'not accepted'})).status,404);

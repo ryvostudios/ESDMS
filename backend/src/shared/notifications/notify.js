@@ -1,9 +1,10 @@
 import { enqueue } from "./outbox.repository.js";
 import { resolveEligibleRecipients } from "./recipient-resolver.js";
 
-// Module notifications go through the shared durable outbox (IN_APP).
-// Idempotency keys make every notice safe to re-send on retry: the outbox
-// ignores a duplicate key.
+// The entry point modules use to notify specific users or a capability.
+// Recipients are decided by the producing module; enqueue() then applies
+// preferences and push fan-out for every producer (delivery-policy.js).
+// Idempotency keys make every notice safe to re-send.
 export async function notifyUsers(client, userIds, { eventType, entityType, entityId, siteId, payload, key }) {
   const unique = [...new Set(userIds.filter(Boolean))];
   if (!unique.length) return 0;

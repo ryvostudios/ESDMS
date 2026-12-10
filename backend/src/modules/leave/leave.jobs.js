@@ -43,10 +43,3 @@ export async function runLeaveReminders(today = currentDateInAppTimezone()) {
   }
   return { expiring, upcoming, returning };
 }
-
-export function startLeaveJobs(intervalMs = 60 * 60_000) {
-  const run = () => runLeaveReminders().catch((error) => logServerError(error, undefined, { operation: "leave.reminders" }));
-  const timer = setInterval(run, intervalMs);
-  timer.unref?.();
-  return () => clearInterval(timer);
-}

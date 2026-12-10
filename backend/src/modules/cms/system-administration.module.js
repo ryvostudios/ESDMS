@@ -40,7 +40,7 @@ export default Object.freeze({
     entityTypes: []
   },
   dashboard: [
-    { id: "platform.attention", priority: 0, title: "Needs your attention", scopes: ["self", "site", "company"] },
+    { id: "platform.attention", priority: 0, title: "Needs your attention", scopes: ["self", "site", "company"], drillDown: "/actions" },
     { id: "platform.system", title: "System status", permissions: ["modules.view", "modules.manage", "dashboard.configure"], scopes: ["company"], optional: true,
       drillDown: "/cms/overview", quickActions: [{ label: "System Administration", to: "/cms/overview", permissions: ["modules.view", "modules.manage", "dashboard.configure"] }] },
   ],

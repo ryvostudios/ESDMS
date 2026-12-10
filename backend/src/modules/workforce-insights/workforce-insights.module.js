@@ -32,5 +32,4 @@ export default Object.freeze({
     { id: "workforce_insights.calendar", title: "Who's away", permissions: ["workforce_insights.calendar"], scopes: ["site", "company"], optional: true,
       drillDown: "/workforce/calendar", quickActions: [{ label: "Workforce calendar", to: "/workforce/calendar" }] },
   ],
-  actions: [{ id: "workforce_insights.setup", label: "Employees with incomplete workforce setup", permission: "workforce_insights.setup" }],
 });

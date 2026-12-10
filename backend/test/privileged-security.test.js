@@ -42,13 +42,17 @@ async function makeUser(email, roleName) {
   )).rows[0].id;
 }
 
+const enrollmentCodes = {};
 async function enroll(cookie, who) {
   const started = await call(cookie, "POST", "/security/mfa/enroll");
   assert.equal(started.status, 200, JSON.stringify(started.body));
   assert.match(started.body.data.otpauthUri, /^otpauth:\/\/totp\/ESDMS/);
   assert.match(started.body.data.qrDataUrl, /^data:image\/png;base64,/);
   secrets[who] = base32Decode(started.body.data.secret);
-  const confirmed = await call(cookie, "POST", "/security/mfa/confirm", { code: codeFor(who) });
+  // Kept so the replay test resends this exact code; recomputing it later
+  // could cross a 30 s step and yield a new, legitimately valid code.
+  enrollmentCodes[who] = codeFor(who);
+  const confirmed = await call(cookie, "POST", "/security/mfa/confirm", { code: enrollmentCodes[who] });
   assert.equal(confirmed.status, 200, JSON.stringify(confirmed.body));
   return confirmed.body.data.recoveryCodes;
 }
@@ -97,7 +101,7 @@ test("enrollment, MFA sign-in, replay prevention and single-use recovery codes",
   assert.equal(first.cookie, null, "no session before the second factor");
   const mfa = (code) => call(null, "POST", "/auth/login/mfa", { challenge: first.body.data.challenge, code });
   assert.equal((await mfa("000000")).status, 401);
-  assert.equal((await mfa(codeFor("target"))).status, 401, "the code used to confirm enrollment can't be replayed");
+  assert.equal((await mfa(enrollmentCodes.target)).status, 401, "the code used to confirm enrollment can't be replayed");
   const ok = await mfa(codeFor("target", 1));
   assert.equal(ok.status, 200);
   assert.equal(ok.body.data.user.id, users.target);

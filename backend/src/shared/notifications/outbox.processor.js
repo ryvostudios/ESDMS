@@ -5,6 +5,7 @@ import { claimBatch, markDelivered, markFailed, reconcileStaleExternalDeliveries
 import { logServerError } from "../logging/safe-logger.js";
 import { AppError } from "../errors/app-error.js";
 import { pausedEntityTypes } from "../modules/module-gate.js";
+import { deliverPush } from "./push.service.js";
 
 const MAX_PERSISTED_FAILURE_LENGTH = 300;
 
@@ -128,9 +129,18 @@ async function processSystemOnce() {
 // already committed. A simple poll interval is enough for this demo's
 // traffic volume; a real job queue is the upgrade path if throughput ever
 // requires it.
+// Browser push (V2 Phase 6). Treated as an internal, reclaimable channel: a
+// rare duplicate push after a crash is harmless (generic text, same link),
+// unlike a duplicate WhatsApp document. Jobs older than 24 h are VOID, so a
+// module re-enabled later never sends stale pushes.
+async function processPushOnce() {
+  await drain("PUSH", (item) => deliverPush(item));
+}
+
 async function processOnce() {
   await processSystemOnce();
   await processWhatsAppOnce();
+  await processPushOnce();
 }
 
 // A run already in flight (own tick still draining, or the initial

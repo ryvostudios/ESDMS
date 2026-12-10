@@ -29,7 +29,6 @@ export default Object.freeze({
     events: ["ROTATION_ENTITLEMENT_EARNED", "ENTITLEMENT_EXPIRING", "ENTITLEMENT_ADJUSTED"],
   },
   // Phase 6 Action Center registration (not rendered yet).
-  actions: [{ id: "rotation.reconciliation", label: "Rotation balances needing reconciliation", permission: "rotation.adjust" }],
   dashboard: [
     { id: "rotation.my-rotation", title: "My rotation", permissions: ["rotation.self.view"], requiresEmployee: true, scopes: ["self"],
       drillDown: "/workforce/me?tab=Rotation" },

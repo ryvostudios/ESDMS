@@ -32,12 +32,3 @@ export async function remindMissingSubmissions(date = addDays(today(), -1)) {
   }
   return reminded;
 }
-
-// Best-effort periodic check. Idempotent, so restarts and multiple instances
-// can't duplicate reminders; a missed run is caught up on the next one.
-export function startAttendanceJobs(intervalMs = 15 * 60_000) {
-  const run = () => remindMissingSubmissions().catch((error) => logServerError(error, undefined, { operation: "attendance.reminders" }));
-  const timer = setInterval(run, intervalMs);
-  timer.unref();
-  return () => clearInterval(timer);
-}

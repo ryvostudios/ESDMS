@@ -6,7 +6,7 @@ import pool from "../src/config/database.js";
 import { startTestServer, seedUsers, TEST_PASSWORD } from "./setup.js";
 import { authHeader, apiRequest } from "./gate-pass-helpers.js";
 import { addDays } from "../src/shared/entitlements/ledger.js";
-import { REGISTERED } from "../src/shared/dashboard/attention.js";
+import { PROVIDERS } from "../src/shared/actions/registry.js";
 import { currentDateInAppTimezone } from "../src/shared/time/app-timezone.js";
 import { isConfidentialDataPermission } from "../src/modules/users/users.authorization.js";
 
@@ -239,15 +239,15 @@ test("personalization: only optional widgets can be hidden; preferences never gr
 test("attention: counts follow permissions and module state; one failing counter doesn't break the rest", async () => {
   const pending = await absence("self", "LEAVE", D(20), D(20), "INFO_REQUESTED");
   assert.ok((await call(tokens.self, "GET", "/dashboard/attention")).body.data.some((a) => a.id === "leave.respond" && a.count === 1));
-  const failing = { id: "test.failing", module: "leave", label: "Broken", to: "/", permissions: [], count: async () => { throw new Error("synthetic failure"); } };
-  REGISTERED.push(failing);
+  const failing = { id: "test.failing", module: "leave", label: "Broken", permissions: [], list: async () => { throw new Error("synthetic failure"); } };
+  PROVIDERS.push(failing);
   try {
     const r = await call(tokens.self, "GET", "/dashboard/attention");
     ok(r);
     assert.ok(r.body.data.some((a) => a.id === "test.failing" && a.error));
     assert.ok(r.body.data.some((a) => a.id === "leave.respond"));
   } finally {
-    REGISTERED.splice(REGISTERED.indexOf(failing), 1);
+    PROVIDERS.splice(PROVIDERS.indexOf(failing), 1);
   }
   await pool.query("UPDATE leave_requests SET status = 'CANCELLED' WHERE id = $1", [pending]);
 });
