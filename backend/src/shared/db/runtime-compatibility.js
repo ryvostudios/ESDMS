@@ -55,6 +55,7 @@ expected_critical_privileges(table_name, privilege_type) AS (
     ('notification_preferences', 'SELECT'), ('notification_preferences', 'INSERT'), ('notification_preferences', 'UPDATE'),
     ('notification_defaults', 'SELECT'), ('notification_defaults', 'INSERT'), ('notification_defaults', 'UPDATE'),
     ('notification_template_versions', 'SELECT'), ('notification_template_versions', 'INSERT'),
+    ('help_article_versions', 'SELECT'), ('help_article_versions', 'INSERT'),
     ('push_subscriptions', 'SELECT'), ('push_subscriptions', 'INSERT'), ('push_subscriptions', 'UPDATE'),
     ('job_runs', 'SELECT'), ('job_runs', 'INSERT'), ('job_runs', 'UPDATE'),
     ('announcements', 'SELECT'), ('announcements', 'INSERT'), ('announcements', 'UPDATE'),

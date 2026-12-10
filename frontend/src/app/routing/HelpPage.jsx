@@ -1,7 +1,11 @@
+import { useEffect, useState } from "react";
 import { PageHeader } from "../../shared/components/PageHeader.jsx";
+import { Button } from "../../shared/components/Button.jsx";
+import { Input } from "../../shared/components/FormField.jsx";
 import { InstallButton, InstallInstructions } from "../../shared/pwa/InstallButton.jsx";
 import { detectPlatform, usePwaState } from "../../shared/pwa/pwa-state.js";
 import { usePublicContent } from "../../modules/cms/public-content.js";
+import { helpApi } from "../../modules/cms/help-api.js";
 import styles from "./HelpPage.module.css";
 
 export function HelpPage() {
@@ -33,6 +37,40 @@ export function HelpPage() {
           {content["support.help"] || "Contact your site administrator or the IT department for help with your account."}
         </p>
       </section>
+      <HelpArticles />
     </>
+  );
+}
+
+function HelpArticles() {
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("");
+  const [articles, setArticles] = useState(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    helpApi.published(filter).then(({ data }) => {
+      if (active) { setArticles(data); setError(""); }
+    }).catch((e) => { if (active) setError(e.message); });
+    return () => { active = false; };
+  }, [filter]);
+
+  return (
+    <section className={styles.card} aria-labelledby="help-articles">
+      <h2 id="help-articles" className={styles.heading}>Help articles</h2>
+      <form className={styles.search} onSubmit={(event) => { event.preventDefault(); setFilter(search.trim()); }}>
+        <Input aria-label="Search help articles" value={search} maxLength={80} onChange={(event) => setSearch(event.target.value)} />
+        <Button type="submit">Search</Button>
+      </form>
+      {error && <p role="alert">{error}</p>}
+      {!error && !articles && <p role="status">Loading articles…</p>}
+      {articles?.length === 0 && <p>{filter ? "No matching articles." : "No help articles have been published for you yet."}</p>}
+      {articles?.map(({ id, title, body }) => (
+        <details key={id} className={styles.article}>
+          <summary>{title}</summary>
+          <p className={styles.articleText}>{body}</p>
+        </details>
+      ))}
+    </section>
   );
 }

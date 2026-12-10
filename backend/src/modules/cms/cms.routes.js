@@ -15,6 +15,8 @@ import { requireStepUp } from '../../shared/authorization/require-step-up.js';
 import { requirePasswordChanged } from '../../shared/authorization/require-password-changed.js';
 import { getNavigation, getNavigationEditor, saveNavigation } from './navigation.service.js';
 import { getPalette, getThemeEditor, savePalette } from './theme.service.js';
+import { helpEditor, helpHistory, publishedHelp, saveHelp } from './help.service.js';
+import { validateUuidParam } from '../../shared/http/validate-uuid-param.js';
 const router = Router();
 const reply = fn => asyncHandler(async(req,res)=>{res.set('Cache-Control','no-store');res.json({success:true,data:await fn(req)});});
 // Only explicitly public plain-text content is returned, never configuration credentials.
@@ -42,6 +44,12 @@ router.get('/branding/app-icon/:size',asyncHandler(async(req,res)=>{
   res.type('image/png').send(buffer);
 }));
 router.use(authenticate);
+router.param('articleId', validateUuidParam('articleId'));
+router.get('/help/articles', requirePasswordChanged, reply(req=>publishedHelp(req.user,req.query)));
+router.get('/help/editor', requirePasswordChanged, requirePermission('cms.content.manage'), reply(req=>helpEditor(req.user,req.query)));
+router.get('/help/editor/:articleId', requirePasswordChanged, requirePermission('cms.content.manage'), reply(req=>helpHistory(req.user,req.params.articleId)));
+router.post('/help/editor', requirePasswordChanged, requirePermission('cms.content.manage'), requireStepUp(), reply(req=>saveHelp(req.user,null,req.body)));
+router.put('/help/editor/:articleId', requirePasswordChanged, requirePermission('cms.content.manage'), requireStepUp(), reply(req=>saveHelp(req.user,req.params.articleId,req.body)));
 router.get('/branding/palette/editor', requirePasswordChanged, requirePermission('cms.branding.manage'), reply(getThemeEditor));
 router.put('/branding/palette/editor', requirePasswordChanged, requirePermission('cms.branding.manage'), requireStepUp(), reply(req=>savePalette(req.user,req.body)));
 router.get('/navigation', requirePasswordChanged, reply(getNavigation));

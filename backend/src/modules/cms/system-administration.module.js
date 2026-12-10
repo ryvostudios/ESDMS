@@ -30,6 +30,7 @@ export default Object.freeze({
     "permissions",
     "branding",
     "content",
+    "help",
     "integrations",
     "audit",
     "system",

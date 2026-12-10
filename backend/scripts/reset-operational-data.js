@@ -141,7 +141,7 @@ const PRESERVED_TABLES = [
   "employee_custom_fields", "cms_settings", "module_states", "user_mfa",
   "attendance_policies", "attendance_statuses", "public_holidays",
   "rotation_policy_versions", "leave_type_versions", "entitlement_settings",
-  "dashboard_settings", "staffing_thresholds", "notification_defaults", "notification_template_versions",
+  "dashboard_settings", "staffing_thresholds", "notification_defaults", "notification_template_versions", "help_article_versions",
   "cloud_storage_active", "cloud_storage_connections",
 ];
 

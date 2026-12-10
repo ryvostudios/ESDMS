@@ -16,8 +16,8 @@ import { USER_PROFILE_QUERY } from "../users/user-profile.query.js";
 // relation in the range table at executor start, before a single row is read.
 const SERVING_PROBE_USER_ID = "00000000-0000-0000-0000-000000000000";
 
-export const EXPECTED_MIGRATION = "1787453000000_notification-templates";
-export const EXPECTED_MIGRATION_COUNT = 64;
+export const EXPECTED_MIGRATION = "1787454000000_help-content";
+export const EXPECTED_MIGRATION_COUNT = 65;
 
 // Readiness answers ONE question: can this instance actually serve traffic
 // right now, as the role it is actually connected as.
@@ -157,6 +157,7 @@ const SCHEMA_STATE_SQL = `
     EXISTS (SELECT 1 FROM cms_settings WHERE key='company.app_icon' AND category='branding') AS cms_app_icon_present,
     EXISTS (SELECT 1 FROM cms_settings WHERE key='navigation.primary' AND category='content') AS cms_navigation_present,
     EXISTS (SELECT 1 FROM cms_settings WHERE key='theme.palette' AND category='branding') AS cms_theme_present,
+    to_regclass('public.help_article_versions') IS NOT NULL AS cms_help_present,
     to_regclass('public.module_states') IS NOT NULL AS module_states_present,
     to_regclass('public.it_authority_requests') IS NOT NULL AS it_authority_requests_present,
     (to_regclass('public.user_mfa') IS NOT NULL AND to_regclass('public.password_recovery_tokens') IS NOT NULL) AS privileged_security_present,
@@ -239,6 +240,7 @@ const REQUIRED_SCHEMA_OBJECTS = [
   ["cms_app_icon_present", "CMS application icon setting"],
   ["cms_navigation_present", "CMS navigation setting"],
   ["cms_theme_present", "CMS company palette setting"],
+  ["cms_help_present", "CMS help article versions"],
   ["module_states_present", "table module_states"],
   ["it_authority_requests_present", "table it_authority_requests"],
   ["privileged_security_present", "tables user_mfa and password_recovery_tokens"],

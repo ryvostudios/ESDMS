@@ -20,8 +20,8 @@ after(async()=>{
 test('CMS areas require effective capabilities; HR and explicitly authorized UM/manager stay bounded',async()=>{
   assert.equal((await call(null,'GET','/cms')).status,401);
   for(const path of ['/cms','/cms/permissions','/cms/audit','/cms/system','/cms/settings/content','/cms/sites','/cms/integrations']) assert.equal((await call(tokens.employee,'GET',path)).status,403,path);
-  // 17 since V2 Phase 8 added Backup & Recovery (backup.view).
-  const ceo=await call(tokens.ceo,'GET','/cms');assert.equal(ceo.status,200);assert.equal(ceo.body.data.length,17);
+  // 18 after Phase 9 adds Help Content using the existing content capability.
+  const ceo=await call(tokens.ceo,'GET','/cms');assert.equal(ceo.status,200);assert.equal(ceo.body.data.length,18);
   const hr=await call(tokens.hr,'GET','/cms');assert.equal(hr.status,200);assert.ok(hr.body.data.some(a=>a.id==='organization'));assert.ok(hr.body.data.every(a=>['organization','users','roles','it-authority','workforce'].includes(a.id)));
   for(const token of [tokens.hr,tokens.um,tokens.manager]) assert.equal((await call(token,'GET','/cms/settings/content')).status,403);
   for(const id of [users.upperManagement,users.siteManager])assert.equal((await grant(id,'cms.permissions.view')).status,200);
@@ -64,6 +64,42 @@ test('company palette takes only supported accessible colors with revisioned aud
   assert.equal((await call(stepped, 'GET', endpoint)).body.data.history[0].revision, revision + 1);
   assert.equal((await call(stepped, 'PUT', endpoint, { revision: revision + 1, value: null })).status, 200);
   assert.equal((await call(null, 'GET', '/cms/branding/palette')).body.data, null);
+});
+test('help publishes explicit revisions and enforces audiences and module availability', async () => {
+  const endpoint = '/cms/help/editor';
+  const content = { title: 'Synthetic attendance guide', body: 'Review the attendance sheet.\nCheck the dates.', moduleId: 'attendance', audience: 'HR' };
+  const published = (token) => call(token, 'GET', '/cms/help/articles?search=Synthetic%20attendance');
+  const stepped = await withStepUp(server.baseUrl, tokens.ceo);
+  assert.equal((await call(tokens.employee, 'GET', endpoint)).status, 403);
+  assert.equal((await published(null)).status, 401);
+  assert.equal((await call(tokens.ceo, 'POST', endpoint, content)).status, 403);
+  assert.equal((await call(stepped, 'POST', endpoint, { ...content, body: '<iframe>unsafe</iframe>' })).status, 400);
+  assert.equal((await call(stepped, 'POST', endpoint, { ...content, moduleId: 'maintenance' })).status, 400);
+  const created = await call(stepped, 'POST', endpoint, content);
+  assert.equal(created.status, 200, JSON.stringify(created.body));
+  const { id } = created.body.data;
+  const path = `${endpoint}/${id}`;
+  assert.deepEqual((await published(tokens.hr)).body.data, []);
+  const live = await call(stepped, 'PUT', path, { revision: 1, state: 'PUBLISHED', content });
+  assert.equal(live.status, 200, JSON.stringify(live.body));
+  assert.equal((await published(tokens.hr)).body.data[0].body, content.body);
+  assert.deepEqual((await published(tokens.employee)).body.data, []);
+  assert.equal((await call(tokens.employee, 'GET', path)).status, 403);
+  assert.equal((await call(stepped, 'PUT', path, { revision: 1, state: 'ARCHIVED', content })).status, 409);
+
+  const draft = { ...content, audience: 'ALL', body: 'Unpublished details.' };
+  assert.equal((await call(stepped, 'PUT', path, { revision: 2, state: 'DRAFT', content: draft })).status, 200);
+  assert.equal((await published(tokens.hr)).body.data[0].body, content.body);
+  assert.deepEqual((await published(tokens.employee)).body.data, []);
+  await pool.query("INSERT INTO module_states(module_id, site_id, state, reason) VALUES ('attendance', NULL, 'MAINTENANCE','synthetic')");
+  try { assert.deepEqual((await published(tokens.hr)).body.data, []); }
+  finally { await pool.query("DELETE FROM module_states WHERE module_id = 'attendance'"); }
+
+  assert.equal((await call(stepped, 'PUT', path, { revision: 3, state: 'ARCHIVED', content })).status, 200);
+  assert.deepEqual((await published(tokens.hr)).body.data, []);
+  assert.deepEqual((await call(stepped, 'GET', path)).body.data.map(({ revision }) => revision), [4, 3, 2, 1]);
+  const audit = await pool.query("SELECT count(*)::int n FROM governance_audit_log WHERE metadata ->> 'articleId' = $1", [id]);
+  assert.equal(audit.rows[0].n, 4);
 });
 test('navigation settings only edit supported presentation and have revisioned audited writes', async () => {
   const endpoint = '/cms/navigation/editor';
@@ -155,7 +191,7 @@ test('audit projection retains historical site, paginates deterministically and 
 test('system and integration status only expose fixed safe projections, no credential endpoints',async()=>{
   const system=await call(tokens.ceo,'GET','/cms/system');assert.equal(system.status,200,JSON.stringify(system.body));
   assert.deepEqual(Object.keys(system.body.data).sort(),['backendRevision','environment','expectedMigration','latestMigration','expectedProvisioning','actualProvisioning','ready','schemaCompatible','authServingHealthy','runtimeAccessHealthy','runtimeProvisioningCompatible'].sort());
-  assert.equal(system.body.data.expectedMigration,'1787453000000_notification-templates');
+  assert.equal(system.body.data.expectedMigration,'1787454000000_help-content');
   const integrations=await call(tokens.ceo,'GET','/cms/integrations');assert.equal(integrations.status,200);
   assert.ok(integrations.body.data.filter(i=>['Dropbox','Google Drive','Attendance'].includes(i.name)).every(i=>i.state==='not_configured'));
   assert.equal((await call(tokens.ceo,'POST','/cms/integrations',{token:'not accepted'})).status,404);

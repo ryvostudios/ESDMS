@@ -99,6 +99,20 @@ Only trusted registered destinations are configurable, and navigation has
 no effect on API authorization. Revision history includes the actor and time.
 The governance event records the exact settings before and after each save.
 
+### Help articles
+
+Use System Administration → Help Content to write plain-text articles,
+preview them, save drafts, publish, archive and inspect their version history.
+Publishing an updated draft replaces the public article. Saving a draft leaves
+the last published version available. You can copy an earlier version into a
+draft before republishing it.
+
+Each article can apply to all signed-in users, linked employees, HR capability
+holders or IT capability holders. Module-specific articles are visible when
+the module is enabled or read-only for the viewer's site. Users can search
+published articles from Help. Editing requires `cms.content.manage` and
+step-up on writes. Every state change records the article ID and revision.
+
 
 Permission codes and enforcement remain application-controlled. The existing
 `permissions` table now holds display name, category and help text alongside its
