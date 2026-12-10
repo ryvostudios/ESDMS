@@ -166,6 +166,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
   public.vehicles
 TO esdms_runtime;
 
+GRANT SELECT, INSERT ON TABLE public.notification_template_versions TO esdms_runtime;
 GRANT SELECT, UPDATE ON TABLE public.cms_settings, public.cloud_storage_connections, public.cloud_storage_active TO esdms_runtime;
 -- Module lifecycle rows are updated in place on re-enable, never deleted.
 GRANT SELECT, INSERT, UPDATE ON TABLE public.cloud_storage_objects, public.module_states, public.it_authority_requests, public.password_recovery_tokens, public.attendance_policies, public.attendance_statuses, public.attendance_eligibility, public.public_holidays, public.attendance_sessions, public.attendance_records, public.attendance_correction_requests, public.attendance_correction_attachments, public.attendance_amendments, public.attendance_events, public.rotation_policy_versions, public.rotation_enrollments, public.leave_type_versions, public.entitlement_adjustments, public.entitlement_lots, public.entitlement_allocations, public.leave_request_messages, public.leave_request_attachments, public.module_event_cursors, public.entitlement_settings, public.dashboard_preferences, public.dashboard_settings, public.staffing_thresholds, public.notification_reads, public.notification_preferences, public.notification_defaults, public.push_subscriptions, public.job_runs, public.announcements, public.report_exports, public.report_saved_configs, public.job_schedules, public.scheduler_nonces, public.backup_settings, public.backup_destinations, public.backup_runs, public.backup_uploads TO esdms_runtime;
@@ -341,6 +342,7 @@ ALTER TABLE public.staffing_thresholds ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.notification_reads ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.notification_preferences ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.notification_defaults ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.notification_template_versions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.push_subscriptions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.job_runs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.announcements ENABLE ROW LEVEL SECURITY;
@@ -457,6 +459,7 @@ BEGIN
     'notification_reads',
     'notification_preferences',
     'notification_defaults',
+    'notification_template_versions',
     'push_subscriptions',
     'job_runs',
     'announcements',
@@ -703,6 +706,7 @@ expected_privileges(table_name, privilege_type) AS (
     ('notification_reads', 'SELECT'), ('notification_reads', 'INSERT'), ('notification_reads', 'UPDATE'),
     ('notification_preferences', 'SELECT'), ('notification_preferences', 'INSERT'), ('notification_preferences', 'UPDATE'),
     ('notification_defaults', 'SELECT'), ('notification_defaults', 'INSERT'), ('notification_defaults', 'UPDATE'),
+    ('notification_template_versions', 'SELECT'), ('notification_template_versions', 'INSERT'),
     ('push_subscriptions', 'SELECT'), ('push_subscriptions', 'INSERT'), ('push_subscriptions', 'UPDATE'),
     ('job_runs', 'SELECT'), ('job_runs', 'INSERT'), ('job_runs', 'UPDATE'),
     ('announcements', 'SELECT'), ('announcements', 'INSERT'), ('announcements', 'UPDATE'),

@@ -3,14 +3,14 @@ import { notificationsApi } from "../../core/api/notifications.js";
 import { Button } from "../../shared/components/Button.jsx";
 import { ErrorState, LoadingState } from "../../shared/components/StatePanel.jsx";
 import { formatDateTime } from "../../shared/utilities/datetime.js";
+import { NotificationTemplateEditor } from "./NotificationTemplateEditor.jsx";
 import styles from "../notifications/Notifications.module.css";
 
 const STATE = { CONFIGURED: "Configured", NOT_CONFIGURED: "Not configured", SIMULATED: "Simulated (nothing is sent)", NOT_AVAILABLE: "Not available" };
 const api = notificationsApi.admin;
 
 // Notification Management (notifications.manage). Metadata only: no
-// message content, recipients' numbers or provider secrets. Templates are
-// code-defined in this phase (docs/v2/NOTIFICATIONS.md).
+// actual messages, recipients' numbers or provider secrets.
 export function NotificationAdminPanel() {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
@@ -95,10 +95,11 @@ export function NotificationAdminPanel() {
 
       <section className={styles.card} aria-labelledby="nm-catalog">
         <h2 id="nm-catalog" className={styles.cardTitle}>Notification catalog</h2>
-        <p className={styles.meta}>Wording is defined with each module and can&apos;t be edited here yet. Planned: {Object.values(data.catalog.plannedCategories).join(", ")}.</p>
+        <p className={styles.meta}>Planned categories: {Object.values(data.catalog.plannedCategories).join(", ")}.</p>
         <div className={styles.tableWrap}><table className={styles.prefTable}><thead><tr><th scope="col">Notice</th><th scope="col">Module</th><th scope="col">Required</th></tr></thead>
           <tbody>{data.catalog.events.map((e) => <tr key={e.type}><td>{e.title}<br /><span className={styles.meta}>{e.type}</span></td><td>{e.module}</td><td>{e.mandatory ? "Yes" : ""}</td></tr>)}</tbody></table></div>
       </section>
+      <NotificationTemplateEditor events={data.catalog.events} />
     </div>
   );
 }

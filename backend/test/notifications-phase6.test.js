@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import pool from "../src/config/database.js";
 import { startTestServer, seedUsers } from "./setup.js";
-import { authHeader, apiRequest, buildCreatePayload } from "./gate-pass-helpers.js";
+import { authHeader, apiRequest, buildCreatePayload, withStepUp } from "./gate-pass-helpers.js";
 import { withTransaction } from "../src/shared/db/with-transaction.js";
 import { notifyUsers } from "../src/shared/notifications/notify.js";
 import { CATEGORIES, EVENTS, present, pushText } from "../src/shared/notifications/registry.js";
@@ -83,6 +83,52 @@ test("registry: presentation shows whitelisted text only; push text is generic",
   const missing = (date) => present({ event_type: "ATTENDANCE_SUBMISSION_MISSING", payload: { date } }).link;
   assert.equal(missing("2026-12-04"), "/attendance?date=2026-12-04", "opens the missing day");
   assert.equal(missing("2026-12-04&x=//evil"), "/attendance", "anything else falls back");
+});
+
+test("notification wording is versioned, applies to new authorized in-app messages and preserves security defaults", async () => {
+  const type = "ATTENDANCE_CORRECTION_APPROVED";
+  const endpoint = `/notifications/admin/templates/${type}`;
+  const original = EVENTS.get(type).title;
+  const posted = async (payload) => {
+    const id = crypto.randomUUID();
+    await withTransaction((client) => notifyUsers(client, [users.employee], {
+      eventType: type, entityType: "ATTENDANCE_CORRECTION", entityId: id, siteId: users.mainSite,
+      payload: { reason: "synthetic confidential field", ...payload }, key: `wording:${id}`,
+    }));
+    return id;
+  };
+  const older = await posted({ date: "2026-10-05" });
+  const stepped = await withStepUp(server.baseUrl, tokens.ceo);
+  const template = { title: "{{event}} in {{category}}", summary: "Attendance date {{date}}" };
+  ok(await call(tokens.employee, "GET", endpoint), 403);
+  ok(await call(tokens.employee, "POST", `${endpoint}/preview`, template), 403);
+  ok(await call(tokens.ceo, "PUT", endpoint, { revision: 0, template }), 403);
+  const sample = await call(stepped, "POST", `${endpoint}/preview`, template);
+  ok(sample);
+  assert.match(sample.body.data.summary, /2026-10-15/);
+  for (const title of ["{{reason}}", "<img src=x>", "{{ event }}", "{{date.toString}}"]) {
+    ok(await call(stepped, "PUT", endpoint, { revision: 0, template: { title, summary: null } }), 400);
+  }
+  const required = "/notifications/admin/templates/SECURITY_MFA_RESET";
+  ok(await call(stepped, "PUT", required, { revision: 0, template }), 403);
+  ok(await call(stepped, "PUT", endpoint, { revision: 0, template }));
+  ok(await call(stepped, "PUT", endpoint, { revision: 0, template }), 409);
+  const newer = await posted({ date: "2026-10-07" });
+  const missing = await posted({});
+  ok(await call(stepped, "PUT", endpoint, { revision: 1, template: { title: null, summary: null } }));
+  const restored = await posted({ date: "2026-10-08" });
+  const feed = (await call(tokens.employee, "GET", "/notifications?category=ATTENDANCE&pageSize=50")).body.data;
+  const item = (id) => feed.find((notice) => notice.entityId === id);
+  assert.equal(item(older).title, original);
+  assert.equal(item(newer).title, `${original} in Attendance`);
+  assert.equal(item(newer).summary, "Attendance date 2026-10-07");
+  assert.equal(item(missing).summary, null);
+  assert.equal(item(restored).title, original);
+  assert.ok(!JSON.stringify(feed).includes("synthetic confidential field"));
+  assert.ok(!(await call(tokens.guard, "GET", "/notifications")).body.data.some((notice) => notice.entityId === newer));
+  const history = (await call(stepped, "GET", endpoint)).body.data.history;
+  assert.deepEqual(history.map(({ revision }) => revision), [2, 1]);
+  assert.equal(pushText({ event_type: type }).body, original);
 });
 
 test("gate pass: submission notifies approvers, rejection the requester; reading never changes the pass", async () => {

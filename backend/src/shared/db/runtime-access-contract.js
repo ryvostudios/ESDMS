@@ -123,6 +123,7 @@ export const RUNTIME_TABLE_PRIVILEGES = Object.freeze({
   staffing_thresholds: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
   notification_reads: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
   notification_preferences: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
+  notification_template_versions: Object.freeze(["SELECT", "INSERT"]),
   notification_defaults: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
   push_subscriptions: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
   job_runs: Object.freeze(["SELECT", "INSERT", "UPDATE"]),

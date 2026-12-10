@@ -205,6 +205,18 @@ Every literal event type produced for IN_APP is registered
 
 ## 9. Notification Management (`/cms/notifications`)
 
+Phase 9 adds **Notification wording** for registered optional in-app events.
+Administrators with `notifications.manage` can change the title and summary,
+preview using synthetic data, inspect recent revisions and restore defaults.
+Writes require step-up authentication. Each version is appended and audited.
+The version effective when a notification was created determines its wording.
+
+Available placeholders come from the event registry and include the default
+event title and category. Selected attendance events allow a validated date.
+A missing value falls back to the original field. Mandatory notices and
+lock-screen push text use the standard registry wording. Recipient filtering
+and the current record link rules apply before any custom wording is rendered.
+
 `notifications.manage` (CEO, IT Manager). Shows:
 
 - channel states: In-app Configured; Push Configured or Not configured;

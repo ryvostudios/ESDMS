@@ -16,8 +16,8 @@ import { USER_PROFILE_QUERY } from "../users/user-profile.query.js";
 // relation in the range table at executor start, before a single row is read.
 const SERVING_PROBE_USER_ID = "00000000-0000-0000-0000-000000000000";
 
-export const EXPECTED_MIGRATION = "1787452000000_company-theme";
-export const EXPECTED_MIGRATION_COUNT = 63;
+export const EXPECTED_MIGRATION = "1787453000000_notification-templates";
+export const EXPECTED_MIGRATION_COUNT = 64;
 
 // Readiness answers ONE question: can this instance actually serve traffic
 // right now, as the role it is actually connected as.
@@ -164,7 +164,8 @@ const SCHEMA_STATE_SQL = `
       AND to_regclass('public.attendance_correction_attachments') IS NOT NULL) AS attendance_present,
     (to_regclass('public.entitlement_lots') IS NOT NULL AND to_regclass('public.entitlement_allocations') IS NOT NULL AND to_regclass('public.leave_request_messages') IS NOT NULL) AS entitlements_present,
     (to_regclass('public.dashboard_preferences') IS NOT NULL AND to_regclass('public.staffing_thresholds') IS NOT NULL) AS dashboards_present,
-    (to_regclass('public.notification_reads') IS NOT NULL AND to_regclass('public.push_subscriptions') IS NOT NULL AND to_regclass('public.announcements') IS NOT NULL) AS notification_center_present,
+    (to_regclass('public.notification_reads') IS NOT NULL AND to_regclass('public.push_subscriptions') IS NOT NULL AND to_regclass('public.announcements') IS NOT NULL
+      AND to_regclass('public.notification_template_versions') IS NOT NULL) AS notification_center_present,
     (to_regclass('public.report_exports') IS NOT NULL AND to_regclass('public.report_saved_configs') IS NOT NULL) AS report_center_present,
     (to_regclass('public.backup_runs') IS NOT NULL AND to_regclass('public.job_schedules') IS NOT NULL AND to_regclass('public.backup_destinations') IS NOT NULL) AS backup_present,
     EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='roles' AND column_name='field_audience') AS role_field_audience_present,

@@ -24,6 +24,9 @@ export const notificationsApi = {
     defaults: () => apiClient.get("/notifications/admin/defaults"),
     saveDefaults: (items) => apiClient.put("/notifications/admin/defaults", { items }),
     jobs: () => apiClient.get("/notifications/admin/jobs"),
+    template: (type) => apiClient.get(`/notifications/admin/templates/${type}`),
+    previewTemplate: (type, body) => apiClient.post(`/notifications/admin/templates/${type}/preview`, body),
+    saveTemplate: (type, body) => apiClient.put(`/notifications/admin/templates/${type}`, body),
   },
 };
 export const actionsApi = {

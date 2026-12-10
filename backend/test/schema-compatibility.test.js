@@ -10,8 +10,8 @@ import { inspectSchemaCompatibility } from "../src/shared/db/schema-compatibilit
 // produce against a live server.
 
 const HEALTHY_SCHEMA = {
-  applied_count: 63,
-  latest_applied: "1787452000000_company-theme",
+  applied_count: 64,
+  latest_applied: "1787453000000_notification-templates",
   expected_applied: true,
   cloud_storage_columns_present: true,
   cms_columns_present: true,

@@ -1,12 +1,15 @@
 import { Router } from "express";
 import { authenticate } from "../../middleware/authenticate.js";
 import { requirePermission } from "../authorization/require-permission.js";
+import { requirePasswordChanged } from "../authorization/require-password-changed.js";
+import { requireStepUp } from "../authorization/require-step-up.js";
 import { asyncHandler } from "../http/async-handler.js";
 import { validateUuidParam } from "../http/validate-uuid-param.js";
 import * as admin from "./notification-admin.service.js";
 import * as center from "./notification-center.service.js";
 import * as prefs from "./preferences.service.js";
 import * as push from "./push.service.js";
+import * as templates from "./notification-templates.service.js";
 
 const reply = (fn) => asyncHandler(async (req, res) => {
   res.set("Cache-Control", "no-store");
@@ -34,6 +37,9 @@ router.post("/push/unsubscribe", reply((req) => push.revoke(req.user, { endpoint
 router.delete("/push/devices/:id", reply((req) => push.revoke(req.user, { id: req.params.id })));
 
 const manage = requirePermission("notifications.manage");
+router.get("/admin/templates/:type", requirePasswordChanged, manage, reply((req) => templates.templateEditor(req.user, req.params.type)));
+router.post("/admin/templates/:type/preview", requirePasswordChanged, manage, reply((req) => templates.previewTemplate(req.user, req.params.type, req.body)));
+router.put("/admin/templates/:type", requirePasswordChanged, manage, requireStepUp(), reply((req) => templates.saveTemplate(req.user, req.params.type, req.body)));
 router.get("/admin/catalog", manage, reply(() => admin.eventCatalog()));
 router.get("/admin/health", manage, reply(() => admin.health()));
 router.get("/admin/failures", manage, reply(() => admin.failures()));
