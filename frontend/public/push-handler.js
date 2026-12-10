@@ -2,9 +2,16 @@
    worker (vite.config.js workbox.importScripts). The payload carries only
    a generic title and an in-app path; nothing confidential reaches the
    lock screen. Clicks open only same-origin paths. */
+function readPushPayload(message) {
+  try {
+    return message?.json() ?? {};
+  } catch {
+    return {};
+  }
+}
+
 self.addEventListener("push", (event) => {
-  let data = {};
-  try { data = event.data ? event.data.json() : {}; } catch { data = {}; }
+  const data = readPushPayload(event.data);
   const url = typeof data.url === "string" && data.url.startsWith("/") && !data.url.startsWith("//") ? data.url : "/notifications";
   event.waitUntil(self.registration.showNotification(data.title || "E-Set DMS", {
     body: data.body || "You have a new notification", icon: "/icon-192.png", badge: "/icon-192.png", data: { url },

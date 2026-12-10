@@ -6,11 +6,20 @@ import pg from "pg";
 
 const { Client } = pg;
 const mode = process.env.ESDMS_TEST_DATABASE_MODE || "disposable";
-const sourceUrl = process.env.TEST_DATABASE_ADMIN_URL || process.env.DATABASE_URL;
 
 function parseSafeDatabaseUrl(raw) {
-  const url = new URL(raw);
-  const name = decodeURIComponent(url.pathname.replace(/^\//, ""));
+  if (!raw) throw new Error("A test database URL is required.");
+  let url;
+  let name;
+  try {
+    url = new URL(raw);
+    name = decodeURIComponent(url.pathname.slice(1));
+  } catch {
+    throw new Error("Refusing test database workflow: invalid database URL.");
+  }
+  if (!["postgresql:", "postgres:"].includes(url.protocol) || url.search || url.hash) {
+    throw new Error("Refusing test database workflow: use a PostgreSQL URL without query parameters or fragments.");
+  }
   if (!new Set(["localhost", "127.0.0.1", "[::1]"]).has(url.hostname)) {
     throw new Error("Refusing test database workflow: database host must be local.");
   }
@@ -60,8 +69,14 @@ async function assertDedicatedTestCluster(url) {
 }
 
 async function main() {
-  if (!sourceUrl) throw new Error("DATABASE_URL or TEST_DATABASE_ADMIN_URL is required.");
-  const source = parseSafeDatabaseUrl(sourceUrl);
+  if (mode !== "disposable" && mode !== "provided") {
+    throw new Error('Unknown ESDMS_TEST_DATABASE_MODE.');
+  }
+  // Provided mode runs tests against DATABASE_URL itself. An admin URL is
+  // only used when creating a disposable database on its own cluster.
+  const source = parseSafeDatabaseUrl(mode === "provided"
+    ? process.env.DATABASE_URL
+    : process.env.TEST_DATABASE_ADMIN_URL || process.env.DATABASE_URL);
   await assertDedicatedTestCluster(source.url);
 
   if (mode === "provided") {
@@ -69,11 +84,10 @@ async function main() {
     await run(process.execPath, ["--test", "--test-concurrency=1", ...(args.length ? args : await testFiles())], {
       ...process.env,
       NODE_ENV: "test",
+      DATABASE_URL: source.url.toString(),
     });
     return;
   }
-  if (mode !== "disposable") throw new Error(`Unknown ESDMS_TEST_DATABASE_MODE "${mode}".`);
-
   const databaseName = `esdms_test_${Date.now()}_${process.pid}_${crypto.randomBytes(4).toString("hex")}`;
   const adminUrl = new URL(source.url);
   // Connect to the known-safe existing test database to create its disposable sibling.

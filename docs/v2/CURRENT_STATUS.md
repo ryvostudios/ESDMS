@@ -6,9 +6,18 @@ _Update this file at every checkpoint. Keep it short._
 |---|---|
 | Active branch | `feature/esdms-v2-platform` (from `main` @ `03552e0`) |
 | Completed | Phases 0–2 (`b8b6b4d` … `c3d3cc1`), Phase 2 security follow-up (`050e79c`), Phase 3 Attendance, Phase 4 Rotation & Leave (`abc46d2` …), Phase 4 follow-up (`2737cda`), Phase 5 Dashboards (`c54449d` … see `git log`), Phase 6 Notifications and Action Center (`ef4056e` …), Phase 7 Reports & Exports (`c583ce1` … see `git log`), Phase 8 Backup, Recovery and Scheduling (`17a9c16` … see `git log`) |
-| In progress | Nothing. Phase 8 is implemented and verified locally; Phase 9 not started |
+| In progress | Phase 9 independent audit and remediation. The clean baseline and completion register are in [PHASE9_AUDIT.md](PHASE9_AUDIT.md). |
 | Push status | **Not pushed**: blocked by X-07 (Render settings unverified) |
-| Last updated | 2026-12-10 (Phase 8) |
+| Last updated | 2026-12-10 (Phase 9) |
+
+## Phase 9 current checkpoint
+
+- Baseline `cf29909` independently ran 1,020 backend and 481 frontend tests
+  successfully. Frontend lint found a service-worker issue and now passes.
+- The test runner validates the effective target in provided mode and
+  rejects PostgreSQL URL overrides. The original V2 history remains local.
+- See the latest Git checkpoint with `git log -1 --oneline`. Open requirements,
+  security findings and acceptance evidence are tracked in the audit register.
 
 ## Phase 2A/2B results (module registry and lifecycle)
 
@@ -359,13 +368,9 @@ _Update this file at every checkpoint. Keep it short._
 
 ## Exact next action
 
-1. **Owner:**
-   - Resolve X-07 (Render deploy settings), so the branch can be pushed with
-     the authorized `ryvostudios` account and a draft PR opened.
-   - Name recovery-key custodians (X-08) and approve the external
-     scheduler (X-04) before production backups are switched on.
-   - Review the T-05 sample workbooks in
-     `~/ESDMS-review/T-05-phase8-management-archive/`.
-2. **Development:** Phase 9 after go-ahead (includes R14.1–R14.4).
-   Company Mail is Phase 10, Outlook Calendar Phase 11, OneDrive/SharePoint
-   workspace Phase 12.
+Continue local Phase 9 in the existing checkout. Review the latest regression
+results, then work through the unresolved CMS requirements and the remaining
+verification checkpoints in the audit register. X-07, X-08, X-04, X-03,
+T-02, T-03, T-05, T-06 and company policy decisions are tracked in
+[OPEN_DECISIONS.md](OPEN_DECISIONS.md). Company Mail, Outlook Calendar and
+the OneDrive/SharePoint workspace retain their separate roadmap phases.

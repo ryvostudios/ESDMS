@@ -14,7 +14,14 @@ code defect, and the test is left unchanged.
 
 `backend/scripts/run-tests-with-disposable-db.js` now refuses to run on any
 cluster that hosts a database other than `postgres`, `eset_test` or
-`esdms_test_*`.
+`esdms_test_*`. In provided mode the checked target is `DATABASE_URL`. In
+disposable mode `TEST_DATABASE_ADMIN_URL`, if set, supplies the anchor for the
+new test database. Use a PostgreSQL URL without query parameters or fragments.
+
+Phase 9 independently re-ran the backend baseline from an immutable Git archive
+of `cf29909`. The dedicated 55435 SCRAM cluster yielded 1,020 passing tests,
+zero failures and zero skips. Baseline frontend results, lint failure and
+subsequent fix are recorded in [PHASE9_AUDIT.md](PHASE9_AUDIT.md).
 
 ## First-time setup
 

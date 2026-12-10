@@ -9,6 +9,7 @@ chat history. Read in this order:
 4. [DECISIONS.md](./DECISIONS.md) — V2 architecture decisions and migration notes.
 5. [OPEN_DECISIONS.md](./OPEN_DECISIONS.md) — company policy questions and external prerequisites.
 6. [TESTING.md](./TESTING.md) — isolated test environment, commands, test reports.
+7. [PHASE9_AUDIT.md](./PHASE9_AUDIT.md) — independent baseline, completion register and findings.
 
 The repository-wide rules in [`AGENTS.md`](../../AGENTS.md) still apply and win
 over anything here.
@@ -32,7 +33,8 @@ over anything here.
 
 ```bash
 cd ~/Projects/ESDMS
-git fetch && git checkout feature/esdms-v2-platform && git pull
+git status --short --branch
+git log -5 --oneline
 cat docs/v2/CURRENT_STATUS.md            # exact next action is at the bottom
 ops/local-postgres/cluster.sh test start  # isolated SCRAM test cluster (port 55432)
 ops/local-postgres/cluster.sh dev start   # isolated dev cluster (port 55433)
@@ -44,5 +46,6 @@ If the clusters don't exist on this machine yet, see [TESTING.md](./TESTING.md)
 §"First-time setup". Never point tests at a shared or managed cluster: the
 runner refuses one that hosts non-test databases.
 
-After each meaningful checkpoint: update `CURRENT_STATUS.md` and the
-traceability rows you touched, then commit with `[skip render]` in the message.
+The active V2 implementation is local. Resume in the existing checkout and
+preserve local changes. X-07 holds external release operations until Render
+deployment settings are verified and the owner authorizes the release.
