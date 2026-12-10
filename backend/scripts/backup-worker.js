@@ -12,4 +12,4 @@ const results = await work({ maxRuns: Number(process.env.BACKUP_WORKER_MAX_RUNS 
 for (const r of results) console.log(`${r.kind} ${r.id}: ${r.status}`);
 if (!results.length) console.log("No queued backups.");
 await pool.end();
-process.exit(results.some((r) => ["FAILED", "VERIFICATION_FAILED"].includes(r.status)) ? 1 : 0);
+process.exit(results.some((r) => ["FAILED", "PARTIAL", "VERIFICATION_FAILED"].includes(r.status)) ? 1 : 0);

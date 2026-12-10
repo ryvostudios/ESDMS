@@ -28,7 +28,7 @@ the coverage matrix and the operating contract. Sections marked
 | Migration ledger `pgmigrations` | **Included directly**; the restore checks it against the application revision |
 | Extensions (`pgcrypto`) | **Recreated** by the dump (`CREATE EXTENSION`); requires the extension to be available on the target |
 | Roles (`esdms_runtime`, backup role) and their passwords | **Recovered separately**: re-provisioned with `provision-db-roles.sql` on the target, never restored from a dump. Dumps are taken `--no-owner --no-privileges` and grants are re-applied |
-| Employee documents, contracts, profile photos, leave attachments, gate pass evidence and issued PDFs, procurement documents (IPO, DC, demand PDFs), branding artwork | **Included directly**: every object referenced by the snapshot, read through `storageService` and checksum-verified |
+| Employee documents, contracts, profile photos, leave attachments, attendance correction evidence (including historically removed evidence), gate pass evidence and issued PDFs, procurement documents (IPO, DC, demand PDFs), branding artwork | Included directly. Every object referenced by the snapshot is read through `storageService` and checksum-verified. |
 | Objects stored with a past provider (local, Supabase, Dropbox, Google Drive) | **Included**, whichever provider holds them |
 | Unreferenced cloud objects (`cleanup_pending`, orphaned uploads) | **Intentionally excluded**: not part of any business record |
 | Pending durable jobs (outbox PENDING rows) | **Included** (dump), and **suppressed on restore** (§8.3) so a restored copy never sends messages |
@@ -76,8 +76,10 @@ the coverage matrix and the operating contract. Sections marked
    (from the business row or `cloud_storage_objects`).
 5. **Missing objects are reported, never skipped.** If an object can't be
    read, or fails its checksum, the backup is recorded **PARTIAL**, with
-   the affected references. It is never reported as a complete recovery
-   point, and earlier verified backups are kept.
+   the affected references. Run-level verification, recovery status, restore
+   testing and retention require complete data. A matching uploaded copy of
+   an incomplete package only verifies that upload. Earlier verified recovery
+   points are kept.
 6. **Concurrent changes are safe.** Uploads after the snapshot aren't
    referenced by it, and are covered by the next backup. Replacing a
    document adds a new row and key; the old object is still in the
@@ -159,15 +161,15 @@ the coverage matrix and the operating contract. Sections marked
 
 ## 7. Scheduling
 
-### Options compared (official documentation checked December 2026)
+### Options compared (official documentation checked December 11, 2026)
 
 | Option | Reliability | Cost | Duration | Backups need | Verdict |
 |---|---|---|---|---|---|
 | In-process API timer (current fallback) | Poor: free Render web services sleep; restarts lose timing | Free | Request-bound | Not acceptable: API must not hold backup credentials | Kept only as a best-effort fallback for reminders |
-| **Render cron job** running `npm run backup:worker` / `scheduler:tick` | Good; Render delays the next run until the previous one finishes | $1/month minimum per cron service, per-second billing | Up to 12 h per run | Holds `BACKUP_DATABASE_URL` and recipient public keys in its own service | **Recommended** for production (needs approval to create the paid resource) |
-| GitHub Actions `schedule` | Medium: runs can be delayed under load; disabled after 60 days without activity in public repositories | Free for public repositories | Hours | Database and cloud credentials would sit in GitHub secrets | Acceptable only for the signed HTTP tick (no backup credentials), not for backups |
-| External HTTP pinger (e.g. cron-job.org) calling the signed tick | Medium | Free | Request-bound | Can only trigger and enqueue | Acceptable for reminders and archive enqueueing |
-| Company-controlled machine (cron or launchd) running the worker | Depends on the machine | Free | Unlimited | Credentials on a company machine | Acceptable interim option |
+| Render Cron Job | Independent of API sleep. Render delays the next run until the previous one completes. | $1/month minimum per cron service, billed for active compute. Render lists entry compute at $0.00016/minute. | Up to 12 hours and no persistent disk. | Needs database, historical object and provider access, and enough ephemeral storage for the dump, encrypted parts and remote verification. | Simplest managed option if the timed drill fits resource bounds. [Cron behavior](https://render.com/docs/cronjobs) [Pricing](https://render.com/pricing) |
+| Supabase Cron + `pg_net` | Database schedules can post via HTTP, subject to project availability. Free projects may pause for inactivity. | Free plan $0, Pro starts at $25/month. Additional project and usage charges depend on the account. | Supabase recommends at most 10 minutes per cron job. | An HTTP trigger needs a trusted HMAC signer and a separately running backup worker. Observe the response separately from the database job status. | Consider if there is an approved existing project and worker. [Cron](https://supabase.com/docs/guides/cron) [Async networking](https://supabase.com/docs/guides/database/extensions/pg_net) [Pricing](https://supabase.com/pricing) |
+| GitHub Actions `schedule` | Default branch only, with delayed or dropped runs under load. Public workflows can disable after 60 days of repository inactivity. | Standard runners free for public repositories. Private repositories use included minutes and paid overage. | Six-hour GitHub-hosted job limit. | Signed trigger needs a token, network access to the API, and a separate worker. | Secondary trigger option if GitHub release gates are cleared. [Schedule](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) [Limits](https://docs.github.com/en/actions/reference/limits) [Billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) |
+| Approved company machine using cron or launchd | Depends on uptime, disk, network and operational ownership. | Uses existing infrastructure if available. | Operator controlled. | Can run both commands and access a company-owned private storage mount. | Viable if the company already has a maintained always-on host. |
 
 ### Design (as built in 8G)
 
@@ -344,14 +346,29 @@ BACKUP_LOCAL_DESTINATION_ROOT=...                            # only for local de
 npm run backup:worker
 ```
 
-Scheduler: `npm run scheduler:tick` in a process with `DATABASE_URL`, or
-`JOB_RUNNER_TOKEN=... npm run scheduler:tick -- --http https://<api>` from
-a machine holding only the token (32+ characters). Recommended production
-setup (needs approval to create the $1/month resource): one Render cron
-job every 15 minutes running `npm run scheduler:tick && npm run
-backup:worker`. Then enable the schedules in Backup & Recovery and watch
-for one successful scheduled run before calling it operational.
-**Status: not configured, not observed in production.**
+After X-07 and X-04 are approved, use one Render Cron Job if the isolated
+production-size drill demonstrates enough memory, temporary disk and execution
+time. Select the approved release branch and backend root. Build with
+`npm ci` and ensure the worker image includes compatible PostgreSQL client
+tools. Configure the restricted runtime and backup DB connections, historical
+storage access, approved outbound destination credentials, recipient public
+keys and work-directory path in the worker service secret settings. A remote
+worker cannot read files on the API's local volume.
+
+Start with a UTC interval of `*/15 * * * *`, and run
+`npm run scheduler:tick && npm run backup:worker`. Review the interval against
+the company recovery objective and normal run duration. Use an external
+heartbeat based on verified full backup age and worker failure. Validate
+connectivity and a manual encrypted package before enabling approved schedules.
+Then observe a scheduled tick, queued run, worker lease and terminal recovery
+result with complete data and a verified destination. Rehearse a missed tick
+and interrupted worker so operators know how retries and alerts appear.
+
+If separated, the lightweight trigger can run
+`npm run scheduler:tick -- --http https://<api>` with only a
+`JOB_RUNNER_TOKEN` of at least 32 characters. It signs a fresh request, checks
+the HTTP response and reports any due-job failure. Completion is verified by
+the backup result from the independent worker. X-04 remains open.
 
 ## 13. Recovery drill (8L, 10 December 2026, isolated clusters)
 

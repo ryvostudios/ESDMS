@@ -200,6 +200,40 @@ test("worker leases: a run held by a crashed worker is reclaimed after its lease
   await pool.query("UPDATE backup_runs SET status = 'CANCELLED' WHERE id = $1", [r3.id]);
 });
 
+test("an incomplete full backup and its verified upload cannot replace a usable recovery point", async () => {
+  const { rows: [prior] } = await pool.query("SELECT id, verified_at FROM backup_runs WHERE kind = 'FULL' AND status = 'COMPLETED' ORDER BY created_at DESC LIMIT 1");
+  const { rows: [{ value }] } = await pool.query("SELECT value FROM cms_settings WHERE key = 'company.logo'");
+  const missing = JSON.stringify({ storageKey: "cms/branding/logo/missing.png", sha256: "0".repeat(64) });
+  await pool.query("UPDATE cms_settings SET value = $1 WHERE key = 'company.logo'", [missing]);
+  const { rows: [run] } = await pool.query("INSERT INTO backup_runs (kind, trigger) VALUES ('FULL','TEST') RETURNING id");
+  try {
+    assert.deepEqual((await work({ maxRuns: 1 })).map((item) => item.status), ["PARTIAL"]);
+    const { rows: [result] } = await pool.query("SELECT verified_at, files_missing FROM backup_runs WHERE id = $1", [run.id]);
+    assert.equal(result.files_missing, 1);
+    assert.equal(result.verified_at, null);
+    assert.equal((await pool.query("SELECT status FROM backup_uploads WHERE run_id = $1", [run.id])).rows[0].status, "VERIFIED");
+    ok(await call(tokens.ceo, "POST", `/backup/runs/${run.id}/verify`));
+    await work({ maxRuns: 0 });
+    assert.equal((await pool.query("SELECT verified_at FROM backup_runs WHERE id = $1", [run.id])).rows[0].verified_at, null);
+
+    // Legacy workers could write a run verification timestamp for this package.
+    await pool.query("UPDATE backup_runs SET verified_at = now() WHERE id = $1", [run.id]);
+    const status = await call(tokens.ceo, "GET", "/backup");
+    ok(status);
+    assert.equal(status.body.data.lastVerified, prior.verified_at.toISOString());
+    const stepped = await withStepUp(server.baseUrl, tokens.ceo);
+    ok(await call(stepped, "POST", `/backup/runs/${run.id}/restore-test`,
+      { seconds: 1, tables: 1, rows: 0, filesVerified: 0, target: "Isolated synthetic drill" }), 409);
+    await pool.query("UPDATE backup_runs SET created_at = now() - interval '500 days' WHERE id = $1", [prior.id]);
+    const plan = await call(tokens.ceo, "GET", "/backup/retention");
+    ok(plan);
+    assert.ok(plan.body.data.kept.some((item) => item.runId === prior.id));
+    assert.ok(!plan.body.data.delete.some((item) => item.runId === prior.id));
+  } finally {
+    await pool.query("UPDATE cms_settings SET value = $1 WHERE key = 'company.logo'", [value]);
+  }
+});
+
 test("archive identity: can't sign in, holds only allowlisted read/export permissions, reports respect its scope", async () => {
   const actor = await archiveActor();
   assert.equal(actor.role, "ARCHIVE_SERVICE");

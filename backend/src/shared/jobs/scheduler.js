@@ -5,6 +5,9 @@ import { logServerError } from "../logging/safe-logger.js";
 import { notifyCapability } from "../notifications/notify.js";
 import { JOBS } from "./registry.js";
 import { runJob } from "./runner.js";
+import { signRequest } from "./scheduler-signature.js";
+
+export { signRequest };
 
 // Durable scheduler (docs/v2/BACKUP.md §7). Persistent schedules in
 // job_schedules; `tick()` runs what is due through the locked runner.
@@ -146,13 +149,9 @@ export async function verifySignedRequest({ timestamp, nonce, signature, body },
   if (!/^\d{10,13}$/.test(timestamp ?? "") || !/^[A-Za-z0-9_-]{16,128}$/.test(nonce ?? "") || !/^[0-9a-f]{64}$/.test(signature ?? "")) return "malformed";
   const ts = Number(timestamp.length === 13 ? timestamp : `${timestamp}000`);
   if (Math.abs(now - ts) > 5 * 60_000) return "stale";
-  const expected = crypto.createHmac("sha256", token).update(`${timestamp}.${nonce}.${body ?? ""}`).digest();
+  const expected = Buffer.from(signRequest(body, token, { timestamp, nonce }).signature, "hex");
   const given = Buffer.from(signature, "hex");
   if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) return "signature";
   const { rowCount } = await pool.query("INSERT INTO scheduler_nonces (nonce) VALUES ($1) ON CONFLICT DO NOTHING", [nonce]);
   return rowCount ? null : "replay";
-}
-
-export function signRequest(body, token, { timestamp = String(Date.now()), nonce = crypto.randomBytes(16).toString("hex") } = {}) {
-  return { timestamp, nonce, signature: crypto.createHmac("sha256", token).update(`${timestamp}.${nonce}.${body ?? ""}`).digest("hex") };
 }

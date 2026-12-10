@@ -29,12 +29,16 @@ const parse = (schema, body, message = "Invalid request.") => {
 const audit = (client, actor, action, metadata) => recordGovernanceAudit(client, { actorUserId: actor.id, action, metadata });
 const KIND_LABEL = { FULL: "Full recovery backup", DATABASE_ONLY: "Database-only backup", ARCHIVE: "Management archive" };
 
+const FULL_POINT = "kind = 'FULL' AND summary -> 'complete' = 'true'::jsonb AND verified_at IS NOT NULL AND status IN ('COMPLETED','PARTIAL')";
+
 function runView(r) {
   return {
     id: r.id, kind: r.kind, kindLabel: KIND_LABEL[r.kind], trigger: r.trigger, status: r.status, stage: r.stage, attempts: r.attempts, maxAttempts: r.max_attempts,
     sizeBytes: r.size_bytes === null ? null : Number(r.size_bytes), databaseBytes: r.database_bytes === null ? null : Number(r.database_bytes),
     fileCount: r.file_count, filesMissing: r.files_missing, error: r.error, keyIds: r.key_ids, complete: r.summary?.complete ?? null,
-    migration: r.summary?.migration ?? null, rows: r.summary?.rows ?? null, verifiedAt: r.verified_at, restoreTestedAt: r.restore_tested_at, restoreTest: r.summary?.restoreTest ?? null,
+    migration: r.summary?.migration ?? null, rows: r.summary?.rows ?? null, verifiedAt: r.kind !== "FULL" || r.summary?.complete === true ? r.verified_at : null,
+    restoreTestedAt: r.kind === "FULL" && r.summary?.complete === true ? r.restore_tested_at : null,
+    restoreTest: r.kind === "FULL" && r.summary?.complete === true ? r.summary.restoreTest ?? null : null,
     createdAt: r.created_at, startedAt: r.started_at, finishedAt: r.finished_at, uploads: r.uploads ?? [],
   };
 }
@@ -56,8 +60,8 @@ export async function overview() {
     pool.query("SELECT id, provider, label, folder, role, enabled, status, last_verified_at, last_success_at, last_error, revision FROM backup_destinations WHERE archived_at IS NULL ORDER BY role, created_at"),
     pool.query(`SELECT
         (SELECT max(finished_at) FROM backup_runs WHERE kind = 'FULL' AND status = 'COMPLETED') AS last_complete,
-        (SELECT max(verified_at) FROM backup_runs WHERE kind = 'FULL' AND verified_at IS NOT NULL AND status IN ('COMPLETED','PARTIAL')) AS last_verified,
-        (SELECT max(restore_tested_at) FROM backup_runs WHERE kind = 'FULL') AS last_restore_test,
+        (SELECT max(verified_at) FROM backup_runs WHERE ${FULL_POINT}) AS last_verified,
+        (SELECT max(restore_tested_at) FROM backup_runs WHERE kind = 'FULL' AND summary -> 'complete' = 'true'::jsonb) AS last_restore_test,
         (SELECT max(finished_at) FROM backup_runs WHERE kind = 'ARCHIVE' AND status = 'COMPLETED') AS last_archive`),
   ]);
   const full = schedules.find((s) => s.job === "backup.full");
@@ -273,9 +277,9 @@ export async function recordRestoreTest(actor, id, body) {
   const t = parse(restoreSchema, body, "Invalid restore test result.");
   return withTransaction(async (client) => {
     const { rowCount } = await client.query(
-      "UPDATE backup_runs SET restore_tested_at = now(), summary = jsonb_set(COALESCE(summary, '{}'), '{restoreTest}', $2::jsonb) WHERE id = $1 AND kind = 'FULL' AND status IN ('COMPLETED','PARTIAL')",
+      `UPDATE backup_runs SET restore_tested_at = now(), summary = jsonb_set(summary, '{restoreTest}', $2::jsonb) WHERE id = $1 AND ${FULL_POINT}`,
       [id, JSON.stringify({ ...t, by: actor.id, at: new Date().toISOString() })]);
-    if (!rowCount) throw new ConflictError("Only a completed full backup can be marked as restore-tested.");
+    if (!rowCount) throw new ConflictError("Only a full backup with complete data and a verified copy can be marked as restore-tested.");
     await audit(client, actor, "RECOVERY_AUTHORIZED", { runId: id, operation: "restore-tested", target: t.target, seconds: t.seconds });
     return { recorded: true };
   });
@@ -295,11 +299,12 @@ export async function authorizeRecovery(actor, id, body) {
 // backups, and never while the newest full backup is unverified.
 export async function retentionPlan() {
   const { rows: [s] } = await pool.query("SELECT retention_days, min_verified_points FROM backup_settings");
-  const { rows: runs } = await pool.query("SELECT id, kind, status, verified_at, created_at FROM backup_runs WHERE status IN ('COMPLETED','PARTIAL','VERIFICATION_FAILED','FAILED') ORDER BY created_at DESC");
-  const verifiedFull = runs.filter((r) => r.kind === "FULL" && r.verified_at && ["COMPLETED", "PARTIAL"].includes(r.status));
+  const { rows: runs } = await pool.query(`SELECT id, kind, created_at, COALESCE((${FULL_POINT}), false) AS recovery_point
+    FROM backup_runs WHERE status IN ('COMPLETED','PARTIAL','VERIFICATION_FAILED','FAILED') ORDER BY created_at DESC, id DESC`);
+  const verifiedFull = runs.filter((r) => r.recovery_point);
   const protectedIds = new Set(verifiedFull.slice(0, s.min_verified_points).map((r) => r.id));
   const newestFull = runs.find((r) => r.kind === "FULL");
-  const newestUnverified = newestFull && !newestFull.verified_at;
+  const newestUnverified = newestFull && !newestFull.recovery_point;
   const cutoff = Date.now() - s.retention_days * 86_400_000;
   const { rows: uploads } = await pool.query(
     `SELECT u.run_id, u.destination_id, u.remote_ref, d.label, d.provider FROM backup_uploads u JOIN backup_destinations d ON d.id = u.destination_id
@@ -310,7 +315,7 @@ export async function retentionPlan() {
     const run = runs.find((r) => r.id === u.run_id);
     if (!run) continue;
     const old = new Date(run.created_at).getTime() < cutoff;
-    const reason = !old ? null : protectedIds.has(run.id) ? "One of the newest verified full backups" : (newestUnverified && run.kind === "FULL" && run.verified_at) ? "Kept until the newest full backup is verified" : null;
+    const reason = !old ? null : protectedIds.has(run.id) ? "One of the newest verified full backups" : (newestUnverified && run.recovery_point) ? "Kept until the newest full backup is verified" : null;
     if (old && !reason) plan.push({ runId: run.id, kind: run.kind, createdAt: run.created_at, destinationId: u.destination_id, destination: u.label, ref: u.remote_ref });
     else if (old) kept.push({ runId: run.id, kind: run.kind, createdAt: run.created_at, destination: u.label, reason });
   }

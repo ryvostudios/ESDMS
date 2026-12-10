@@ -114,11 +114,11 @@ export async function processRun(run, { fetchImpl } = {}) {
         if (error?.kind === "AUTH") await notifyRun({ ...run, id: d.id }, "BACKUP_DESTINATION_DISCONNECTED", "BACKUP_DESTINATION");
       }
     }
-    const complete = pkg.summary.complete !== false || run.kind !== "FULL";
+    const complete = run.kind !== "FULL" || pkg.summary.complete === true;
     const status = verified === 0 ? "VERIFICATION_FAILED" : verified < dests.length || !complete ? "PARTIAL" : "COMPLETED";
     const why = verified === 0 ? "No destination holds a verified copy." : !complete ? `${pkg.summary.filesMissing} referenced file(s) could not be included.` : verified < dests.length ? `${dests.length - verified} destination(s) failed.` : null;
-    await pool.query("UPDATE backup_runs SET status = $2, stage = NULL, error = $3, verified_at = CASE WHEN $4::int > 0 THEN now() END, finished_at = now(), lease_owner = NULL, lease_until = NULL WHERE id = $1",
-      [run.id, status, why, verified]);
+    await pool.query("UPDATE backup_runs SET status = $2, stage = NULL, error = $3, verified_at = CASE WHEN $4::boolean THEN now() END, finished_at = now(), lease_owner = NULL, lease_until = NULL WHERE id = $1",
+      [run.id, status, why, complete && verified > 0]);
     await notifyRun(run, status === "COMPLETED" ? "BACKUP_COMPLETED" : status === "VERIFICATION_FAILED" ? "BACKUP_VERIFICATION_FAILED" : "BACKUP_FAILED");
     return status;
   } catch (error) {
@@ -138,22 +138,23 @@ export async function processRun(run, { fetchImpl } = {}) {
 
 // Re-verifies existing uploads on request (verify_requested_at).
 export async function processVerifications({ fetchImpl } = {}) {
-  const { rows } = await pool.query("UPDATE backup_runs SET verify_requested_at = NULL WHERE verify_requested_at IS NOT NULL RETURNING id, summary");
+  const { rows } = await pool.query("UPDATE backup_runs SET verify_requested_at = NULL WHERE verify_requested_at IS NOT NULL RETURNING id, kind, summary");
   for (const run of rows) {
-    const { rows: uploads } = await pool.query("SELECT u.*, d.provider, d.folder, d.connection_id, d.label FROM backup_uploads u JOIN backup_destinations d ON d.id = u.destination_id WHERE u.run_id = $1 AND u.status IN ('UPLOADED','VERIFIED','FAILED') AND u.remote_ref IS NOT NULL", [run.id]);
+    const { rows: uploads } = await pool.query("SELECT u.*, d.provider, d.folder, d.connection_id, d.label FROM backup_uploads u JOIN backup_destinations d ON d.id = u.destination_id WHERE u.run_id = $1 AND u.status IN ('UPLOADED','VERIFIED','FAILED') AND u.remote_ref IS NOT NULL AND u.deleted_at IS NULL", [run.id]);
     let ok = 0;
     for (const u of uploads) {
       try {
         const dest = await openDestination({ ...u, id: u.destination_id }, { fetchImpl });
         const good = await dest.verifyPackage(u.remote_ref, run.summary.parts);
-        await pool.query("UPDATE backup_uploads SET status = $3, verified_at = CASE WHEN $3 = 'VERIFIED' THEN now() ELSE verified_at END, error = CASE WHEN $3 = 'FAILED' THEN 'Remote copy did not match' END WHERE run_id = $1 AND destination_id = $2",
+        await pool.query("UPDATE backup_uploads SET status = $3, verified_at = CASE WHEN $3 = 'VERIFIED' THEN now() END, error = CASE WHEN $3 = 'FAILED' THEN 'Remote copy did not match' END WHERE run_id = $1 AND destination_id = $2",
           [run.id, u.destination_id, good ? "VERIFIED" : "FAILED"]);
         if (good) ok += 1;
       } catch (error) {
-        await pool.query("UPDATE backup_uploads SET status = 'FAILED', error = $3 WHERE run_id = $1 AND destination_id = $2", [run.id, u.destination_id, (error instanceof DestinationError ? error.message : "Verification failed.").slice(0, 200)]);
+        await pool.query("UPDATE backup_uploads SET status = 'FAILED', verified_at = NULL, error = $3 WHERE run_id = $1 AND destination_id = $2", [run.id, u.destination_id, (error instanceof DestinationError ? error.message : "Verification failed.").slice(0, 200)]);
       }
     }
-    await pool.query("UPDATE backup_runs SET verified_at = CASE WHEN $2 > 0 THEN now() ELSE verified_at END, status = CASE WHEN $2 = 0 THEN 'VERIFICATION_FAILED' ELSE status END WHERE id = $1", [run.id, ok]);
+    await pool.query("UPDATE backup_runs SET verified_at = CASE WHEN $3::boolean THEN now() END, status = CASE WHEN $2 = 0 THEN 'VERIFICATION_FAILED' ELSE status END WHERE id = $1",
+      [run.id, ok, ok > 0 && (run.kind !== "FULL" || run.summary?.complete === true)]);
     if (!ok) await notifyRun({ id: run.id, kind: "VERIFY" }, "BACKUP_VERIFICATION_FAILED");
   }
   return rows.length;
