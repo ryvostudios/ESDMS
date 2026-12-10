@@ -44,6 +44,7 @@ import { NotificationsPage } from "../../modules/notifications/pages/Notificatio
 import { ActionCenterPage } from "../../modules/notifications/pages/ActionCenterPage.jsx";
 import { AnnouncementsPage } from "../../modules/notifications/pages/AnnouncementsPage.jsx";
 import { NotificationSettingsPage } from "../../modules/notifications/pages/NotificationSettingsPage.jsx";
+import { ReportsCenterPage } from "../../modules/report-center/ReportsCenterPage.jsx";
 import { SecuritySettingsPage } from "../../modules/security/SecuritySettingsPage.jsx";
 import { RecoverPage } from "../../modules/security/RecoverPage.jsx";
 import { AttendanceSheetPage } from "../../modules/attendance/pages/AttendanceSheetPage.jsx";
@@ -87,6 +88,7 @@ export function AppRoutes() {
         <Route path="/actions" element={<ActionCenterPage />} />
         <Route path="/announcements" element={<AnnouncementsPage />} />
         <Route path="/settings/notifications" element={<NotificationSettingsPage />} />
+        <Route path="/reports" element={<ReportsCenterPage />} />
         <Route path="/security" element={<SecuritySettingsPage />} />
         <Route path="/attendance" element={<PermissionRoute permissions={ATTENDANCE_VIEW_PERMISSIONS}><AttendanceSheetPage /></PermissionRoute>} />
         <Route path="/attendance/overview" element={<PermissionRoute permissions={ATTENDANCE_VIEW_PERMISSIONS}><AttendanceOverviewPage /></PermissionRoute>} />
