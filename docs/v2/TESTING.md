@@ -200,6 +200,36 @@ CI never deploys.
 - **Phase 6 synthetic load (T-01):** `npm test -- test/perf/synthetic-load.perf.js`;
   results in NOTIFICATIONS.md §11.
 
+- **Phase 7 (Reports & Exports; production preview build; isolated dev DB):**
+  - **HR:** catalogue shows Workforce, Attendance, Leave, Rotation, Insights
+    and Notifications only. Monthly register configured (site, period) and
+    downloaded through the real button (14 KB XLSX).
+  - **All-or-nothing:** a combined export with a report missing its
+    required site was refused and nothing downloaded; after choosing the
+    site, the combined workbook downloaded.
+  - **History:** listed the export, the refusal and the combined workbook,
+    with resolved filters and row counts.
+  - **Employee:** My reports listed; "My leave balances" downloaded.
+  - **IT Manager:** only Administration, Security and audit, and
+    Notifications. Accounts and effective permissions downloaded as a ZIP;
+    selection saved and listed.
+  - **Downloads** were intercepted in the page (name, size, type recorded)
+    so no files were written to the Downloads folder.
+  - **Widths:** `/reports` had no horizontal overflow at 390, 768, 1280 and
+    1440px for HR, employee and IT Manager.
+  - **Found and fixed:** a missing required filter said only "Some filters
+    are invalid" (now "Choose a site."); the settings panel scrolled away on
+    long lists (now sticky on desktop).
+  - **Workbook inspection:** every registered report (105) was generated and
+    opened programmatically (`report-center.test.js`), plus structure, cell
+    types, panes, filters, print setup, legend and formula-injection checks
+    for representative reports.
+  - **Microsoft Excel:** opened a generated register through AppleScript
+    without an error, but the automated PDF export failed and no visual
+    review in Excel was completed (T-05). LibreOffice isn't installed.
+- **Phase 7 performance (7H):** `npm test -- test/perf/synthetic-load.perf.js`;
+  results in REPORTS.md §8.
+
 ## Phase 2G verification matrix
 
 | Required check | Evidence |

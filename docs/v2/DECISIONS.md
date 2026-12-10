@@ -442,6 +442,42 @@ Full design: `docs/v2/ENTITLEMENTS.md`. Key decisions:
   - file signatures (`shared/http/file-signatures.js`);
   - notify helpers (`shared/notifications/notify.js`).
 
+## V2-ADR-014 — Reports & Exports Center (Phase 7)
+
+Full design: `docs/v2/REPORTS.md`. Key decisions:
+
+- **Modules own reports; the center orchestrates.** Each report is a
+  trusted provider in `<module>.reports.js` that calls the module's own
+  render function or service. The center adds discovery, filter validation,
+  packaging, history, audit and limits, and never reads business tables.
+  No administrator-authored SQL, uploads or plugins.
+- **Existing exports were refactored, not replaced.** Every module report
+  became `render*(…, workbook)`; the old endpoints wrap it with their
+  original URL, permissions and audit. Workforce and Procurement exports
+  moved to the shared professional layout (their header is now row 5).
+  Procurement price redaction stays a query-projection decision.
+- **All-or-nothing exports.** Every selected report is authorized and
+  validated before generation; one refusal refuses the whole request. No
+  silent partial files.
+- **No stored files.** Generated in memory and streamed. History keeps
+  metadata only; "download again" regenerates under current permissions, so
+  there are no expiring links, temporary files or stale authorizations.
+- **Separate authorities.** New export permissions are owned by their
+  modules (`gate_pass.export`, `driver.export`, `vehicle.export`,
+  `material_catalog.export`, `users.export`, `cms.audit.export`) plus
+  `report_center.audit` for history metadata. The IT Manager's
+  administration permissions grant no workforce, payroll or procurement
+  reports (tested).
+- **Monthly register from the roster.** Unmarked, not expected and future
+  days are distinguished; nothing missing is counted as absent.
+- **Synchronous generation.** Measured under 1.5 s for the heaviest
+  synthetic exports (2,000 employees). Bounded by per-user and server-wide
+  concurrency, row and size limits. No queue was added.
+- **Manifest `reports` field removed.** It duplicated, and partly
+  contradicted, the provider registry, and nothing read it.
+- **Tests read ZIPs with `jszip`,** which ExcelJS already installs. It is
+  test-only; no production dependency was added.
+
 ## V2-ADR-013 — Notifications, Action Center and jobs (Phase 6)
 
 Full design and interfaces: `docs/v2/NOTIFICATIONS.md`. Key decisions:
@@ -518,6 +554,7 @@ Full design: `docs/v2/DASHBOARDS.md`. Key decisions:
 
 | Migration | Phase | Notes |
 |---|---|---|
+| `1787448000000_reports-center` | 7 | `report_exports` (metadata only: requested reports and filters, status, counts, size; cleared by the QA reset) and `report_saved_configs` (ids, filters, format; archived, never deleted; cleared by the reset). Both have RLS and runtime SELECT/INSERT/UPDATE. Permissions `report_center.audit`, `users.export`, `cms.audit.export` (CEO, IT Manager), `gate_pass.export` (Admin, Site Manager), `driver.export`/`vehicle.export` (Admin, CEO, Site Manager), `material_catalog.export` (Admin, CEO, Site Manager, Team Lead); audit action `REPORT_EXPORTED`. Verified clean (test runs) and upgraded (dev 58 → 59). |
 | `1787447000000_notifications-actions-announcements` | 6 | Outbox channel check adds `PUSH`; feed indexes `notification_outbox_user_feed` and `notification_outbox_role_feed`. New tables: `notification_reads`, `notification_preferences`, `push_subscriptions` (https endpoints, unique) and `job_runs` (cleared by the QA reset); `notification_defaults` (preserved); `announcements` (cleared). All have RLS and runtime SELECT/INSERT/UPDATE (plus DELETE where the reset needs it) via provisioning. Permissions `notifications.manage` (CEO, IT Manager), `announcements.company.publish` (CEO, HR, UM), `announcements.technical.publish` (CEO, IT Manager); audit actions `NOTIFICATION_DEFAULTS_CHANGED`, `NOTIFICATION_RETRIED`, `ANNOUNCEMENT_CHANGED`, `JOB_RUN_TRIGGERED` (reserved). Verified clean (test runs) and upgraded (dev 57 → 58). |
 | `1787446000000_dashboards-and-insights` | 5 | `dashboard_preferences` (per user, cascades with the user, cleared by the reset), `dashboard_settings` (single row, preserved), `staffing_thresholds` (preserved, advisory), `rotation_enrollments.progress_units/progress_as_of`; 6 permissions; audit actions `DASHBOARD_SETTINGS_CHANGED`, `STAFFING_THRESHOLD_CHANGED`. All three tables have RLS and runtime SELECT/INSERT/UPDATE. Verified clean (test runs) and upgraded (dev 56 → 57). |
 | `1787445000000_entitlements-foundation` | 4 | 10 new tables, all with RLS and runtime SELECT/INSERT/UPDATE via provisioning: rotation/leave rule versions, rotation enrollments, entitlement lots/allocations/adjustments, request messages/attachments, event cursors, reminder settings. Ledger rows are delete-protected by triggers, and lots are amount/date-immutable. `leave_requests` gains kind/stage/reviewer/revision etc. Status widened to `varchar(24)`, with new states INFO_REQUESTED and CANCELLATION_REQUESTED; legacy rows get `duration_units`. 17 permissions plus audit actions. Policies, versions and settings are preserved by the QA reset; ledger and requests are cleared. Verified clean (every test run) and upgraded (dev 55 → 56; schema diffed against a scratch DB). |

@@ -12,7 +12,7 @@ import styles from "./ReportsCenter.module.css";
 const CONFIDENTIALITY = { CONFIDENTIAL: "Confidential", RESTRICTED: "Restricted" };
 const FORMAT = { XLSX: "Excel workbook", COMBINED: "Combined workbook", ZIP: "ZIP of workbooks" };
 const today = () => new Date().toISOString().slice(0, 10);
-const fileName = (format, id) => (format === "ZIP" ? `reports_${today()}.zip` : format === "COMBINED" ? `combined_reports_${today()}.xlsx` : `${id ?? "report"}_${today()}.xlsx`);
+const fileName = (format, id) => (format === "ZIP" ? `reports_${today()}.zip` : format === "COMBINED" ? `combined_reports_${today()}.xlsx` : `${(id ?? "report").replace(/[^a-z0-9]+/gi, "_")}_${today()}.xlsx`);
 
 // Reports & Exports Center: find a report, set its filters, download it, or
 // combine several. Contextual export buttons in each module stay as they are.

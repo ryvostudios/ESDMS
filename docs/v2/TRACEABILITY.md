@@ -129,8 +129,14 @@ Design: `ENTITLEMENTS.md`, V2-ADR-011. Company figures stay open (P-01–P-06, P
 | R10.5 | Announcements (company, technical) | 6 | Done (department/role audience and editing: API only) | `announcements.service.js`, `/announcements`, dashboard widget |
 | R10.6 | Notification Management admin area | 6 | Done (templates deferred, R6.5c) | `notification-admin.service.js`, `/cms/notifications` |
 | R10.7 | Email channel / digests | 10 | Open (not started; Company Mail is Phase 10) | Provider boundary documented |
-| R11.1 | Reports & Exports Center with module-registered reports | 7 | Partial (Attendance, Leave, Rotation register reports in manifests) | `reports/*.service.js` (ExcelJS, ZIP) |
-| R11.2 | Excel quality + formula-injection protection + backend confidentiality + export audit | 7 | Partial | Existing exports |
+| R11.1 | Reports & Exports Center with module-registered reports | 7 | Done (105 providers, discovery, filters, history, saved selections) | `shared/reports/*`, `<module>.reports.js`, `/reports`, REPORTS.md |
+| R11.3 | Combined workbook and ZIP with manifest | 7 | Done | `center.service.js` |
+| R11.4 | Self-service My Reports | 7 | Done (11 reports) | `*.reports.js` (`self: true`) |
+| R11.5 | Administration and audit reports without secrets | 7 | Done | `users.reports.js`, `cms.reports.js`, `notifications.reports.js` |
+| R11.6 | Export history, saved configurations, audit | 7 | Done (metadata only; re-run under current permissions) | `report_exports`, `report_saved_configs`, `REPORT_EXPORTED` |
+| R11.7 | Management archive interface for Phase 8 | 7 | Prepared (contract only) | REPORTS.md §7 |
+| R11.8 | Procurement pricing-revision, previous-price comparison and carry-forward reports | 7 | Deferred | REPORTS.md §6 |
+| R11.2 | Excel quality + formula-injection protection + backend confidentiality + export audit | 7 | Done (shared layout, typed cells, legends, print setup; tested). Not opened in Microsoft Excel (see TESTING) | `workbook.js`, `excel-safety.js` |
 | R12.1 | Management archive vs encrypted DR backup | 8 | Open | — |
 | R12.2 | Durable scheduler (X-04) | 8 | Open | — |
 | R12.3 | Integrity, encryption, retention, separate permissions | 8 | Open | Cloud storage encryption key infra |

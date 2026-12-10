@@ -75,7 +75,13 @@ export function parseFilters(declared = {}, input = {}, today = currentDateInApp
   const r = z.object(shape).strict().safeParse(Object.fromEntries(Object.entries(input ?? {}).filter(([, v]) => v !== "" && v !== null && v !== undefined)));
   if (!r.success) {
     const unknown = r.error.issues.find((i) => i.code === "unrecognized_keys");
-    throw new ValidationError(unknown ? `This report doesn't support the filter(s): ${unknown.keys.join(", ")}.` : "Some filters are invalid.", z.flattenError(r.error));
+    const LABEL = { siteId: "a site", departmentId: "a department", employeeId: "an employee", employmentTypeId: "an employment type", leaveTypeId: "a leave category",
+      rotationPolicyId: "a rotation policy", categoryId: "a category", status: "a status", kind: "a type", date: "a date", from: "a start date", to: "an end date", period: "a period", search: "a search text" };
+    const missing = r.error.issues.find((i) => i.code === "invalid_type" && i.input === undefined);
+    const wrong = r.error.issues[0]?.path?.[0];
+    const message = unknown ? `This report doesn't support the filter(s): ${unknown.keys.join(", ")}.`
+      : missing ? `Choose ${LABEL[missing.path[0]] ?? missing.path[0]}.` : `Check ${LABEL[wrong] ?? "the filters"}: the value isn't valid.`;
+    throw new ValidationError(message, z.flattenError(r.error));
   }
   const out = { ...r.data };
   if (declared.period) {

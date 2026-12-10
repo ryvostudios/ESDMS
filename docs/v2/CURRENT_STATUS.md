@@ -5,10 +5,10 @@ _Update this file at every checkpoint. Keep it short._
 | | |
 |---|---|
 | Active branch | `feature/esdms-v2-platform` (from `main` @ `03552e0`) |
-| Completed | Phases 0–2 (`b8b6b4d` … `c3d3cc1`), Phase 2 security follow-up (`050e79c`), Phase 3 Attendance, Phase 4 Rotation & Leave (`abc46d2` …), Phase 4 follow-up (`2737cda`), Phase 5 Dashboards (`c54449d` … see `git log`), Phase 6 Notifications and Action Center (`ef4056e` … see `git log`) |
-| In progress | Nothing. Phase 6 is verified; Phase 7 waits for owner go-ahead |
+| Completed | Phases 0–2 (`b8b6b4d` … `c3d3cc1`), Phase 2 security follow-up (`050e79c`), Phase 3 Attendance, Phase 4 Rotation & Leave (`abc46d2` …), Phase 4 follow-up (`2737cda`), Phase 5 Dashboards (`c54449d` … see `git log`), Phase 6 Notifications and Action Center (`ef4056e` …), Phase 7 Reports & Exports (`c583ce1` … see `git log`) |
+| In progress | Nothing. Phase 7 (Reports & Exports) is implemented and verified; Phase 8 waits for owner go-ahead |
 | Push status | **Not pushed**: blocked by X-07 (Render settings unverified) |
-| Last updated | 2026-12-10 |
+| Last updated | 2026-12-10 (Phase 7) |
 
 ## Phase 2A/2B results (module registry and lifecycle)
 
@@ -101,6 +101,36 @@ _Update this file at every checkpoint. Keep it short._
 - **Browser:** MFA enrollment (QR, recovery codes); step-up prompt with
   password + code, then the module change retried; two-step sign-in;
   `/recover` invalid link.
+
+## Phase 7 results (Reports & Exports), details in `REPORTS.md`
+
+- **Phase 6 follow-up:** gate pass notices now go only to people who can
+  still open the pass; notices about records a reader lost access to show
+  only their title (history kept).
+- **Migration** `1787448000000_reports-center` (level 59).
+- **7A inventory** of every existing export (REPORTS.md §1).
+- **7B/7D:** 105 module-owned report providers, validated at start-up;
+  shared filters with company-timezone presets; unknown filters and
+  unbounded periods refused.
+- **7C:** `/reports` with categories, My reports, declared filters, preview,
+  history and saved selections.
+- **7E:** one professional layout for every report (typed cells, frozen
+  panes, filters, print setup, legends, About sheet). Monthly register
+  rebuilt from the roster. New gate pass, fleet, catalogue,
+  administration, audit, notification, leave, rotation, insights and
+  self-service reports.
+- **7F:** combined workbook and ZIP with a checksummed manifest; all or
+  nothing.
+- **7G:** metadata-only history, re-run under current permissions, saved
+  selections, `REPORT_EXPORTED` audit.
+- **7H:** heaviest synthetic export 1.4 s; limits enforced; no queue needed.
+- **7I:** archive contract documented (explicit service actor, ZIP
+  manifest).
+- **7J:** backend 1010/1010, frontend 478/478, lint, build, browser (HR,
+  employee, IT Manager at 4 widths).
+- **Not done:** visual review in Microsoft Excel (T-05). Procurement pricing
+  revision, previous-price comparison and carry-forward reports are
+  deferred.
 
 ## Phase 6 results (Notifications and Action Center), details in `NOTIFICATIONS.md`
 
@@ -301,5 +331,5 @@ _Update this file at every checkpoint. Keep it short._
      the authorized `ryvostudios` account and a draft PR opened.
    - Decide when to generate VAPID keys (T-03); push stays "Not configured"
      until then.
-2. **Development:** Phase 7 (Reports & Exports Center) after go-ahead.
+2. **Development:** Phase 8 (Backup & Recovery, scheduler) after go-ahead.
    Company Mail stays Phase 10.

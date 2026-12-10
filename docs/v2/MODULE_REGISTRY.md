@@ -32,7 +32,6 @@ database. Nothing executable is ever uploaded or loaded from the database.
   permissionPrefixes: ["gate_pass."], // each permission belongs to exactly one module (test)
   navigation: [{ label, path }],   // client paths; also drive page guarding
   configuration: [],               // CMS areas that configure it
-  reports: [{ id, name }],
   notifications: { entityTypes: ["GATE_PASS"] }, // outbox jobs paused with the module
   outstandingWork: { label, sql }, // in-progress count; blocks DISABLED while > 0
 }
@@ -113,6 +112,13 @@ shows its permitted links. See `DASHBOARDS.md`.
   MAINTENANCE.
 
 See `NOTIFICATIONS.md`.
+
+## Reports (Phase 7)
+
+Report definitions are not manifest fields. A module exports `providers` from
+`<module>.reports.js`, registered in `shared/reports/registry.js` (contract in
+`REPORTS.md` §3). The Reports & Exports Center is its own module,
+`report_center`, and can be switched off without affecting module exports.
 
 ## Adding a module (checklist)
 

@@ -42,6 +42,223 @@ The document expiry endpoint returns JSON only.
 - **No combined workbook or ZIP, export history or saved configurations.**
 - **Self-service reports** were spread across module pages.
 
+
 ## 2. Architecture
 
-Filled in as built (7B onwards).
+```
+Module (owns data, rules, authorization)        Reports & Exports Center (orchestration only)
+<module>-reports.service.js  render*(actor, ..., workbook)
+<module>.reports.js          providers[] ─────────► shared/reports/registry.js   (validated at start-up)
+                                                    shared/reports/filters.js    (declared filters, presets)
+                                                    shared/reports/workbook.js   (layout, types, safety)
+                                                    shared/reports/center.service.js
+                                                      catalog · options · runExport · history · saved
+existing module endpoint ── render + audit ──► file  /api/v1/report-center (moduleGate "report_center")
+```
+
+- **The center never reads business tables.** Each report is a provider
+  that a module registers in trusted code. The provider calls the module's
+  own render function or service, so scope, DENY, site isolation, hidden
+  document types and price redaction are enforced where they always were.
+- **Module endpoints keep working.** Every existing contextual export calls
+  the same render function. Disabling the center (`report_center`) stops
+  discovery, combined exports, history and saved selections only.
+- **105 reports are registered** across 14 categories (counts in §6).
+
+## 3. Registering a report (provider contract)
+
+Add `<module>.reports.js` exporting `providers`, and one import line in
+`shared/reports/registry.js`:
+
+```js
+{
+  id: "leave.balances",                 // <module id>.<key>, unique
+  module: "leave",                      // an implemented module
+  category: "LEAVE",                    // registry CATEGORIES ("MY" = self-service)
+  title: "Leave balances by category",  // plain English, shown to users
+  description: "…",
+  confidentiality: "CONFIDENTIAL",      // INTERNAL | CONFIDENTIAL | RESTRICTED
+  permissions: ["leave.export"],        // any one of these…
+  requires: ["employees.view"],         // …and all of these (optional)
+  self: false,                          // true: runs only for the signed-in employee
+  scopes: ["site", "department"],       // documentation of what render enforces
+  filters: {                            // only these are accepted
+    siteId: {}, departmentId: {}, employeeId: { required: true },
+    status: { values: [...], labels: {...} },
+    period: { default: "CURRENT_YEAR", presets: [...], maxDays: 731, allowAll: false },
+  },
+  render: async (actor, filters, { workbook }) => ({ count }),
+}
+```
+
+- **Validated at start-up:** unique id, id prefixed by its module, an
+  implemented module, a known category and confidentiality, permission code
+  format, known filter kinds, and no `employeeId` on self-service reports.
+  A broken definition stops the server from starting instead of failing at
+  download time. Nothing can be uploaded or written as SQL by users.
+- **Filters** (`filters.js`): site, department, employee, employment type,
+  leave category, rotation policy, catalogue category, status, kind, date,
+  search, and period presets (today, yesterday, this/last week, this/last
+  month, this/last year, next 30/90 days, custom, all where allowed).
+  Presets resolve in the company timezone; weeks start on Monday.
+- **Refused, never silently changed:** unknown filters, periods longer than
+  the report allows, and selections outside the user's scope (403).
+- **Render rules:**
+  - authorize and scope before reading rows;
+  - fetch at most `MAX_ROWS + 1` and call `assertRowLimit` (50,000);
+  - use `tableReport` / `addSheet`;
+  - never compute balances outside the module's ledger services.
+
+## 4. Workbook standard (`workbook.js`)
+
+- **Title block:** company name (CMS branding), report title, context
+  (period, site, department) and a generated line with timezone, report
+  identifier and confidentiality.
+- **Table:** styled header on row 5, repeated when printing; frozen header
+  and identifying columns; auto filter.
+- **Print:** landscape A4 fitted to width (portrait for summaries), with a
+  footer naming company, report and page.
+- **Real cell types:** dates, date-times, numbers, days, money and percent
+  have Excel formats; nothing is pre-formatted text.
+- **Extra sheets:** Summary with totals; Legend whenever colour is used
+  (colours always repeat a text code); an About sheet listing report,
+  identifier, description, filters, confidentiality, rows, time and export
+  reference.
+- **Safety:**
+  - every string passes `sanitizeCell` (formula injection);
+  - no formulas, macros, external links, comments, hidden sheets or hidden
+    columns;
+  - workbook properties carry only the company name.
+- **Monthly attendance register:**
+  - employees as rows and every date of the period (28–31 days) as columns,
+    with weekday and holiday headers;
+  - built from the daily roster, so a day the person wasn't expected
+    (before joining, after separation, not enrolled, or placed elsewhere) is
+    `·`, while an expected day with no finalized record is blank and counted
+    as Unmarked;
+  - nothing missing is ever counted as Absent;
+  - Summary, Attendance Register, Department Summary and Status Legend
+    sheets.
+
+## 5. Exports, history and limits
+
+- **Formats:**
+  - XLSX (one report);
+  - COMBINED (one workbook with a Contents sheet; each report's sheets are
+    numbered `1. …`, names unique and Excel-safe);
+  - ZIP (one workbook per report plus `manifest.json` with report ids,
+    filters, rows, byte sizes and SHA-256 checksums). Entry names are built
+    from the number and report id only, never from user input.
+- **All or nothing:** every selected report is checked (exists, allowed,
+  module available, filters valid) before anything is generated. One
+  failure refuses the whole request with per-report reasons, recorded in
+  history as REJECTED. A failure during generation records FAILED. No
+  partial files are ever produced.
+- **No stored files.** Files are generated in memory and sent with
+  `Cache-Control: private, no-store`.
+  - `report_exports` keeps metadata only: requested reports and filters
+    (with resolved dates), status, row counts, size and times.
+  - "Download again" regenerates from that request under the user's
+    current permissions and module states, so history can never bypass
+    access. There are no download links to expire and no temporary files to
+    clean up.
+- **Who sees history:** users see their own; `report_center.audit` (CEO,
+  IT Manager) sees everyone's metadata. Every export writes a
+  `REPORT_EXPORTED` governance audit row (reports, confidentiality, filters,
+  rows, never contents). Module endpoints keep their existing audit actions.
+- **Saved selections** (`report_saved_configs`) store report ids, filters and
+  format only. They're validated when saved and every time they're used, and
+  archived rather than deleted.
+- **Limits:**
+  - 10 reports per export;
+  - 50,000 rows per provider query (100,000 per report overall);
+  - 60 MB per file;
+  - one running export per user and three at a time server-wide (HTTP 429
+    otherwise);
+  - bounded periods per report.
+- **Module lifecycle:**
+  - DISABLED or MAINTENANCE modules' reports disappear from the catalogue
+    and are refused;
+  - READ_ONLY modules keep their historical reports;
+  - other modules' reports are unaffected;
+  - nothing is deleted.
+
+## 6. Registered reports
+
+| Category | Reports |
+|---|---|
+| My reports (11) | attendance history, monthly attendance summary, leave requests, leave balances, upcoming approved absence, leave opening/adjustments, rotation balance, rotation history, rotation opening/adjustments, employment record, documents |
+| Workforce (19) | master register, active, inactive/separated, by site, department, position, employment type, joining and separation history, joining dates, assignment history, directory, profile completion, missing profile data, document register, missing documents, expiring documents, contracts, compensation (Restricted), custom fields |
+| Attendance (9) | daily, monthly register, annual summary, individual employee, department, site by date, corrections, missing submissions, eligibility records |
+| Leave (12) | request register, approval history, status summary, balances, allocation history, consumption, reserved, expiring, expired, upcoming approved leave, opening/adjustments, employee history |
+| Rotation (12) | balances, accrual, consumption, reserved, expiring, expired, policy assignments, opening/adjustments, accrual exceptions, legacy reconciliation, employee history, upcoming scheduled rotations (provided by Leave) |
+| Workforce insights (8) | availability summary, status distribution, department staffing, upcoming absences, expected returns, staffing warnings, calendar, setup exceptions |
+| Gate Pass (8) | register, pending, approved, vehicle exits, vehicle returns, completed history, outstanding returns (days overdue), evidence references (no files) |
+| Fleet (2) | drivers (no CNIC or phone), vehicles |
+| Material management (2) | department catalogue, company catalogue |
+| Procurement (5) | demand register with line decisions, IPO register and lines, purchasing and pending purchasing (price access only), completed procurement traceability, demand approval history |
+| Receiving (3) | delivery challans, receiving register (partial quantities, discrepancies, fallback custody, confirmations; not stock), outstanding receiving |
+| Administration (9) | user accounts, role assignments, roles, role permissions, permission catalogue, effective permissions, overrides, module configuration, integration states |
+| Security and audit (2) | governance audit history, module lifecycle history |
+| Notifications (3) | delivery activity (metadata), failed jobs, announcements |
+
+**Not built, and why:**
+- **Fleet maintenance, fuel and utilization:** the Fleet module doesn't
+  collect them. Vehicle movements are in the Gate Pass reports.
+- **Stock and inventory:** a future Inventory module; receiving reports are
+  not stock.
+- **Deferred:**
+  - procurement pricing-revision history;
+  - previous-price comparisons across demands;
+  - carry-forward allocation reports.
+
+  Estimated and actual prices already appear side by side in purchasing and
+  traceability for users with price access.
+
+**Not registered centrally:** Workforce's legacy "rotation balance", "rotation
+ledger" and "leave history" catalogue entries duplicate the Rotation and
+Leave reports. They stay on `/reports/workforce` for compatibility.
+
+## 7. Phase 8 management archives (prepared, not built)
+
+- **How:** a scheduled archive must call `runExport(actor, { format: "ZIP",
+  reports }, { trigger: "ARCHIVE" })` with an explicit service actor. That
+  actor's permissions and site scope are defined and approved for the
+  archive. The job never borrows a user's session, and never gets
+  unrestricted permissions just because it runs in the background.
+- **What it produces:** the ZIP manifest (ids, filters, rows, checksums,
+  export reference) is the archive index. History records
+  `trigger = ARCHIVE`.
+- **Separate things:**
+  - employee report downloads;
+  - authorized management archives (report collections);
+  - encrypted disaster-recovery backups (PostgreSQL plus private files,
+    with restore testing).
+
+  A set of Excel reports is not a recoverable backup.
+
+## 8. Performance (7H, synthetic)
+
+`npm test -- test/perf/synthetic-load.perf.js`: 2,000 employees, 120,000
+attendance records, 3,000 gate passes, isolated test cluster, laptop, one
+run each.
+
+| Export | Seconds | Size | Rows |
+|---|---|---|---|
+| Monthly attendance register (1 month) | 1.27 | 247 KB | 2,000 |
+| Annual attendance summary | 0.41 | 137 KB | 2,000 |
+| Leave request register | 0.07 | 54 KB | 1,100 |
+| Employee master | 0.10 | 86 KB | 2,000 |
+| Gate pass register | 0.19 | 182 KB | 3,000 |
+| Combined workbook (5 reports) | 1.39 | 419 KB | 7,100 |
+| ZIP (5 reports) | 1.44 | 162 KB | 7,100 |
+
+- **Memory:** heap movement per export stayed within about ±200 MB (GC
+  noise dominates). The test process's RSS reached about 650 MB, including
+  the seeded dataset.
+- **No queue needed:** synchronous generation is well inside request
+  limits at this size. The per-user and server-wide concurrency limits bound
+  memory.
+- **Revisit** (durable background exports on the Phase 6 job runner) if
+  real data grows beyond tens of thousands of rows per report. These are
+  synthetic laptop numbers, not production claims.

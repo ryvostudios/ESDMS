@@ -96,3 +96,35 @@ test("T-01 endpoint timings and notification query plans", async () => {
     console.log(`\n${label}:\n${plan.join("\n")}`);
   }
 });
+
+// Phase 7 (7H): report generation at the same synthetic size. The server
+// runs in this process, so heap and RSS are measured here.
+test("T-01 / 7H report export timings", async () => {
+  const today = currentDateInAppTimezone();
+  const month = `${today.slice(0, 7)}-01`;
+  const prevEnd = new Date(Date.parse(`${month}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+  const prevStart = `${prevEnd.slice(0, 7)}-01`;
+  const cases = [
+    ["Monthly register (1 month)", { format: "XLSX", reports: [{ id: "attendance.monthly-register", filters: { siteId: users.mainSite, period: "CUSTOM", from: prevStart, to: prevEnd } }] }],
+    ["Annual attendance summary", { format: "XLSX", reports: [{ id: "attendance.annual-summary", filters: { siteId: users.mainSite } }] }],
+    ["Leave request register", { format: "XLSX", reports: [{ id: "leave.requests" }] }],
+    ["Employee master", { format: "XLSX", reports: [{ id: "workforce.employee-master" }] }],
+    ["Gate pass register", { format: "XLSX", reports: [{ id: "gate_pass.register", filters: { period: "CURRENT_YEAR" } }] }],
+    ["Combined (5 reports)", { format: "COMBINED", reports: [{ id: "attendance.monthly-register", filters: { siteId: users.mainSite, period: "CUSTOM", from: prevStart, to: prevEnd } }, { id: "leave.requests" }, { id: "leave.balances" }, { id: "workforce.employee-master" }, { id: "workforce_insights.summary" }] }],
+    ["ZIP (5 reports)", { format: "ZIP", reports: [{ id: "attendance.monthly-register", filters: { siteId: users.mainSite, period: "CUSTOM", from: prevStart, to: prevEnd } }, { id: "leave.requests" }, { id: "leave.balances" }, { id: "workforce.employee-master" }, { id: "workforce_insights.summary" }] }],
+  ];
+  const tokenFor = (label) => (label.startsWith("Gate") ? tokens.manager : tokens.ceo);
+  console.log("\n| Export | Status | Seconds | Size KB | Rows | Heap Δ MB | RSS MB |\n|---|---|---|---|---|---|---|");
+  for (const [label, body] of cases) {
+    global.gc?.();
+    const heap0 = process.memoryUsage().heapUsed;
+    const t = performance.now();
+    const response = await fetch(`${server.baseUrl}/api/v1/report-center/exports`, { method: "POST", headers: { Cookie: tokenFor(label), Origin: "http://localhost:5173", "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const buffer = Buffer.from(await response.arrayBuffer());
+    const seconds = ((performance.now() - t) / 1000).toFixed(2);
+    const ref = response.headers.get("x-export-reference");
+    const counts = ref ? (await pool.query("SELECT record_counts FROM report_exports WHERE id = $1", [ref])).rows[0]?.record_counts : null;
+    const rows = counts ? Object.values(counts).reduce((a, b) => a + b, 0) : "-";
+    console.log(`| ${label} | ${response.status} | ${seconds} | ${Math.round(buffer.length / 1024)} | ${rows} | ${((process.memoryUsage().heapUsed - heap0) / 1048576).toFixed(0)} | ${(process.memoryUsage().rss / 1048576).toFixed(0)} |`);
+  }
+});

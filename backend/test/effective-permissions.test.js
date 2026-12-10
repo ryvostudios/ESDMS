@@ -86,6 +86,8 @@ test("a user with no overrides has exactly their role's permissions", async () =
       "leave.self.request_cancellation",
       "leave.self.respond",
       "leave.self.view",
+      // V2 Phase 7: Team Leads may export the catalogue they already manage.
+      "material_catalog.export",
       "material_catalog.manage",
       "material_catalog.view",
       "procurement.export",
