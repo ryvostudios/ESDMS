@@ -442,6 +442,42 @@ Full design: `docs/v2/ENTITLEMENTS.md`. Key decisions:
   - file signatures (`shared/http/file-signatures.js`);
   - notify helpers (`shared/notifications/notify.js`).
 
+## V2-ADR-015 — Cloud backup, disaster recovery and durable scheduling (Phase 8)
+
+Full design, drill and status: `docs/v2/BACKUP.md`. Key decisions:
+
+- **Separate identities.** Backups read through `esdms_backup` (LOGIN,
+  BYPASSRLS, `pg_read_all_data`, no write or create), provisioned by the
+  operator with `scripts/provision-backup-role.sql`, never by `db:release`.
+  Only the backup worker holds `BACKUP_DATABASE_URL`; the API and the
+  runtime role gain no backup privilege, and no RLS or grant was weakened.
+- **One snapshot.** `pg_export_snapshot` + `pg_dump --snapshot`; file
+  references are read in the same snapshot. A missing or altered file makes
+  the backup PARTIAL; a database-only backup is labelled as such and is
+  never a complete recovery package.
+- **Encryption with offline keys.** ESDMS-BACKUP v1: per-backup data key
+  wrapped per custodian (X25519 + HKDF-SHA256 + AES-256-GCM), parts in
+  4 MiB AES-256-GCM chunks with bound AAD. The worker holds public keys
+  only; private keys stay with custodians, never in the database or beside
+  the backup.
+- **Worker, not web request.** The scheduler and the API only enqueue;
+  `npm run backup:worker` claims runs with a lease and retries a bounded
+  number of times.
+- **Durable, timezone-aware schedules** in `job_schedules`, off by default,
+  claimed atomically; a signed (HMAC, nonce, 5-minute window) tick endpoint
+  that answers 404 without `JOB_RUNNER_TOKEN`. Recommended production
+  runner: a Render cron job (needs approval; not created).
+- **Scoped archive identity** (T-06): role ARCHIVE_SERVICE, inactive user
+  that can't sign in, read/export permissions from an allowlist only (no
+  approval, user, role, security, IT authority, CMS, module or backup
+  permission), explicit site and department.
+- **Restore only by CLI** into an empty `esdms_restore*` database on a
+  local non-default-port cluster, followed by side-effect neutralization
+  and verification. No restore endpoint; production restore stays a
+  two-person runbook.
+- **OneDrive** joins Dropbox and Google Drive for backups only (delegated
+  `Files.ReadWrite`, no mail or calendar scopes).
+
 ## V2-ADR-014 — Reports & Exports Center (Phase 7)
 
 Full design: `docs/v2/REPORTS.md`. Key decisions:
@@ -554,6 +590,7 @@ Full design: `docs/v2/DASHBOARDS.md`. Key decisions:
 
 | Migration | Phase | Notes |
 |---|---|---|
+| `1787449000000_backup-recovery-scheduling` | 8 | New tables `job_schedules`, `scheduler_nonces`, `backup_settings` (singleton), `backup_destinations`, `backup_runs`, `backup_uploads`, all with RLS and runtime access via provisioning; runs, uploads and nonces cleared by the QA reset, settings, destinations and schedules preserved. `job_runs.trigger` adds `SCHEDULE`; `cloud_storage_connections` adds provider `onedrive`. System role `ARCHIVE_SERVICE` and inactive user `archive.service@esdms.invalid` (no permissions). Permissions `backup.*` (§9 of BACKUP.md; downloads and recovery authorization CEO only); backup audit actions with NULL scope. Schedules are created disabled. `esdms_backup` is NOT created by the migration (operator script). Verified clean (test runs) and upgraded (dev 59 → 60). |
 | `1787448000000_reports-center` | 7 | `report_exports` (metadata only: requested reports and filters, status, counts, size; cleared by the QA reset) and `report_saved_configs` (ids, filters, format; archived, never deleted; cleared by the reset). Both have RLS and runtime SELECT/INSERT/UPDATE. Permissions `report_center.audit`, `users.export`, `cms.audit.export` (CEO, IT Manager), `gate_pass.export` (Admin, Site Manager), `driver.export`/`vehicle.export` (Admin, CEO, Site Manager), `material_catalog.export` (Admin, CEO, Site Manager, Team Lead); audit action `REPORT_EXPORTED`. Verified clean (test runs) and upgraded (dev 58 → 59). |
 | `1787447000000_notifications-actions-announcements` | 6 | Outbox channel check adds `PUSH`; feed indexes `notification_outbox_user_feed` and `notification_outbox_role_feed`. New tables: `notification_reads`, `notification_preferences`, `push_subscriptions` (https endpoints, unique) and `job_runs` (cleared by the QA reset); `notification_defaults` (preserved); `announcements` (cleared). All have RLS and runtime SELECT/INSERT/UPDATE (plus DELETE where the reset needs it) via provisioning. Permissions `notifications.manage` (CEO, IT Manager), `announcements.company.publish` (CEO, HR, UM), `announcements.technical.publish` (CEO, IT Manager); audit actions `NOTIFICATION_DEFAULTS_CHANGED`, `NOTIFICATION_RETRIED`, `ANNOUNCEMENT_CHANGED`, `JOB_RUN_TRIGGERED` (reserved). Verified clean (test runs) and upgraded (dev 57 → 58). |
 | `1787446000000_dashboards-and-insights` | 5 | `dashboard_preferences` (per user, cascades with the user, cleared by the reset), `dashboard_settings` (single row, preserved), `staffing_thresholds` (preserved, advisory), `rotation_enrollments.progress_units/progress_as_of`; 6 permissions; audit actions `DASHBOARD_SETTINGS_CHANGED`, `STAFFING_THRESHOLD_CHANGED`. All three tables have RLS and runtime SELECT/INSERT/UPDATE. Verified clean (test runs) and upgraded (dev 56 → 57). |

@@ -131,19 +131,23 @@ Registered providers:
   idempotent (outbox keys).
 - **Entry points:**
   - `npm run jobs:run [-- <job>]` (CLI);
-  - `POST /api/v1/system/jobs/run`, authenticated by `JOB_RUNNER_TOKEN` and
-    bounded to a fixed list of jobs.
+  - `POST /api/v1/system/jobs/run`, bounded to a fixed list of jobs;
+  - since Phase 8, `POST /api/v1/system/jobs/tick` and `npm run
+    scheduler:tick`, which run only what `job_schedules` says is due
+    (BACKUP.md §7).
 
-  Both are for the Phase 8 external scheduler. In-process timers stay as a
-  best-effort fallback.
+  In-process timers stay as a best-effort fallback.
 - **Correctness at run time.** Each job reads current state when it runs,
   so a cancelled request is never reminded. Recipients are resolved when
   sending.
-- **Not yet operational.** Nothing is scheduled in production until Phase 8
-  configures and verifies a scheduler.
-- **The HTTP trigger** is disabled (404) unless `JOB_RUNNER_TOKEN` is set to
-  at least 32 characters; the bearer token is compared in constant time and
-  user sessions can't use it. Runs are recorded in `job_runs` with
+- **Not yet operational.** Phase 8 built durable schedules, but nothing is
+  scheduled in production until an external scheduler is configured and
+  observed running (X-04).
+- **The HTTP triggers** are disabled (404) unless `JOB_RUNNER_TOKEN` is set
+  to at least 32 characters. Since Phase 8 they take a signed request
+  (HMAC-SHA256 over timestamp, nonce and body; 5-minute window; single-use
+  nonce) instead of the Phase 6 bearer token, which no caller had used.
+  User sessions can't use them. Runs are recorded in `job_runs` with
   `trigger = HTTP` (there is no user actor to audit).
 
 Registered jobs: `rotation.accrual`, `rotation.expiry-reminders`,
@@ -152,8 +156,9 @@ Registered jobs: `rotation.accrual`, `rotation.expiry-reminders`,
 employee-visible document types only, HR thresholds 30/7/1),
 `notifications.announcements` (scheduled publishing). The three earlier
 per-module timers were replaced by one runner timer (5 min). A job of a
-DISABLED or MAINTENANCE module is skipped. `backup.weekly` is reserved for
-Phase 8.
+DISABLED or MAINTENANCE module is skipped. Phase 8 added
+`notifications.outbox`, `backup.full`, `backup.database`, `backup.archive`
+and `backup.overdue-check` (scheduled only; BACKUP.md §7).
 
 ## 6. Announcements
 
@@ -228,7 +233,7 @@ TRACEABILITY as deferred, not built.
 | Web Push delivery logic | Tested with a fake push service; **no VAPID keys configured; not verified on a real device or in production** |
 | WhatsApp | Unchanged; simulated unless an official provider is configured |
 | Email | Not implemented |
-| Scheduled reminders | Run by the in-process timer, the CLI and the token-protected endpoint; **no production schedule (Phase 8)** |
+| Scheduled reminders | Run by the in-process timer, the CLI and the signed endpoints; durable schedules exist (Phase 8) but **no production scheduler is configured (X-04)** |
 
 ## 11. Performance (T-01, synthetic)
 

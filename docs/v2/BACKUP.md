@@ -177,8 +177,11 @@ the coverage matrix and the operating contract. Sections marked
 - **The tick runs due jobs only.** `scheduler:tick` (CLI, or the signed
   HTTP endpoint) runs whatever is due through the existing locked runner.
   - A missed run executes **once** on the next tick (catch-up, not a burst).
-  - `job_runs` keys make runs idempotent.
-  - Advisory locks stop overlap.
+  - Each due slot is claimed with one conditional `UPDATE` that moves
+    `next_due_at` forward, so concurrent ticks run it once.
+  - `job_runs` keys and `backup_runs.idempotency_key`
+    (`schedule:<kind>:<slot>`) make runs idempotent; a retry reuses its
+    original slot (`retry_slot`).
   - Failures retry with exponential backoff up to a limit, then stay
     FAILED and raise a notification.
 - **Backups never run in a web request.** The tick only **enqueues**
@@ -209,27 +212,29 @@ the coverage matrix and the operating contract. Sections marked
    here.
 5. **Check compatibility:** the manifest's migration level must not exceed
    what the checked-out code knows.
-6. **Check the target:** it must be an empty database on a cluster named
-   for restore drills, or pass explicit `--i-understand` guards (§8.2).
+6. **Check the target:** it must be an empty `esdms_restore*` database on
+   a local isolated cluster (§8.2). There is no override flag.
 7. **Restore the database:** `pg_restore` with `--no-owner
    --no-privileges` as the target owner.
 8. **Restore the files** into the target storage directory (local
    provider) under their original keys, verifying every checksum.
-9. **Re-provision:** run `provision-db-roles.sql` and verify runtime access.
-10. **Migrate if needed:** apply newer forward-only migrations when the code
-    is newer.
-11. **Neutralize side effects** (§8.3).
-12. **Start the API** against the target and verify health and readiness.
-13. **Verify** with `backup:verify-restore`: record counts against the
-    manifest, sampled records, file checksums and a permission matrix.
+9. **Neutralize side effects** (§8.3).
+10. **Verify** (built into the CLI): every table's row count against the
+    manifest and every restored file's SHA-256.
+11. **Re-provision and migrate:** the CLI finishes with `db:release`
+    against the target (roles, grants, any newer forward-only
+    migrations) and writes a fresh runtime password next to the storage
+    directory.
+12. **Start the API** against the target (new `JWT_SECRET`, `STORAGE_DIR`
+    = the restored directory) and check `/api/v1/health/ready`, sign-ins,
+    permissions and file downloads (§13).
 
 ### 8.2 Guards
 
-- **Refused targets:** production, staging, the shared Homebrew cluster
-  (port 5432) and any non-empty database. The CLI refuses unless the target
-  database name matches `^esdms_restore` and the cluster is the isolated
-  restore cluster, or an explicit production-restore flag is combined with
-  the approvals in the runbook.
+- **Refused targets:** any host other than localhost, port 5432 (the
+  shared Homebrew cluster), a database name not matching `^esdms_restore`,
+  a non-empty database, and a cluster that also hosts non-restore
+  databases. There is no production-restore flag in the CLI.
 - **No restore endpoint.** There is no HTTP restore endpoint.
 - **Production restoration is a separate runbook procedure**, requiring:
   - target verification;
@@ -247,11 +252,143 @@ the coverage matrix and the operating contract. Sections marked
 - **Cloud connections:** marked `disconnected` (stale OAuth refresh tokens
   are never reused). Credentials are re-established by reconnecting.
 - **Job schedules:** disabled until an administrator re-enables them.
-- **Sessions:** start with a new `JWT_SECRET`, invalidating all old
-  sessions.
-- **Push subscriptions:** kept, but nothing is sent until VAPID keys and
-  schedules are re-enabled.
+- **Queued backups:** cancelled (the backup's own run is captured as
+  RUNNING in its snapshot).
+- **Sessions (operator step):** start the restored API with a new
+  `JWT_SECRET`, invalidating all old sessions.
+- **Push subscriptions:** kept, but nothing is sent unless VAPID keys are
+  configured and schedules re-enabled.
 
-## 9. Permissions (as built in 8B)
 
-Listed in §12 once implemented.
+## 9. Permissions (as built)
+
+| Permission | Holders (migration default) | Allows |
+|---|---|---|
+| `backup.view` | CEO, IT Manager | Backup & Recovery area, status, history, notices |
+| `backup.configure` | CEO, IT Manager | Settings, backup schedules, archive report selection and archive identity scope (step-up) |
+| `backup.destinations.manage` | CEO, IT Manager | Add (step-up), test, turn off, remove (step-up) destinations |
+| `backup.run` | CEO, IT Manager | Queue a backup, cancel a queued one |
+| `backup.verify` | CEO, IT Manager | Re-verify a stored copy |
+| `backup.retry` | CEO, IT Manager | Retry a failed or incomplete backup |
+| `backup.retention.manage` | CEO, IT Manager | Retention preview and apply (step-up) |
+| `backup.audit.view` | CEO, IT Manager | Backup audit history |
+| `backup.archive.download` | CEO | Download an encrypted management archive (step-up) |
+| `backup.recovery.download` | CEO | Download an encrypted recovery package (step-up) |
+| `backup.recovery.authorize` | CEO | Record a restore test (step-up); record a recovery authorization (step-up with two-step code) |
+
+Other jobs' schedules (`/api/v1/backup/schedules/:job` for non-backup
+jobs) need `notifications.manage`. HR, Upper Management and employees hold
+none of these (verified in the browser, §13). Downloads stay encrypted:
+opening them needs a custodian's recovery key, which ESDMS never holds.
+
+## 10. Administration (Backup & Recovery area)
+
+System Administration → **Backup & Recovery** (`/cms/backup`, module
+`backup`, `moduleGate("backup")`):
+
+- **Recovery status:** last verified full backup and its age, last restore
+  test, next full backup, last archive, and plain warnings (no destination,
+  schedule off, nothing verified, older than 8 days, never restore-tested,
+  destination needing attention).
+- **Back up now:** full, database-only or management archive (one queued
+  or running per kind).
+- **Destinations, schedule, history, retention, settings** as in §9. A
+  database-only backup is always labelled as not a complete recovery
+  package. Schedules start off and are never switched on by a migration.
+- **API:** `GET /api/v1/backup`, `/runs`, `/schedules`, `/archive-scope`,
+  `/retention`, `/audit`; `PUT /settings`, `/schedules/:job`,
+  `/archive-scope`; `POST /destinations`, `/destinations/:id/{test,remove}`,
+  `/runs`, `/runs/:id/{retry,cancel,verify,restore-test,authorize-recovery}`,
+  `/retention/apply`; `PATCH /destinations/:id`;
+  `GET /runs/:id/download`. Responses carry metadata only.
+- **Notices** (to `backup.view` holders, no keys, credentials, tokens or
+  file names): BACKUP_COMPLETED (in-app), BACKUP_FAILED,
+  BACKUP_VERIFICATION_FAILED, BACKUP_DESTINATION_DISCONNECTED,
+  BACKUP_OVERDUE (daily check, no verified full backup in 8 days),
+  BACKUP_RETENTION_FAILED, RECOVERY_VERIFICATION_REQUIRED (registered;
+  not yet raised automatically), SCHEDULED_JOB_FAILED.
+- **Action Center:** failed or incomplete backups, overdue or
+  not-configured backups, destinations needing attention, scheduled jobs
+  that keep failing.
+
+## 11. Destination setup (not connected to any real company account)
+
+All cloud destinations reuse the encrypted connection records of
+Integrations → Cloud Storage (`CLOUD_STORAGE_MASTER_KEY`,
+`CLOUD_STORAGE_OAUTH_ORIGIN`; callback
+`<origin>/api/v1/cms/cloud-storage/<provider>/callback`). Backups go to the
+folder named on the destination; ESDMS lists and deletes only folders
+matching its own package names and never creates sharing links.
+
+| Provider | App registration | Scopes | Upload |
+|---|---|---|---|
+| Dropbox | `DROPBOX_CLIENT_ID`, `DROPBOX_CLIENT_SECRET`; PKCE | `files.content.write files.content.read files.metadata.read account_info.read` | Upload sessions above 8 MiB; verified by Dropbox content hash |
+| Google Drive | `GOOGLE_DRIVE_CLIENT_ID`, `GOOGLE_DRIVE_CLIENT_SECRET` | `drive.file` (only files ESDMS created) | Resumable upload, 8 MiB chunks; verified by MD5 and size |
+| OneDrive (work/school) | Entra app: `ONEDRIVE_CLIENT_ID`, `ONEDRIVE_CLIENT_SECRET`, `ONEDRIVE_TENANT` (default `organizations`); PKCE | `offline_access User.Read Files.ReadWrite` (delegated; no mail or calendar scopes) | Upload sessions in 10 MiB fragments (multiple of 320 KiB); verified by streaming back and comparing SHA-256 |
+| Local folder | `BACKUP_LOCAL_DESTINATION_ROOT` on the worker | — | Copy; verified by SHA-256. Development and company-machine use only |
+
+A OneDrive connection is for backups only; activating it as operational
+file storage is refused. Status: **mock-tested only** (HTTP mocks for
+chunking, Retry-After, 401/507/429/5xx classification, network failure,
+host checks and ESDMS-only listing). No live provider account was used.
+
+## 12. Worker and scheduler setup
+
+Worker process (never the API), from a scheduler or a company machine:
+
+```
+BACKUP_DATABASE_URL=postgresql://esdms_backup:...@host/db   # scripts/provision-backup-role.sql
+BACKUP_RECIPIENT_PUBLIC_KEYS=esdms-backup-pub-1:...          # npm run backup:keygen (one per custodian, comma-separated)
+BACKUP_WORK_DIR=/private/tmp/dir                             # plaintext lives here only while encrypting
+BACKUP_LOCAL_DESTINATION_ROOT=...                            # only for local destinations
+npm run backup:worker
+```
+
+Scheduler: `npm run scheduler:tick` in a process with `DATABASE_URL`, or
+`JOB_RUNNER_TOKEN=... npm run scheduler:tick -- --http https://<api>` from
+a machine holding only the token (32+ characters). Recommended production
+setup (needs approval to create the $1/month resource): one Render cron
+job every 15 minutes running `npm run scheduler:tick && npm run
+backup:worker`. Then enable the schedules in Backup & Recovery and watch
+for one successful scheduled run before calling it operational.
+**Status: not configured, not observed in production.**
+
+## 13. Recovery drill (8L, 10 December 2026, isolated clusters)
+
+Data: the dev cluster (port 55433) with 40 added synthetic employees and
+120 synthetic stored documents (26.9 MB). Restore target: the restore
+cluster (port 55434). Nothing touched production, staging or port 5432.
+
+| Step | Result |
+|---|---|
+| Full backup through `backup:worker` (`esdms_backup` identity, local destination) | COMPLETED and verified; 120 files, 0 missing; 27.5 MB encrypted (database 0.63 MB, files 26.9 MB); generation + upload + verification 0.51 s, process 1.24 s |
+| Restore CLI from the destination copy with the offline dev key | 110 tables, 1036 rows, 120/120 files checksum-verified; 1.03 s (database 0.41 s, re-provisioning 0.40 s) |
+| Restored API (`/health/ready`) | ready, schema 60/60, runtime access and sign-in serving healthy |
+| Sign-ins on the restored copy | IT, HR, Upper Management, employee: 200; CEO: password accepted, two-step challenge issued; archive identity and a wrong password: 401 |
+| Permissions on the restored copy | Backup & Recovery: IT 200; HR, UM, employee 403. Employee list as employee 403 |
+| Files through the restored API | 5/5 documents downloaded with matching SHA-256 |
+| DENY preserved (second drill with a synthetic DENY on HR `employees.view`) | Present after restore; HR gets 403 on `/employees` and document downloads; second restore 1.13 s |
+| Source after the drill | Unchanged (row counts, run status) |
+| Negative tests (each on a fresh empty target, 0 tables left) | non-empty target, port 5432, name `esdms_production`, remote host, wrong key, tampered database part, missing files part, truncated files part: all refused |
+| Management archive (scoped identity, 6 reports) | COMPLETED, 0.72 s; decrypted samples for T-05 in `~/ESDMS-review/T-05-phase8-management-archive/` (outside the repository) |
+
+Observed for this data size: RTO about 1.3 s of restore plus API start;
+RPO is the time since the last verified backup (defaults: daily database
+backup, weekly full). Production timings will scale with data and file
+volume and have not been measured. The drill's restore test was not
+recorded in the application (that needs the CEO's step-up with a two-step
+code).
+
+## 14. Status
+
+| Item | Status |
+|---|---|
+| Backup generation, encryption, file coverage, PARTIAL marking | Implemented, tested locally |
+| Local destination | Implemented, tested locally and in the drill |
+| Dropbox, Google Drive, OneDrive destinations | Implemented, **mock-tested only** |
+| Durable scheduler, signed tick | Implemented, tested locally; **no external scheduler configured** |
+| Archive identity | Implemented, tested locally (synthetic); not activated in production |
+| Retention | Implemented, tested locally (local destination) |
+| Isolated restore and drill | Performed locally (§13) |
+| Web Push with dev VAPID keys | Protocol-level check: app `deliverPush` → `web-push` → local HTTPS stand-in; VAPID JWT signature valid, aes128gcm payload decrypted, no secrets. **No real browser, iPhone or Android delivery verified** |
+| Production backups, schedules, keys, cloud accounts | **Not set up** (needs approval and custodians) |

@@ -7,7 +7,7 @@ import { addDays } from "./ledger.js";
 // days, the nearest configured threshold it has reached (e.g. 30, 7, 1 days
 // before expiry) is sent once — the outbox idempotency key records it, so
 // retries, restarts and missed runs never duplicate a reminder. This is
-// in-process logic; durable external scheduling is Phase 8 (X-04).
+// in-process logic; durable schedules: shared/jobs/scheduler.js (Phase 8).
 export async function remindExpiring(module, today) {
   const { rows: [settings] } = await pool.query("SELECT expiry_reminder_days FROM entitlement_settings");
   const thresholds = [...(settings?.expiry_reminder_days ?? [])].sort((a, b) => a - b);

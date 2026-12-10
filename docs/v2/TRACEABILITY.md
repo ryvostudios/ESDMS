@@ -103,7 +103,7 @@ Design: `ENTITLEMENTS.md`, V2-ADR-011. Company figures stay open (P-01–P-06, P
 | R8.7 | Request conversation with protected internal notes and attachments | 4H | Done | `leave_request_messages`/`_attachments` (append-only), SQL-level visibility filter |
 | R8.8 | Employee entitlement dashboard (rotation + leave) | 4I | Done | `MyRotationTab.jsx`, `MyLeaveTab.jsx` |
 | R8.9 | HR entitlement management (balances, adjustments, reconciliation, history) | §14 | Done | Rotation Employees tab; Leave Balances tab |
-| R8.10 | Notifications (submitted … expected return), idempotent, no private reasons, configurable expiry thresholds | 4J | Done (external scheduler: Phase 8; preferences: Phase 6) | `shared/notifications/notify.js`, `shared/entitlements/reminders.js`, `leave.jobs.js` |
+| R8.10 | Notifications (submitted … expected return), idempotent, no private reasons, configurable expiry thresholds | 4J | Done (durable scheduler built in Phase 8; production runner not configured, X-04; preferences: Phase 6) | `shared/notifications/notify.js`, `shared/entitlements/reminders.js`, `leave.jobs.js` |
 | R8.11 | Leave and rotation Excel reports, registered for Phase 7 | 4K | Done | `rotation-reports.service.js` (7), `leave-reports.service.js` (8), `shared/reports/workbook.js` |
 | R8.12 | Attachments on attendance correction requests | later | Open (deferred from Phase 3) | Text "supporting details" field |
 
@@ -125,7 +125,7 @@ Design: `ENTITLEMENTS.md`, V2-ADR-011. Company figures stay open (P-01–P-06, P
 | R10.1b | Company defaults and mandatory events | 6 | Done | `notification_defaults`, `preferences.service.js` |
 | R10.2 | Action Center with module-registered action types | 6 | Done (17 providers; attention counts = Action Center summary) | `shared/actions/*`, `<module>.actions.js`, `/actions` |
 | R10.3 | Coverage gaps (gate pass submit/approve/reject/overdue, demand initial decision, document expiry) | 6 | Done | NOTIFICATIONS.md §8 |
-| R10.4 | Durable reminders and job runner; Phase 8 scheduler entry point | 6 | Done (production schedule: Phase 8, X-04) | `shared/jobs/*`, `npm run jobs:run`, `POST /system/jobs/run` |
+| R10.4 | Durable reminders and job runner; Phase 8 scheduler entry point | 6 | Done (durable schedules and signed tick: Phase 8; production runner not configured, X-04) | `shared/jobs/*`, `npm run jobs:run`, `POST /system/jobs/run` |
 | R10.5 | Announcements (company, technical) | 6 | Done (department/role audience and editing: API only) | `announcements.service.js`, `/announcements`, dashboard widget |
 | R10.6 | Notification Management admin area | 6 | Done (templates deferred, R6.5c) | `notification-admin.service.js`, `/cms/notifications` |
 | R10.7 | Email channel / digests | 10 | Open (not started; Company Mail is Phase 10) | Provider boundary documented |
@@ -134,19 +134,30 @@ Design: `ENTITLEMENTS.md`, V2-ADR-011. Company figures stay open (P-01–P-06, P
 | R11.4 | Self-service My Reports | 7 | Done (11 reports) | `*.reports.js` (`self: true`) |
 | R11.5 | Administration and audit reports without secrets | 7 | Done | `users.reports.js`, `cms.reports.js`, `notifications.reports.js` |
 | R11.6 | Export history, saved configurations, audit | 7 | Done (metadata only; re-run under current permissions) | `report_exports`, `report_saved_configs`, `REPORT_EXPORTED` |
-| R11.7 | Management archive interface for Phase 8 | 7 | Prepared (contract only) | REPORTS.md §7 |
-| R11.8 | Procurement pricing-revision, previous-price comparison and carry-forward reports | 7 | Deferred | REPORTS.md §6 |
+| R11.7 | Management archive interface for Phase 8 | 7, 8 | Done (scoped archive identity, encrypted packages) | REPORTS.md §7, BACKUP.md §6 |
+| R11.8 | Procurement pricing-revision, previous-price comparison and carry-forward reports | 9 | Deferred to Phase 9 (R14.1–R14.3) | REPORTS.md §6 |
 | R11.2 | Excel quality + formula-injection protection + backend confidentiality + export audit | 7 | Done (shared layout, typed cells, legends, print setup; tested). Not opened in Microsoft Excel (see TESTING) | `workbook.js`, `excel-safety.js` |
-| R12.1 | Management archive vs encrypted DR backup | 8 | Open | — |
-| R12.2 | Durable scheduler (X-04) | 8 | Open | — |
-| R12.3 | Integrity, encryption, retention, separate permissions | 8 | Open | Cloud storage encryption key infra |
-| R12.4 | Controlled recovery; isolated restore test | 8 | Open | — |
-| R12.5 | Dropbox / Google Drive / OneDrive destinations | 8 | Partial | Dropbox + Google Drive providers exist; OneDrive missing — X-03 |
+| R12.1 | Management archive vs encrypted DR backup | 8 | Done | BACKUP.md §6, `backup-generator.js` |
+| R12.2 | Durable scheduler (X-04) | 8 | Done locally; production runner not configured (X-04) | `shared/jobs/scheduler.js`, `job_schedules`, signed `/system/jobs/tick` |
+| R12.3 | Integrity, encryption, retention, separate permissions | 8 | Done (tested locally) | `backup-crypto.js`, `backup.service.js` retention, `backup.*` permissions |
+| R12.4 | Controlled recovery; isolated restore test | 8 | Done (local drill, BACKUP.md §13) | `scripts/backup-restore.js`, `backup-restore.js` |
+| R12.5 | Dropbox / Google Drive / OneDrive destinations | 8 | Implemented, mock-tested only; live accounts need X-03 | `destinations.js` |
 | R12.6 | Production integration verification (Render, storage providers, notifications) | 9 | Open | Blocked by X-03/X-07 |
 
-## §13 Phase 10 (after the current V2 roadmap)
+## §14 Phase 9 additions (recorded in Phase 8)
+
+| ID | Requirement | Phase | Status | Existing basis |
+|---|---|---|---|---|
+| R14.1 | Procurement pricing-revision report | 9 | Open (deferred from Phase 7) | REPORTS.md §6 |
+| R14.2 | Previous-price comparison across demands | 9 | Open (deferred from Phase 7) | REPORTS.md §6 |
+| R14.3 | Carry-forward allocation reports | 9 | Open (deferred from Phase 7) | REPORTS.md §6 |
+| R14.4 | Live verification of backup destinations, external scheduler and Web Push on real devices | 9 | Open (X-03, X-04, T-02, T-03) | BACKUP.md §14 |
+
+## §13 Later phases (after the current V2 roadmap)
 
 | ID | Requirement | Phase | Status | Existing basis |
 |---|---|---|---|---|
 | R13.1 | Company Mail: Microsoft Outlook / 365 integration as an independent module | 10 | Open (not started by instruction) | — |
+| R13.3 | Outlook Calendar | 11 | Open (not started by instruction) | — |
+| R13.4 | OneDrive / SharePoint workspace (beyond backups) | 12 | Open (not started by instruction) | Phase 8 OneDrive connection is backup-only |
 | R13.2 | Real-device testing (iPhone, Android, Safari) | 9 | Open | Only Chrome desktop + iframe widths so far |

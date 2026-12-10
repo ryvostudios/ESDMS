@@ -5,10 +5,10 @@ _Update this file at every checkpoint. Keep it short._
 | | |
 |---|---|
 | Active branch | `feature/esdms-v2-platform` (from `main` @ `03552e0`) |
-| Completed | Phases 0–2 (`b8b6b4d` … `c3d3cc1`), Phase 2 security follow-up (`050e79c`), Phase 3 Attendance, Phase 4 Rotation & Leave (`abc46d2` …), Phase 4 follow-up (`2737cda`), Phase 5 Dashboards (`c54449d` … see `git log`), Phase 6 Notifications and Action Center (`ef4056e` …), Phase 7 Reports & Exports (`c583ce1` … see `git log`) |
-| In progress | Nothing. Phase 7 (Reports & Exports) is implemented and verified; Phase 8 waits for owner go-ahead |
+| Completed | Phases 0–2 (`b8b6b4d` … `c3d3cc1`), Phase 2 security follow-up (`050e79c`), Phase 3 Attendance, Phase 4 Rotation & Leave (`abc46d2` …), Phase 4 follow-up (`2737cda`), Phase 5 Dashboards (`c54449d` … see `git log`), Phase 6 Notifications and Action Center (`ef4056e` …), Phase 7 Reports & Exports (`c583ce1` … see `git log`), Phase 8 Backup, Recovery and Scheduling (`17a9c16` … see `git log`) |
+| In progress | Nothing. Phase 8 is implemented and verified locally; Phase 9 not started |
 | Push status | **Not pushed**: blocked by X-07 (Render settings unverified) |
-| Last updated | 2026-12-10 (Phase 7) |
+| Last updated | 2026-12-10 (Phase 8) |
 
 ## Phase 2A/2B results (module registry and lifecycle)
 
@@ -101,6 +101,39 @@ _Update this file at every checkpoint. Keep it short._
 - **Browser:** MFA enrollment (QR, recovery codes); step-up prompt with
   password + code, then the module change retried; two-step sign-in;
   `/recover` invalid link.
+
+## Phase 8 results (Backup, Recovery and Scheduling), details in `BACKUP.md`
+
+- **Migration** `1787449000000_backup-recovery-scheduling` (level 60).
+  Schedules are created off.
+- **8A–8E:** read-only `esdms_backup` identity held only by the worker;
+  one-snapshot database dump with every referenced private file; missing
+  files make a backup PARTIAL; encrypted packages whose keys the server
+  never holds.
+- **8F:** local, Dropbox, Google Drive and OneDrive destinations.
+  **Mock-tested only**; no real account connected.
+- **8G:** durable, timezone-aware schedules with atomic claims, retries
+  and alerts; signed tick endpoint (404 without `JOB_RUNNER_TOKEN`).
+  **No external scheduler configured** (X-04).
+- **8H:** Backup & Recovery area for CEO and IT Manager.
+- **8I:** scoped archive identity (T-06), allowlisted permissions only.
+- **8J:** verification at each destination, retention that keeps the
+  newest verified points and never touches non-ESDMS files.
+- **8K/8L:** CLI-only restore into an isolated database; a real drill on
+  the dev and restore clusters: backup 1.24 s, restore 1.03 s, 120/120
+  files, logins, permissions and DENY intact, eight negative cases refused
+  (BACKUP.md §13).
+- **8M:** backup notices and Action Center items; dev-only VAPID keys
+  (outside the repository); push verified at protocol level against a
+  local stand-in. **Not verified:** a real browser opt-in or real devices.
+- **8N:** backend 1020/1020, frontend 481/481, lint, build; browser
+  at 390/768/1280/1440 (IT Manager allowed; HR, Upper Management and
+  employee denied). The CEO dev account needs a two-step code, so CEO
+  access was checked by automated tests only.
+- **Not done:** production keys and custodians (X-08), the external
+  scheduler (X-04), real cloud accounts (X-03), visual Excel review
+  (T-05; samples prepared). Procurement pricing-revision,
+  previous-price and carry-forward reports are now Phase 9 (R14.1–R14.3).
 
 ## Phase 7 results (Reports & Exports), details in `REPORTS.md`
 
@@ -329,7 +362,10 @@ _Update this file at every checkpoint. Keep it short._
 1. **Owner:**
    - Resolve X-07 (Render deploy settings), so the branch can be pushed with
      the authorized `ryvostudios` account and a draft PR opened.
-   - Decide when to generate VAPID keys (T-03); push stays "Not configured"
-     until then.
-2. **Development:** Phase 8 (Backup & Recovery, scheduler) after go-ahead.
-   Company Mail stays Phase 10.
+   - Name recovery-key custodians (X-08) and approve the external
+     scheduler (X-04) before production backups are switched on.
+   - Review the T-05 sample workbooks in
+     `~/ESDMS-review/T-05-phase8-management-archive/`.
+2. **Development:** Phase 9 after go-ahead (includes R14.1–R14.4).
+   Company Mail is Phase 10, Outlook Calendar Phase 11, OneDrive/SharePoint
+   workspace Phase 12.

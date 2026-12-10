@@ -219,7 +219,7 @@ Add `<module>.reports.js` exporting `providers`, and one import line in
 ledger" and "leave history" catalogue entries duplicate the Rotation and
 Leave reports. They stay on `/reports/workforce` for compatibility.
 
-## 7. Phase 8 management archives (prepared, not built)
+## 7. Phase 8 management archives (built in Phase 8; BACKUP.md §6, §9–§10)
 
 - **How:** a scheduled archive must call `runExport(actor, { format: "ZIP",
   reports }, { trigger: "ARCHIVE" })` with an explicit service actor. That

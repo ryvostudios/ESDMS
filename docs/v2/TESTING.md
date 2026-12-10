@@ -84,6 +84,7 @@ CI never deploys.
 | 2026-12-09 | Phase 2 follow-up (`050e79c`) | 928/929 → deliberate `/auth/me` contract update, re-run 15/15 | 443/443 | Delegation classes, MFA policy |
 | 2026-12-09 | Phase 3 Attendance | 946/946 (clean full run, no parallel load) | 448/448, lint, build | `attendance.test.js` (13), `attendance-reports.test.js` (4), `attendance.test.jsx` (5) |
 | 2026-12-10 | Phase 4 follow-up + Phase 5 Dashboards | 986/986 (clean full run, servers stopped) | 468/468, lint, build | `entitlement-lifecycle.test.js` (4, found 3 defects, fixed), `dashboards.test.js` (11), `dashboards.test.jsx` (9). Deliberate updates: CMS area count 14 → 15; lifecycle batch includes Workforce Insights; the dashboards suite retires its synthetic IT Manager |
+| 2026-12-10 | Phase 8 Backup, Recovery and Scheduling | 1020/1020 | 481/481, lint, build | `backup.test.js` (10: encryption, full backup and isolated restore, PARTIAL on a missing file, worker and leases, archive identity, scheduler incl. concurrency/DST/retry/signed tick, retention, administration, mocked cloud destinations), `BackupPanel.test.jsx` (3). Deliberate pin updates: CMS areas 16 → 17, connections 2 → 3 (OneDrive), system roles + ARCHIVE_SERVICE, reset classification |
 | 2026-12-09 | Phase 4 Rotation & Leave | 971/971 (clean full run after browser checks; servers stopped) | 458/458, lint, build | `rotation-entitlements.test.js` (12), `leave-requests.test.js` (13), `leave.test.jsx` (12), `rotation.test.jsx` (4). Three exact pins updated on purpose (self-service permissions; Leave in maintenance in the lifecycle batch); six ADV-P1-03 leave-tab tests moved to `leave.test.jsx` with the same guarantees |
 
 ## Browser verification (Chrome via the Claude-in-Chrome extension; production preview build; synthetic dev data)
@@ -227,6 +228,18 @@ CI never deploys.
   - **Microsoft Excel:** opened a generated register through AppleScript
     without an error, but the automated PDF export failed and no visual
     review in Excel was completed (T-05). LibreOffice isn't installed.
+- **Phase 8 (8N):** Chrome, Vite dev server with synthetic dev data,
+  measured in same-origin iframes at 390/768/1280/1440 px (the window
+  can't be resized): no horizontal overflow; rows wrap their buttons under
+  the text at 390 px (fixed during the check). IT Manager sees the panel
+  without recovery downloads; HR and Upper Management get "Access denied"
+  and 403 from the API; an employee has no System Administration link and
+  gets 403. CEO not checked in the browser (dev account needs a two-step
+  code). A stale service worker from an earlier preview build had to be
+  unregistered on localhost:5173 first.
+- **Phase 8 drill (8L):** BACKUP.md §13. **Push (8M):** protocol-level
+  only (BACKUP.md §14); Chrome's permission prompt was left unanswered.
+- **Phase 8 Excel (T-05):** samples prepared, not visually inspected.
 - **Phase 7 performance (7H):** `npm test -- test/perf/synthetic-load.perf.js`;
   results in REPORTS.md §8.
 

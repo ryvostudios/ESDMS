@@ -39,8 +39,9 @@ stays open here until the owner answers.
 |---|---|---|
 | X-01 | Push identity: owner authorized the local `ryvostudios` account (2026-12-09). | Resolved, but pushing is still held by X-07 |
 | X-02 | Repository is **public**. Recommendation in CURRENT_STATUS.md → "Making the repository private". | Owner action |
-| X-03 | Company Dropbox / Google Drive / Microsoft OneDrive OAuth apps and company accounts | Live backup verification |
-| X-04 | Hosting scheduler for weekly backups (Render cron job or external scheduler; Render free web services sleep) | Reliable automatic backups |
+| X-03 | Company Dropbox / Google Drive / Microsoft OneDrive OAuth apps and company accounts (Phase 8 destinations are built and mock-tested; setup in BACKUP.md §11) | Live backup verification |
+| X-04 | Approve and create the external scheduler (recommended: Render cron job, $1/month minimum, running `scheduler:tick && backup:worker` every 15 minutes; BACKUP.md §12). Built and tested locally; nothing created. | Reliable automatic backups |
+| X-08 | Name at least two recovery-key custodians and where each private key is kept offline (BACKUP.md §5.3); generate production keys with `npm run backup:keygen` | Production backups that someone can actually restore |
 | X-05 | A verified channel (email) for security notices and recovery links. Today: in-app notices to the owner and all CEO/IT accounts; the initiator hands the recovery link over manually. | Fully self-service recovery and out-of-band notice |
 | X-06 | Meta WhatsApp Cloud API credentials and templates | Real WhatsApp delivery (deferred, unchanged) |
 | X-07 | **Blocking push.** Render settings could not be verified: no Render CLI/API credentials on this machine, and dashboard.render.com shows an error page in the automated browser. Needed: confirm (or give read access to confirm) that the ESDMS Render services auto-deploy only from `main`, that PR previews are off for each service, and that the Blueprint has no preview environments. `render.yaml` declares no `previews:` key. | Pushing the feature branch and opening the draft PR |
@@ -50,8 +51,8 @@ stays open here until the owner answers.
 | ID | Item | Status |
 |---|---|---|
 | T-01 | Inspect dashboard query plans with a realistic employee count (hundreds to thousands) and add indexes only where justified | Partly done (Phase 6): 2,000 employees / 300k notifications measured, feed plans use indexes, no new index justified. HR Action Center ~0.3 s (setup classification). Open: re-measure on production-like hardware and data |
-| T-03 | Generate VAPID keys for each environment (`npx web-push generate-vapid-keys`), store them as secrets, and verify push on real devices | Open (push stays "Not configured" until then) |
-| T-05 | Open representative exports in Microsoft Excel (Windows and Mac) to confirm layout, print setup and conditional fills; automated checks used ExcelJS only | Open |
-| T-06 | Define and approve the Phase 8 management-archive service actor (which reports, which scope) | Open (Phase 8) |
-| T-04 | Set `JOB_RUNNER_TOKEN` (≥ 32 random characters) when the Phase 8 scheduler is configured | Open (endpoint disabled until then) |
+| T-03 | Generate VAPID keys for each environment (`npx web-push generate-vapid-keys`), store them as secrets, and verify push on real devices | Partly done (Phase 8): dev-only keys in `~/.esdms-pg/dev/web-push-dev.env` (outside the repository); protocol-level delivery verified against a local stand-in. Open: production keys, a real browser opt-in (Chrome's permission prompt needs a person) and real devices |
+| T-05 | Open representative exports in Microsoft Excel (Windows and Mac) to confirm layout, print setup and conditional fills; automated checks used ExcelJS only | Open. Phase 8 prepared six synthetic archive workbooks for manual review in `~/ESDMS-review/T-05-phase8-management-archive/` (README inside); not visually inspected |
+| T-06 | Define and approve the Phase 8 management-archive service actor (which reports, which scope) | Implemented and tested with synthetic data (BACKUP.md §9–§10); the production scope and report list are a company decision, not yet made |
+| T-04 | Set `JOB_RUNNER_TOKEN` (≥ 32 random characters) when the Phase 8 scheduler is configured | Open (signed tick and run endpoints answer 404 until then) |
 | T-02 | Test on real iPhone, Android and Safari devices | Open |
