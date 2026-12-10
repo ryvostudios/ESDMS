@@ -12,6 +12,8 @@ const GUARD_PERMISSIONS = ["gate_pass.verify", "gate_pass.exit", "gate_pass.retu
 // for everyone; the Gate Pass office dashboard keeps its own entry.
 export const NAV_ITEMS = [
   { label: "Home", to: "/", icon: HomeIcon, end: true },
+  { label: "Action Center", to: "/actions", icon: ClipboardCheckIcon },
+  { label: "Announcements", to: "/announcements", icon: HomeIcon },
   { label: "Gate Pass Dashboard", to: "/gate-pass-dashboard", icon: TruckIcon, permission: OFFICE_PERMISSIONS },
   { label: "Gate Passes", to: "/gate-passes", icon: TruckIcon, permission: OFFICE_PERMISSIONS },
   { label: "Gate Approvals", to: "/approvals", icon: ClipboardCheckIcon, permission: ["gate_pass.approve"] },

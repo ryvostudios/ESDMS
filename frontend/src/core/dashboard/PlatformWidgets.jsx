@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { listNotifications } from "../api/notifications.js";
+import { announcementsApi, listNotifications } from "../api/notifications.js";
 import { useModuleStates } from "../modules/ModuleStatesContext.jsx";
 import { formatDateTime } from "../../shared/utilities/datetime.js";
 import { dashboardApi } from "./api.js";
@@ -7,7 +7,7 @@ import styles from "./Dashboard.module.css";
 import { useWidgetData } from "./use-widget-data.js";
 import { WidgetState } from "./WidgetFrame.jsx";
 
-// Always shown: what's waiting for this user, from each module's own counters.
+// Always shown: what's waiting for this user — the Action Center's counts.
 export function AttentionWidget() {
   const state = useWidgetData(() => dashboardApi.attention().then((r) => r.data));
   return (
@@ -25,15 +25,6 @@ export function AttentionWidget() {
     </WidgetState>
   );
 }
-
-const NOTICE = {
-  LEAVE_APPROVED: "Your request was approved", LEAVE_REJECTED: "Your request wasn't approved", LEAVE_INFO_REQUESTED: "A question about your request",
-  LEAVE_REQUEST_SUBMITTED: "New leave request to review", ROTATION_REQUEST_SUBMITTED: "New rotation request to review", LEAVE_REQUEST_TRANSFERRED: "A request was transferred to you",
-  LEAVE_EMPLOYEE_RESPONDED: "An employee answered your question", LEAVE_CANCELLATION_DECIDED: "Cancellation decided", ROTATION_ENTITLEMENT_EARNED: "You earned rotation days",
-  ENTITLEMENT_EXPIRING: "Entitlement expiring soon", LEAVE_UPCOMING: "Your leave starts soon", ROTATION_UPCOMING: "Your rotation starts soon",
-  ATTENDANCE_CORRECTION_DECIDED: "Attendance correction decided", GATE_PASS_APPROVED: "Gate pass approved",
-};
-const noticeLabel = (t) => NOTICE[t] ?? (t ?? "").toLowerCase().replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 
 const STATE_LABEL = { ENABLED: "On", READ_ONLY: "Read-only", MAINTENANCE: "Maintenance", DISABLED: "Off" };
 
@@ -57,12 +48,36 @@ export function SystemWidget() {
 }
 
 export function RecentNotificationsWidget() {
-  const state = useWidgetData(() => listNotifications().then((r) => r.data.slice(0, 5)));
+  const state = useWidgetData(() => listNotifications({ pageSize: 5 }).then((r) => r.data));
   return (
     <WidgetState state={state} empty={Object.assign((d) => d.length === 0, { message: "No notifications yet." })}>
       {(items) => (
         <ul className={styles.list}>
-          {items.map((n) => <li key={n.id} className={styles.item}><span>{noticeLabel(n.eventType)}</span><span className={styles.meta}>{formatDateTime(n.createdAt)}</span></li>)}
+          {items.map((n) => (
+            <li key={n.id} className={styles.item}>
+              {n.link ? <Link to={n.link}>{n.title}</Link> : <span>{n.title}</span>}
+              <span className={styles.meta}>{n.read ? "" : "New · "}{formatDateTime(n.createdAt)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </WidgetState>
+  );
+}
+
+// Current announcements for this user (plain text, newest important first).
+export function AnnouncementsWidget() {
+  const state = useWidgetData(() => announcementsApi.current().then((r) => r.data.slice(0, 3)));
+  return (
+    <WidgetState state={state} empty={Object.assign((d) => d.length === 0, { message: "No current announcements." })}>
+      {(items) => (
+        <ul className={styles.list}>
+          {items.map((a) => (
+            <li key={a.id} className={styles.item}>
+              <span>{a.priority === "IMPORTANT" ? "Important: " : ""}{a.title}</span>
+              <span className={styles.meta}>{formatDateTime(a.publishAt)}</span>
+            </li>
+          ))}
         </ul>
       )}
     </WidgetState>

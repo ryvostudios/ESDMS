@@ -16,6 +16,7 @@ export const WIDGETS = {
   "platform.attention": named(platform, "AttentionWidget"),
   "platform.system": named(platform, "SystemWidget"),
   "notifications.recent": named(platform, "RecentNotificationsWidget"),
+  "notifications.announcements": named(platform, "AnnouncementsWidget"),
   "attendance.sheet-today": named(attendance, "SheetTodayWidget"),
   "attendance.my-day": named(attendance, "MyDayWidget"),
   "leave.my-requests": named(leave, "MyLeaveWidget"),

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { listNotifications } from "../../core/api/notifications.js";
+import { Link, useNavigate } from "react-router-dom";
+import { notificationsApi } from "../../core/api/notifications.js";
 import { useAuth } from "../../core/auth/AuthContext.jsx";
 import { BellIcon } from "../../shared/icons.jsx";
 import { formatDateTime } from "../../shared/utilities/datetime.js";
@@ -17,30 +18,14 @@ function withJitter(delayMs) {
   return Math.max(0, delayMs) + Math.floor(Math.random() * JITTER_MS);
 }
 
-// Per-user, not a single shared key — this app runs on shared devices (a
-// gate kiosk/tablet across shifts), and a global key would leak one user's
-// "seen" state to whoever logs in next.
-function lastViewedKey(userId) {
-  return `esdms.notifications.lastViewedAt.${userId}`;
-}
-
-function describe(notification) {
-  if (notification.eventType === "GATE_PASS_APPROVED") {
-    const { gatePassNumber, driverName, vehicleRegistration, destination } = notification.payload;
-    return {
-      title: `Gate Pass ${gatePassNumber} approved`,
-      meta: `${driverName} · ${vehicleRegistration} → ${destination}`,
-    };
-  }
-
-  return { title: notification.eventType, meta: "" };
-}
-
 export function NotificationBell() {
   const { user } = useAuth();
-  const [notifications, setNotifications] = useState([]);
+  const navigate = useNavigate();
+  const [notifications, setNotifications] = useState(null);
   const [open, setOpen] = useState(false);
-  const [hasUnseen, setHasUnseen] = useState(false);
+  // Server-side unread count (per user, so a shared device never shows the
+  // previous user's state).
+  const [unread, setUnread] = useState(0);
   const wrapperRef = useRef(null);
   const buttonRef = useRef(null);
   const panelRef = useRef(null);
@@ -80,16 +65,11 @@ export function NotificationBell() {
       inFlight = true;
       lastPolledAt = Date.now();
 
-      listNotifications()
+      notificationsApi.unreadCount()
         .then((response) => {
           if (cancelled) return;
           currentDelay = BASE_POLL_INTERVAL_MS;
-
-          setNotifications(response.data);
-
-          const lastViewedAt = localStorage.getItem(lastViewedKey(user.id));
-          const newest = response.data[0]?.createdAt;
-          setHasUnseen(Boolean(newest) && (!lastViewedAt || new Date(newest) > new Date(lastViewedAt)));
+          setUnread(response.data.unread);
         })
         .catch(() => {
           // Silent — a failed notification poll shouldn't interrupt the
@@ -161,13 +141,19 @@ export function NotificationBell() {
 
   function handleToggle() {
     setOpen((prev) => !prev);
-
     if (!open) {
-      setHasUnseen(false);
-      if (notifications[0]) {
-        localStorage.setItem(lastViewedKey(user.id), notifications[0].createdAt);
-      }
+      notificationsApi.list({ pageSize: 8 }).then((r) => { setNotifications(r.data); setUnread(r.meta.unread); }).catch(() => setNotifications([]));
     }
+  }
+
+  // Opening a notice marks it read; the work itself is done in its module.
+  async function follow(notification) {
+    setOpen(false);
+    if (!notification.read) {
+      await notificationsApi.markRead(notification.id).catch(() => {});
+      setUnread((n) => Math.max(0, n - 1));
+    }
+    navigate(notification.link ?? "/notifications");
   }
 
   return (
@@ -177,12 +163,12 @@ export function NotificationBell() {
         ref={buttonRef}
         className={styles.button}
         onClick={handleToggle}
-        aria-label="Notifications"
+        aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
         aria-expanded={open}
         aria-controls="notifications-panel"
       >
         <BellIcon />
-        {hasUnseen && <span className={styles.dot} aria-hidden="true" />}
+        {unread > 0 && <span className={styles.badge} aria-hidden="true">{unread > 99 ? "99+" : unread}</span>}
       </button>
 
       {open && (
@@ -198,23 +184,31 @@ export function NotificationBell() {
           ref={panelRef}
           tabIndex={-1}
         >
-          <div className={styles.panelHeader}>Notifications</div>
-          {notifications.length === 0 ? (
+          <div className={styles.panelHeader}>
+            <span>Notifications</span>
+            <Link to="/notifications" onClick={() => setOpen(false)}>View all</Link>
+          </div>
+          {notifications === null ? (
+            <p className={styles.empty}>Loading…</p>
+          ) : notifications.length === 0 ? (
             <p className={styles.empty}>No notifications yet.</p>
           ) : (
             <ul className={styles.list}>
-              {notifications.map((notification) => {
-                const { title, meta } = describe(notification);
-                return (
-                  <li className={styles.item} key={notification.id}>
-                    <p className={styles.itemTitle}>{title}</p>
-                    {meta && <p className={styles.itemMeta}>{meta}</p>}
-                    <p className={styles.itemMeta}>{formatDateTime(notification.createdAt)}</p>
-                  </li>
-                );
-              })}
+              {notifications.map((notification) => (
+                <li className={styles.item} key={notification.id}>
+                  <button type="button" className={styles.itemButton} onClick={() => follow(notification)}>
+                    <span className={styles.itemTitle}>{!notification.read && <span className={styles.unreadDot} aria-label="Unread" />}{notification.title}</span>
+                    {notification.summary && <span className={styles.itemMeta}>{notification.summary}</span>}
+                    <span className={styles.itemMeta}>{formatDateTime(notification.createdAt)}</span>
+                  </button>
+                </li>
+              ))}
             </ul>
           )}
+          <div className={styles.panelFooter}>
+            <Link to="/actions" onClick={() => setOpen(false)}>Action Center</Link>
+            <Link to="/settings/notifications" onClick={() => setOpen(false)}>Settings</Link>
+          </div>
         </div>
       )}
     </div>

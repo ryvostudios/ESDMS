@@ -55,6 +55,8 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // Push display/click handlers (public/push-handler.js; V2 Phase 6).
+        importScripts: ['/push-handler.js'],
         // Precached, cache-first: only the built app shell (HTML/JS/CSS/
         // icons) — static, non-sensitive, versioned per build.
         globPatterns: ['**/*.{js,css,html,svg,png}'],

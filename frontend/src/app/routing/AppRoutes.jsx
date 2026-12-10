@@ -40,6 +40,10 @@ import { ReceiptDetailPage } from "../../modules/receiving/pages/ReceiptDetailPa
 import { DriversPage, VehiclesPage } from "../../modules/fleet/FleetMasterPage.jsx";
 import { DiagnosticsPage } from "./DiagnosticsPage.jsx";
 import { HelpPage } from "./HelpPage.jsx";
+import { NotificationsPage } from "../../modules/notifications/pages/NotificationsPage.jsx";
+import { ActionCenterPage } from "../../modules/notifications/pages/ActionCenterPage.jsx";
+import { AnnouncementsPage } from "../../modules/notifications/pages/AnnouncementsPage.jsx";
+import { NotificationSettingsPage } from "../../modules/notifications/pages/NotificationSettingsPage.jsx";
 import { SecuritySettingsPage } from "../../modules/security/SecuritySettingsPage.jsx";
 import { RecoverPage } from "../../modules/security/RecoverPage.jsx";
 import { AttendanceSheetPage } from "../../modules/attendance/pages/AttendanceSheetPage.jsx";
@@ -79,6 +83,10 @@ export function AppRoutes() {
         <Route path="/cms/:area?" element={<PermissionRoute permissions={CMS_PERMISSIONS}><CmsPage /></PermissionRoute>} />
         <Route path="/change-password" element={<ChangePasswordPage />} />
         <Route path="/help" element={<HelpPage />} />
+        <Route path="/notifications" element={<NotificationsPage />} />
+        <Route path="/actions" element={<ActionCenterPage />} />
+        <Route path="/announcements" element={<AnnouncementsPage />} />
+        <Route path="/settings/notifications" element={<NotificationSettingsPage />} />
         <Route path="/security" element={<SecuritySettingsPage />} />
         <Route path="/attendance" element={<PermissionRoute permissions={ATTENDANCE_VIEW_PERMISSIONS}><AttendanceSheetPage /></PermissionRoute>} />
         <Route path="/attendance/overview" element={<PermissionRoute permissions={ATTENDANCE_VIEW_PERMISSIONS}><AttendanceOverviewPage /></PermissionRoute>} />

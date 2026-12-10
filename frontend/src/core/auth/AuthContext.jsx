@@ -1,3 +1,4 @@
+import { releaseThisDevice } from "../../modules/notifications/push.js";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { apiClient, configureApiClient } from "../api/client.js";
 
@@ -57,6 +58,8 @@ export function AuthProvider({ children }) {
   // still be live server-side. Callers should catch and surface the
   // rejection (see TopBar.jsx) rather than treating this as fire-and-forget.
   const logout = useCallback(async () => {
+    // A shared device must stop receiving the previous user's push.
+    await releaseThisDevice();
     await apiClient.post("/auth/logout", undefined, { suppressUnauthorizedHandling: true });
     clearSession();
   }, [clearSession]);
