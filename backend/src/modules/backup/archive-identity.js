@@ -58,7 +58,8 @@ export async function archiveScope() {
   const { rows: sites } = await pool.query("SELECT id, name FROM sites WHERE is_active ORDER BY name");
   // Report metadata only (titles and levels), so the selection can be made
   // by staff who can't run these reports themselves.
-  const reports = PROVIDERS.filter((p) => !p.self).map((p) => ({ id: p.id, title: p.title, category: p.category, confidentiality: p.confidentiality, available: canRun(actor, p) }));
+  const reports = PROVIDERS.filter((p) => !p.self).map((p) => ({ id: p.id, title: p.title, category: p.category, confidentiality: p.confidentiality, available: canRun(actor, p),
+    missing: [...(p.permissions.some((c) => actor.permissions.has(c)) ? [] : [p.permissions[0]]), ...(p.requires ?? []).filter((c) => !actor.permissions.has(c))] }));
   return { siteId: actor.siteId, departmentId: actor.departmentId, site: u.site, department: u.department, permissions: [...actor.permissions].sort(), allowed: allowedArchivePermissions(), sites, reports };
 }
 

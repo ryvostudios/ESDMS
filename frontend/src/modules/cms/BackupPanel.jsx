@@ -68,7 +68,7 @@ export function BackupPanel() {
           <div className={styles.actions}><Button variant="secondary" onClick={() => api.retention().then((r) => setPlan(r.data)).catch((e) => setMessage(e.message))}>Preview</Button></div>
           {plan && <>
             {plan.delete.length === 0 ? <p className={styles.empty}>Nothing to remove.</p> : (
-              <ul className={styles.list}>{plan.delete.map((d) => <li key={`${d.runId}:${d.destination}`} className={styles.item}><div className={styles.itemBody}><p className={styles.itemTitle}>{KIND[d.kind]} · {formatDateTime(d.createdAt)}</p><p className={styles.meta}>Would be removed from {d.destination}</p></div></li>)}</ul>
+              <ul className={styles.list}>{plan.delete.map((d) => <li key={`${d.runId}:${d.destination}`} className={`${styles.item} ${local.wrap}`}><div className={styles.itemBody}><p className={styles.itemTitle}>{KIND[d.kind]} · {formatDateTime(d.createdAt)}</p><p className={styles.meta}>Would be removed from {d.destination}</p></div></li>)}</ul>
             )}
             {plan.kept.map((k) => <p key={`${k.runId}:${k.destination}`} className={styles.meta}>Kept: {KIND[k.kind]} of {formatDateTime(k.createdAt)} — {k.reason}</p>)}
             {plan.delete.length > 0 && <div className={styles.actions}><Button variant="danger" onClick={() => act(() => apiClient.post("/backup/retention/apply"), (r) => `Removed ${r.data.deleted}; ${r.data.failed} failed.`).then(() => setPlan(null))}>Remove {plan.delete.length} old backup(s)</Button></div>}
@@ -106,7 +106,7 @@ function Destinations({ data, can, act }) {
       <p className={styles.meta}>Backups are encrypted before they leave the server. Cloud accounts are connected under Integrations → Cloud Storage; a backup destination never creates sharing links.</p>
       {data.destinations.length === 0 ? <p className={styles.empty}>No destination yet.</p> : (
         <ul className={styles.list}>{data.destinations.map((d) => (
-          <li key={d.id} className={styles.item}>
+          <li key={d.id} className={`${styles.item} ${local.wrap}`}>
             <div className={styles.itemBody}>
               <p className={styles.itemTitle}>{d.label} · {PROVIDER[d.provider]} · {d.role === "PRIMARY" ? "Primary" : "Secondary"}{d.enabled ? "" : " · Off"}</p>
               <p className={styles.meta}>Folder {d.folder} · {d.status === "CONFIGURED" ? "Working" : d.status === "DISCONNECTED" ? "Needs reconnecting" : "Error"}{d.lastSuccessAt ? ` · last backup ${formatDateTime(d.lastSuccessAt)}` : ""}{d.lastError ? ` · ${d.lastError}` : ""}</p>
@@ -145,7 +145,7 @@ function Schedules({ data, can, act }) {
       <ul className={styles.list}>{data.schedules.map((s) => {
         const e = edit(s);
         return (
-          <li key={s.job} className={styles.item}>
+          <li key={s.job} className={`${styles.item} ${local.wrap}`}>
             <div className={styles.itemBody}>
               <p className={styles.itemTitle}>{JOB[s.job] ?? s.job} · {s.enabled ? "On" : "Off"}</p>
               <p className={styles.meta}>{s.cadence === "WEEKLY" ? `${DAYS[s.weekday]}s at ${s.localTime}` : s.cadence === "DAILY" ? `Daily at ${s.localTime}` : `Every ${s.intervalMinutes} minutes`} ({s.timezone}){s.enabled && s.nextDueAt ? ` · next ${formatDateTime(s.nextDueAt)}` : ""}{s.lastStatus ? ` · last ${s.lastStatus.toLowerCase()}` : ""}{s.failures ? ` · ${s.failures} failure(s) in a row` : ""}</p>
@@ -170,7 +170,7 @@ function History({ data, can, act, setMessage }) {
       <h2 id="bk-history" className={styles.cardTitle}>Backup history</h2>
       {data.runs.length === 0 ? <p className={styles.empty}>No backups yet.</p> : (
         <ul className={styles.list}>{data.runs.map((r) => (
-          <li key={r.id} className={styles.item}>
+          <li key={r.id} className={`${styles.item} ${local.wrap}`}>
             <div className={styles.itemBody}>
               <p className={styles.itemTitle}>{r.kindLabel} · {STATUS[r.status] ?? r.status}{r.status === "COMPLETED" && r.verifiedAt ? " and verified" : ""}</p>
               <p className={styles.meta}>{formatDateTime(r.createdAt)}{r.sizeBytes ? ` · ${SIZE(r.sizeBytes)}` : ""}{r.kind === "FULL" && r.fileCount !== null ? ` · ${r.fileCount} file(s)` : ""}{r.filesMissing ? ` · ${r.filesMissing} missing` : ""}{r.restoreTestedAt ? ` · restore-tested ${formatDateTime(r.restoreTestedAt)}` : ""}</p>
@@ -210,7 +210,7 @@ function Settings({ data, scope, act }) {
         <h3 className={styles.cardTitle}>Management archive reports</h3>
         <p className={styles.meta}>The archive is produced by a dedicated identity that can&apos;t sign in. It can only run reports it has been given permission for below.</p>
         <ul className={local.checks}>{scope.reports.map((r) => (
-          <li key={r.id}><label className={local.toggle}><input type="checkbox" className={styles.check} checked={picked.has(r.id)} onChange={() => toggleReport(r.id)} /> {r.title} <span className={styles.badge}>{r.confidentiality.toLowerCase()}</span>{!r.available && <span className={styles.meta}> · needs permission</span>}</label></li>
+          <li key={r.id}><label className={local.toggle}><input type="checkbox" className={styles.check} checked={picked.has(r.id)} onChange={() => toggleReport(r.id)} /> {r.title} <span className={styles.badge}>{r.confidentiality.toLowerCase()}</span>{!r.available && <span className={styles.meta}> · needs {r.missing?.length ? r.missing.join(", ") : "permission"}</span>}</label></li>
         ))}</ul>
       </>}
       <div className={styles.actions}><Button onClick={() => act(() => apiClient.put("/backup/settings", { ...s, revision: data.settings.revision }), "Settings saved.")}>Save settings</Button></div>

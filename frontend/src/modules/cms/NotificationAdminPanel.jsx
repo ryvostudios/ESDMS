@@ -86,7 +86,7 @@ export function NotificationAdminPanel() {
 
       <section className={styles.card} aria-labelledby="nm-jobs">
         <h2 id="nm-jobs" className={styles.cardTitle}>Background jobs</h2>
-        <p className={styles.meta}>Reminders run inside the server on a best-effort timer. A production schedule (Phase 8) isn&apos;t configured or verified yet.</p>
+        <p className={styles.meta}>Reminders run inside the server on a best-effort timer. Durable schedules are run by an external scheduler (see Backup &amp; Recovery); none is configured or verified in production yet.</p>
         {data.jobs.length === 0 ? <p className={styles.empty}>No runs recorded yet.</p> : (
           <div className={styles.tableWrap}><table className={styles.prefTable}><thead><tr><th scope="col">Job</th><th scope="col">Day</th><th scope="col">Status</th><th scope="col">Runs</th></tr></thead>
             <tbody>{data.jobs.slice(0, 30).map((j) => <tr key={`${j.job}:${j.run_key}`}><td>{j.job}</td><td>{j.run_key}</td><td>{j.status}</td><td>{j.attempts}</td></tr>)}</tbody></table></div>
