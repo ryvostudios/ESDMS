@@ -23,7 +23,11 @@
     "user:bootstrap-it-manager": "node scripts/bootstrap-it-manager.js",
     "test": "DOTENV_CONFIG_PATH=.env.test node scripts/run-tests-with-disposable-db.js",
     "test:provided": "ESDMS_TEST_DATABASE_MODE=provided DOTENV_CONFIG_PATH=.env.test node scripts/run-tests-with-disposable-db.js",
-    "jobs:run": "node scripts/run-jobs.js"
+    "jobs:run": "node scripts/run-jobs.js",
+    "backup:keygen": "node scripts/backup-keygen.js",
+    "backup:worker": "node scripts/backup-worker.js",
+    "backup:restore": "node scripts/backup-restore.js",
+    "scheduler:tick": "node scripts/scheduler-tick.js"
   },
   "private": true,
   "dependencies": {

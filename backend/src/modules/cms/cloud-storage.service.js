@@ -3,7 +3,7 @@ import pool from '../../config/database.js';
 import config from '../../config/env.js';
 import { withTransaction } from '../../shared/db/with-transaction.js';
 import { extractToken } from '../../shared/http/extract-token.js';
-import { cloudConfig, providerSetup, PROVIDERS } from '../../shared/storage/cloud-config.js';
+import { cloudConfig, OPERATIONAL_PROVIDERS, providerSetup, PROVIDERS } from '../../shared/storage/cloud-config.js';
 import { seal, unseal, digest } from '../../shared/storage/cloud-crypto.js';
 import { authorizationUrl, exchangeTokens, providerClient } from '../../shared/storage/cloud-providers.js';
 import { connectionClient, ensureFolders, health, recordCloudAudit } from '../../shared/storage/cloud-store.js';
@@ -58,7 +58,7 @@ export async function callback(req,provider) {
   try {
     if (error || typeof code!=='string' || !code || code.length>8192) throw new ValidationError('Provider authorization was not completed.');
     const {verifier}=unseal(consumed.verifier,`state:${digest(state)}`);
-    const tokens=await exchangeTokens(provider,{grant_type:'authorization_code',code,...(provider==='dropbox'?{code_verifier:verifier}:{})});
+    const tokens=await exchangeTokens(provider,{grant_type:'authorization_code',code,...(['dropbox','onedrive'].includes(provider)?{code_verifier:verifier}:{})});
     if (!tokens.refreshToken) throw new ServiceUnavailableError('Provider did not grant offline access. Restart connection with consent.');
     const client=providerClient(provider,tokens.accessToken);
     const account=await client.account();
@@ -86,6 +86,7 @@ export async function callback(req,provider) {
 }
 export async function activate(actor, provider, revision) {
   if (provider!=='legacy') assertProvider(provider);
+  if (provider!=='legacy' && !OPERATIONAL_PROVIDERS.includes(provider)) throw new ConflictError('This provider is available for backups only, not for everyday document storage.');
   return withTransaction(async db=>{
     const active=(await db.query('SELECT * FROM cloud_storage_active WHERE singleton FOR UPDATE')).rows[0];
     if (active.revision!==revision) throw new ConflictError('Storage selection changed. Reload before saving.');

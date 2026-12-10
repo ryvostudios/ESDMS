@@ -104,6 +104,9 @@ const OPERATIONAL_TABLES_IN_DELETE_ORDER = [
   "announcements",
   "report_exports",
   "report_saved_configs",
+  "backup_uploads",
+  "backup_runs",
+  "scheduler_nonces",
   "user_permission_bundle_assignments",
   "user_permission_overrides",
 
@@ -119,6 +122,10 @@ const OPERATIONAL_TABLES_IN_DELETE_ORDER = [
 // permanent original CEO login.
 const PRESERVED_TABLES = [
   "pgmigrations",
+  // Backup & Recovery configuration (V2 Phase 8); run history is deleted.
+  "backup_settings",
+  "backup_destinations",
+  "job_schedules",
   "roles",
   "permissions",
   "role_permissions",
@@ -331,6 +338,9 @@ async function main() {
     await client.query("UPDATE rotation_policy_versions SET created_by_user_id=NULL WHERE created_by_user_id<>$1",[originalCeo.id]);
     await client.query("UPDATE leave_type_versions SET created_by_user_id=NULL WHERE created_by_user_id<>$1",[originalCeo.id]);
     await client.query("UPDATE entitlement_settings SET updated_by_user_id=NULL WHERE updated_by_user_id<>$1",[originalCeo.id]);
+    await client.query("UPDATE backup_settings SET updated_by_user_id=NULL WHERE updated_by_user_id<>$1",[originalCeo.id]);
+    await client.query("UPDATE job_schedules SET updated_by_user_id=NULL WHERE updated_by_user_id<>$1",[originalCeo.id]);
+    await client.query("UPDATE backup_destinations SET created_by_user_id=NULL WHERE created_by_user_id<>$1",[originalCeo.id]);
     await client.query("UPDATE dashboard_settings SET updated_by_user_id=NULL WHERE updated_by_user_id<>$1",[originalCeo.id]);
     await client.query("UPDATE staffing_thresholds SET updated_by_user_id=NULL WHERE updated_by_user_id<>$1",[originalCeo.id]);
     await client.query("UPDATE notification_defaults SET updated_by_user_id=NULL WHERE updated_by_user_id<>$1",[originalCeo.id]);

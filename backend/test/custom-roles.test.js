@@ -41,7 +41,7 @@ test("existing roles become read-only system roles with an exact field-audience 
   const { rows } = await pool.query("SELECT name, is_system, field_audience FROM roles WHERE is_system ORDER BY name");
   const audience = Object.fromEntries(rows.map((row) => [row.name, row.field_audience]));
   assert.deepEqual(audience, {
-    ADMIN: "NONE", CEO: "ALL", EMPLOYEE: "NONE", GATE_GUARD: "NONE", HR: "HR", IT_MANAGER: "NONE", SITE_MANAGER: "NONE", TEAM_LEAD: "NONE", UPPER_MANAGEMENT: "MANAGEMENT",
+    ADMIN: "NONE", ARCHIVE_SERVICE: "NONE", CEO: "ALL", EMPLOYEE: "NONE", GATE_GUARD: "NONE", HR: "HR", IT_MANAGER: "NONE", SITE_MANAGER: "NONE", TEAM_LEAD: "NONE", UPPER_MANAGEMENT: "MANAGEMENT",
   });
   await assert.rejects(pool.query("UPDATE roles SET name = 'Chief' WHERE name = 'CEO'"), /system roles cannot be renamed/);
   await assert.rejects(pool.query("DELETE FROM roles WHERE name = 'EMPLOYEE'"), /archived, never deleted/);

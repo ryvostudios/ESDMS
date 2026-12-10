@@ -6,6 +6,7 @@ import { events as procurement } from "../../modules/material-demand/material-de
 import { events as receiving } from "../../modules/receiving/receiving.notifications.js";
 import { events as rotation } from "../../modules/rotation/rotation.notifications.js";
 import { events as workforce } from "../../modules/workforce/workforce.notifications.js";
+import { events as backup } from "../../modules/backup/backup.notifications.js";
 
 // Trusted, code-defined notification event registry (docs/v2/NOTIFICATIONS.md
 // §2). Modules declare their events in <module>.notifications.js; a new
@@ -26,7 +27,7 @@ const core = [
 ];
 
 const DEFAULTS = { priority: "NORMAL", mandatory: false, channels: ["IN_APP", "PUSH"], retention: "STANDARD" };
-export const EVENTS = new Map([...core, ...security, ...attendance, ...leave, ...rotation, ...workforce, ...gatePass, ...procurement, ...receiving]
+export const EVENTS = new Map([...core, ...security, ...attendance, ...leave, ...rotation, ...workforce, ...gatePass, ...procurement, ...receiving, ...backup]
   .map((e) => [e.type, Object.freeze({ ...DEFAULTS, ...e })]));
 
 export const definitionOf = (type) => EVENTS.get(type) ?? null;

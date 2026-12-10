@@ -17,6 +17,7 @@ import deliveryChallan from "../../modules/delivery-challan/delivery-challan.mod
 import receiving from "../../modules/receiving/receiving.module.js";
 import attendance from "../../modules/attendance/attendance.module.js";
 import reportCenter from "../reports/report-center.module.js";
+import backup from "../../modules/backup/backup.module.js";
 
 // The single, trusted list of ESDMS modules (docs/v2/MODULE_REGISTRY.md).
 // Adding a module = write its <name>.module.js manifest, import it here,
@@ -29,7 +30,6 @@ export const STATES = Object.freeze(["ENABLED", "READ_ONLY", "MAINTENANCE", "DIS
 const RANK = Object.freeze({ ENABLED: 0, READ_ONLY: 1, MAINTENANCE: 2, DISABLED: 3 });
 
 const PLANNED = [
-  ["backup", "Backup & Recovery", "Platform", "Scheduled encrypted backups and controlled recovery (V2 Phase 8).", []],
   ["inventory", "Inventory", "Supply Chain", "Stock ledger and balances. Not approved for this upgrade.", ["receiving"]],
   ["maintenance", "Maintenance", "Operations", "Equipment maintenance. Not approved for this upgrade.", []],
   ["hse", "HSE", "Operations", "Health, safety and environment. Not approved for this upgrade.", []],
@@ -50,7 +50,7 @@ function deepFreeze(value) {
 export const MODULES = deepFreeze([
   authentication, accessGovernance, organization, systemAdministration, notifications,
   workforce, leave, rotation, attendance, workforceInsights, fleet, gatePass,
-  materialCatalog, materialDemand, procurement, ipo, deliveryChallan, receiving, reportCenter,
+  materialCatalog, materialDemand, procurement, ipo, deliveryChallan, receiving, reportCenter, backup,
   ...PLANNED,
 ]);
 

@@ -15,6 +15,7 @@ export const AREAS = [
   { id: 'system', label: 'System', permissions: ['cms.system.view'] },
   { id: 'dashboards', label: 'Dashboards', permissions: ['dashboard.configure'] },
   { id: 'notifications', label: 'Notification Management', permissions: ['notifications.manage'] },
+  { id: 'backup', label: 'Backup & Recovery', permissions: ['backup.view'] },
 ];
 export const SETTINGS = Object.freeze({
   'company.display_name': { category:'branding', label:'Company display name', description:'Public company name on the sign-in screen. Does not change issued documents.', max:150, min:1 },

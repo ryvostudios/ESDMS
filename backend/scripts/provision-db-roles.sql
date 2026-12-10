@@ -168,7 +168,7 @@ TO esdms_runtime;
 
 GRANT SELECT, UPDATE ON TABLE public.cms_settings, public.cloud_storage_connections, public.cloud_storage_active TO esdms_runtime;
 -- Module lifecycle rows are updated in place on re-enable, never deleted.
-GRANT SELECT, INSERT, UPDATE ON TABLE public.cloud_storage_objects, public.module_states, public.it_authority_requests, public.password_recovery_tokens, public.attendance_policies, public.attendance_statuses, public.attendance_eligibility, public.public_holidays, public.attendance_sessions, public.attendance_records, public.attendance_correction_requests, public.attendance_amendments, public.attendance_events, public.rotation_policy_versions, public.rotation_enrollments, public.leave_type_versions, public.entitlement_adjustments, public.entitlement_lots, public.entitlement_allocations, public.leave_request_messages, public.leave_request_attachments, public.module_event_cursors, public.entitlement_settings, public.dashboard_preferences, public.dashboard_settings, public.staffing_thresholds, public.notification_reads, public.notification_preferences, public.notification_defaults, public.push_subscriptions, public.job_runs, public.announcements, public.report_exports, public.report_saved_configs TO esdms_runtime;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.cloud_storage_objects, public.module_states, public.it_authority_requests, public.password_recovery_tokens, public.attendance_policies, public.attendance_statuses, public.attendance_eligibility, public.public_holidays, public.attendance_sessions, public.attendance_records, public.attendance_correction_requests, public.attendance_amendments, public.attendance_events, public.rotation_policy_versions, public.rotation_enrollments, public.leave_type_versions, public.entitlement_adjustments, public.entitlement_lots, public.entitlement_allocations, public.leave_request_messages, public.leave_request_attachments, public.module_event_cursors, public.entitlement_settings, public.dashboard_preferences, public.dashboard_settings, public.staffing_thresholds, public.notification_reads, public.notification_preferences, public.notification_defaults, public.push_subscriptions, public.job_runs, public.announcements, public.report_exports, public.report_saved_configs, public.job_schedules, public.scheduler_nonces, public.backup_settings, public.backup_destinations, public.backup_runs, public.backup_uploads TO esdms_runtime;
 -- attendance_amendments/attendance_events are append-only: a trigger refuses UPDATE/DELETE whatever the grant.
 
 -- Capability definitions are migration-owned reference data. Runtime may
@@ -345,6 +345,12 @@ ALTER TABLE public.job_runs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.announcements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.report_exports ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.report_saved_configs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.job_schedules ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.scheduler_nonces ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.backup_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.backup_destinations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.backup_runs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.backup_uploads ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.departments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.document_number_counters ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.document_number_settings ENABLE ROW LEVEL SECURITY;
@@ -454,6 +460,12 @@ BEGIN
     'announcements',
     'report_exports',
     'report_saved_configs',
+    'job_schedules',
+    'scheduler_nonces',
+    'backup_settings',
+    'backup_destinations',
+    'backup_runs',
+    'backup_uploads',
     'cloud_storage_connections',
     'cloud_storage_active',
     'cloud_storage_oauth_states',
@@ -693,6 +705,12 @@ expected_privileges(table_name, privilege_type) AS (
     ('announcements', 'SELECT'), ('announcements', 'INSERT'), ('announcements', 'UPDATE'),
     ('report_exports', 'SELECT'), ('report_exports', 'INSERT'), ('report_exports', 'UPDATE'),
     ('report_saved_configs', 'SELECT'), ('report_saved_configs', 'INSERT'), ('report_saved_configs', 'UPDATE'),
+    ('job_schedules', 'SELECT'), ('job_schedules', 'INSERT'), ('job_schedules', 'UPDATE'),
+    ('scheduler_nonces', 'SELECT'), ('scheduler_nonces', 'INSERT'), ('scheduler_nonces', 'UPDATE'),
+    ('backup_settings', 'SELECT'), ('backup_settings', 'INSERT'), ('backup_settings', 'UPDATE'),
+    ('backup_destinations', 'SELECT'), ('backup_destinations', 'INSERT'), ('backup_destinations', 'UPDATE'),
+    ('backup_runs', 'SELECT'), ('backup_runs', 'INSERT'), ('backup_runs', 'UPDATE'),
+    ('backup_uploads', 'SELECT'), ('backup_uploads', 'INSERT'), ('backup_uploads', 'UPDATE'),
     ('cms_settings', 'SELECT'),
     ('cms_settings', 'UPDATE'),
     ('permission_bundles', 'SELECT'),

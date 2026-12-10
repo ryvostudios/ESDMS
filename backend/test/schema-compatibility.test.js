@@ -10,8 +10,8 @@ import { inspectSchemaCompatibility } from "../src/shared/db/schema-compatibilit
 // produce against a live server.
 
 const HEALTHY_SCHEMA = {
-  applied_count: 59,
-  latest_applied: "1787448000000_reports-center",
+  applied_count: 60,
+  latest_applied: "1787449000000_backup-recovery-scheduling",
   expected_applied: true,
   cloud_storage_columns_present: true,
   cms_columns_present: true,
@@ -24,6 +24,7 @@ const HEALTHY_SCHEMA = {
   dashboards_present: true,
   notification_center_present: true,
   report_center_present: true,
+  backup_present: true,
   role_field_audience_present: true,
   cms_audit_scope_trigger_present: true,
   required_column_present: true,

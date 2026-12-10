@@ -14,7 +14,7 @@ import { JOBS } from "./registry.js";
 
 const UNAVAILABLE = new Set(["DISABLED", "MAINTENANCE"]);
 
-export async function runJob(id, { trigger = "CLI", today = currentDateInAppTimezone() } = {}) {
+export async function runJob(id, { trigger = "CLI", today = currentDateInAppTimezone(), slot = null } = {}) {
   const job = JOBS.find((j) => j.id === id);
   if (!job) throw new Error(`Unknown job ${id}`);
   const state = job.module === "notifications" ? "ENABLED" : effectiveStates(await restrictedStateRows(), null)[job.module];
@@ -29,7 +29,7 @@ export async function runJob(id, { trigger = "CLI", today = currentDateInAppTime
          ON CONFLICT (job, run_key) DO UPDATE SET status = 'RUNNING', trigger = EXCLUDED.trigger, attempts = job_runs.attempts + 1,
            started_at = CURRENT_TIMESTAMP, finished_at = NULL, error = NULL`, [id, today, trigger]);
       try {
-        const result = await job.run({ today });
+        const result = await job.run({ today, slot, trigger });
         await client.query("UPDATE job_runs SET status = 'SUCCEEDED', result = $3, finished_at = CURRENT_TIMESTAMP WHERE job = $1 AND run_key = $2",
           [id, today, JSON.stringify(result ?? {})]);
         return { job: id, status: "SUCCEEDED", result };
@@ -47,9 +47,10 @@ export async function runJob(id, { trigger = "CLI", today = currentDateInAppTime
   }
 }
 
+// Every job except schedule-only ones (backups, outbox drain).
 export async function runAll(options) {
   const results = [];
-  for (const job of JOBS) results.push(await runJob(job.id, options));
+  for (const job of JOBS.filter((j) => !j.scheduledOnly)) results.push(await runJob(job.id, options));
   return results;
 }
 
