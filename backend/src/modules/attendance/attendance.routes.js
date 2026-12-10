@@ -2,11 +2,14 @@ import { Router } from "express";
 import pool from "../../config/database.js";
 import { authenticate } from "../../middleware/authenticate.js";
 import { requirePermission } from "../../shared/authorization/require-permission.js";
+import { requirePasswordChanged } from "../../shared/authorization/require-password-changed.js";
 import { asyncHandler } from "../../shared/http/async-handler.js";
 import { validateUuidParam } from "../../shared/http/validate-uuid-param.js";
 import { hasCompanyWideAttendance } from "./attendance.authorization.js";
 import * as sheet from "./attendance-sheet.service.js";
 import * as corrections from "./attendance-corrections.service.js";
+import * as evidence from "./attendance-evidence.service.js";
+import { evidenceUpload } from "./attendance-evidence.upload.js";
 import * as insights from "./attendance-insights.service.js";
 import * as settings from "./attendance-config.service.js";
 import { buildReport } from "./attendance-reports.service.js";
@@ -25,6 +28,7 @@ const ANY = [...VIEW, "attendance.self.view"];
 
 router.use(authenticate);
 router.param("id", validateUuidParam("id"));
+router.param("attachmentId", validateUuidParam("attachmentId"));
 
 router.get("/sites", requirePermission(...VIEW), reply(async (req) => (await pool.query(
   "SELECT id, name, code FROM sites WHERE is_active AND ($1::uuid IS NULL OR id = $1) ORDER BY name",
@@ -44,6 +48,23 @@ router.post("/me/corrections/:id/withdraw", requirePermission("attendance.self.c
 
 // Corrections and amendments
 router.get("/corrections", requirePermission("attendance.corrections.review", "attendance.audit.view"), reply((req) => corrections.listCorrections(req.user, req.query)));
+router.get("/corrections/:id/evidence", requirePasswordChanged, requirePermission("attendance.self.view", "attendance.corrections.review"),
+  reply((req) => evidence.listEvidence(req.user, req.params.id)));
+router.get("/corrections/:id/evidence/:attachmentId", requirePasswordChanged, requirePermission("attendance.self.view", "attendance.corrections.review"),
+  asyncHandler(async (req, res) => {
+    const file = await evidence.readEvidence(req.user, req.params.id, req.params.attachmentId);
+    const extension = file.mimeType === "image/png" ? "png" : "jpg";
+    res.set({
+      "Content-Type": file.mimeType,
+      "Content-Disposition": `attachment; filename="attendance-evidence.${extension}"`,
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+    }).send(file.buffer);
+  }));
+router.post("/corrections/:id/evidence", requirePasswordChanged, requirePermission("attendance.self.correct"), evidenceUpload,
+  reply((req) => evidence.addEvidence(req.user, req.params.id, req.file)));
+router.delete("/corrections/:id/evidence/:attachmentId", requirePasswordChanged, requirePermission("attendance.self.correct"),
+  reply((req) => evidence.removeEvidence(req.user, req.params.id, req.params.attachmentId)));
 router.post("/corrections/:id/decide", requirePermission("attendance.corrections.review"), reply((req) => corrections.decideCorrection(req.user, req.params.id, req.body)));
 router.post("/records/:id/amend", requirePermission("attendance.correct"), reply((req) => corrections.amendRecord(req.user, req.params.id, req.body)));
 router.get("/records/:id/history", requirePermission("attendance.audit.view", "attendance.correct"), reply((req) => corrections.recordHistory(req.user, req.params.id)));

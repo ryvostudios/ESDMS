@@ -5,6 +5,7 @@ import { FormField, Select, Textarea, Input } from "../../../shared/components/F
 import { PageHeader } from "../../../shared/components/PageHeader.jsx";
 import { ErrorState, LoadingState } from "../../../shared/components/StatePanel.jsx";
 import { attendanceApi } from "../api.js";
+import { CorrectionEvidence } from "../components/CorrectionEvidence.jsx";
 import { CATEGORY_LABEL, localToday } from "../attendance-format.js";
 import styles from "./Attendance.module.css";
 
@@ -132,7 +133,13 @@ export function MyAttendancePage() {
                   <tr key={c.id}>
                     <td>{c.attendance_date}</td><td>{c.current_status ?? "—"}</td><td>{c.requested_status}</td>
                     <td>{c.status.charAt(0) + c.status.slice(1).toLowerCase()}</td><td>{c.review_remarks ?? ""}</td>
-                    <td>{c.status === "PENDING" && <Button variant="ghost" onClick={async () => { await attendanceApi.withdrawCorrection(c.id); setReloadKey((k) => k + 1); }}>Withdraw</Button>}</td>
+                    <td>
+                      <CorrectionEvidence requestId={c.id} editable={c.status === "PENDING" && hasPermission("attendance.self.correct")} />
+                      {c.status === "PENDING" && hasPermission("attendance.self.correct") && <Button variant="ghost" onClick={async () => {
+                        await attendanceApi.withdrawCorrection(c.id);
+                        setReloadKey((k) => k + 1);
+                      }}>Withdraw</Button>}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -174,7 +181,7 @@ function CorrectionForm({ date, current, statuses, onDone }) {
       <FormField label="Explanation" htmlFor="correction-explanation" required>
         <Textarea id="correction-explanation" maxLength={1000} value={explanation} onChange={(e) => setExplanation(e.target.value)} />
       </FormField>
-      <FormField label="Supporting details (optional)" htmlFor="correction-evidence" hint="For example a reference number. File attachments aren't supported yet.">
+      <FormField label="Supporting details (optional)" htmlFor="correction-evidence" hint="Add a reference here. You can upload evidence from the pending request.">
         <Input id="correction-evidence" maxLength={500} value={evidence} onChange={(e) => setEvidence(e.target.value)} />
       </FormField>
       {error && <p className={styles.error} role="alert">{error}</p>}

@@ -10,8 +10,8 @@ import { inspectSchemaCompatibility } from "../src/shared/db/schema-compatibilit
 // produce against a live server.
 
 const HEALTHY_SCHEMA = {
-  applied_count: 61,
-  latest_applied: "1787450000000_navigation-settings",
+  applied_count: 62,
+  latest_applied: "1787451000000_attendance-correction-evidence",
   expected_applied: true,
   cloud_storage_columns_present: true,
   cms_columns_present: true,

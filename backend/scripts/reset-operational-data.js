@@ -60,6 +60,7 @@ const OPERATIONAL_TABLES_IN_DELETE_ORDER = [
   // Attendance (QA records); its configuration below is preserved.
   "attendance_events",
   "attendance_amendments",
+  "attendance_correction_attachments",
   "attendance_correction_requests",
   "attendance_records",
   "attendance_sessions",
@@ -271,7 +272,7 @@ async function main() {
 
     const preservedBefore = await countRows(client, PRESERVED_TABLES);
     const files = [];
-    for (const table of ["gate_pass_files", "employee_documents", "employee_profile_photos", "employee_contracts", "procurement_documents"]) {
+    for (const table of ["gate_pass_files", "employee_documents", "employee_profile_photos", "employee_contracts", "procurement_documents", "leave_request_attachments", "attendance_correction_attachments"]) {
       const rows = await client.query(`SELECT id, storage_key FROM public.${table} WHERE storage_key IS NOT NULL ORDER BY id`);
       files.push(...rows.rows.map(row => ({ table, ...row })));
     }

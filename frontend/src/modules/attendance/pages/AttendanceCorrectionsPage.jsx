@@ -5,6 +5,7 @@ import { Input, Select } from "../../../shared/components/FormField.jsx";
 import { ErrorState, LoadingState } from "../../../shared/components/StatePanel.jsx";
 import { attendanceApi } from "../api.js";
 import { AttendanceTabs } from "../components/AttendanceTabs.jsx";
+import { CorrectionEvidence } from "../components/CorrectionEvidence.jsx";
 import styles from "./Attendance.module.css";
 
 // Review employees' correction requests. The server allows exactly one
@@ -58,6 +59,7 @@ export function AttendanceCorrectionsPage() {
                 <div className={styles.name}>{row.full_legal_name} <span className={styles.meta}>{row.employee_code} · {row.site_name}</span></div>
                 <div>{row.attendance_date}: <strong>{row.current_status ?? "Unmarked"}</strong> → <strong>{row.requested_status}</strong></div>
                 <div className={styles.meta}>“{row.explanation}”{row.evidence_note ? ` · ${row.evidence_note}` : ""}</div>
+                {canReview && <CorrectionEvidence requestId={row.id} />}
                 {row.status !== "PENDING" && <div className={styles.meta}>{row.status.toLowerCase()}{row.reviewed_by ? ` by ${row.reviewed_by}` : ""}{row.review_remarks ? `: ${row.review_remarks}` : ""}</div>}
               </div>
               {row.status === "PENDING" && canReview && (

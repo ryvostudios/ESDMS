@@ -30,7 +30,7 @@ test("the System Overview reports real state and honest warnings, never invented
   assert.equal(response.status, 200, JSON.stringify(response.body));
   const data = response.body.data;
   assert.equal(typeof data.database.ready, "boolean");
-  assert.equal(data.database.latestMigration, "1787450000000_navigation-settings");
+  assert.equal(data.database.latestMigration, "1787451000000_attendance-correction-evidence");
   assert.equal(data.backups.status, "not_implemented");
   assert.equal(data.storage.verified, false, "storage connectivity is not claimed");
   assert.ok(data.notifications.queue.some((row) => row.channel === "SYSTEM" && row.status === "FAILED" && row.n >= 1));

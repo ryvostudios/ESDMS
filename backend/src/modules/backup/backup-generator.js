@@ -24,6 +24,7 @@ export const FILE_REFERENCES = `
   UNION ALL SELECT 'employee_contracts', id::text, storage_key, checksum_sha256, size_bytes FROM employee_contracts WHERE storage_key IS NOT NULL
   UNION ALL SELECT 'procurement_documents', id::text, storage_key, checksum_sha256, size_bytes FROM procurement_documents
   UNION ALL SELECT 'leave_request_attachments', id::text, storage_key, checksum_sha256, size_bytes FROM leave_request_attachments
+  UNION ALL SELECT 'attendance_correction_attachments', id::text, storage_key, checksum_sha256, size_bytes FROM attendance_correction_attachments
   UNION ALL SELECT 'cms_settings', key, value::jsonb->>'storageKey', value::jsonb->>'sha256', NULL FROM cms_settings
     WHERE key IN ('company.logo','company.app_icon') AND value ~ '^\\s*\\{'`;
 

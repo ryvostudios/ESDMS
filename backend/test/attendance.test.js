@@ -1,6 +1,8 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import argon2 from "argon2";
+import sharp from "sharp";
+import { randomUUID } from "node:crypto";
 import pool from "../src/config/database.js";
 import { startTestServer, seedUsers, TEST_PASSWORD } from "./setup.js";
 import { authHeader, apiRequest, withStepUp } from "./gate-pass-helpers.js";
@@ -268,6 +270,52 @@ test("employee corrections: request, single decision, no self-approval, amendmen
 
   const rejectMe = await call(tokens.self, "POST", "/attendance/me/corrections", { date: D1, requestedStatusId: statusIds.PRESENT, explanation: "Changed my mind" });
   assert.equal((await call(tokens.hr, "POST", `/attendance/corrections/${rejectMe.body.data.id}/decide`, { decision: "REJECT", remarks: "Leave record stands" })).status, 200);
+});
+
+test("correction evidence is decoded and private, and removal preserves its audited history", async () => {
+  const request = await call(tokens.self, "POST", "/attendance/me/corrections", {
+    date: D1, requestedStatusId: statusIds.PRESENT, explanation: "Synthetic evidence for this correction.",
+  });
+  assert.equal(request.status, 200, JSON.stringify(request.body));
+  const root = `/attendance/corrections/${request.body.data.id}/evidence`;
+  const upload = (token, bytes) => {
+    const form = new FormData();
+    form.append("file", new Blob([bytes], { type: "image/png" }), "synthetic.png");
+    return apiRequest(server.baseUrl, "POST", `/api/v1${root}`, { token, body: form, isForm: true });
+  };
+  const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: "red" } }).png().toBuffer();
+  assert.equal((await upload(tokens.self, Buffer.from("invalid"))).status, 400);
+  assert.equal((await upload(tokens.self, png.subarray(0, 16))).status, 400);
+  assert.equal((await upload(tokens.employee, png)).status, 404);
+  assert.equal((await upload(tokens.self, Buffer.alloc(5 * 1024 * 1024 + 1))).status, 413);
+  const stored = await upload(tokens.self, png);
+  assert.equal(stored.status, 200, JSON.stringify(stored.body));
+  const file = stored.body.data;
+  assert.equal(file.filename, "synthetic.png");
+  assert.ok(!JSON.stringify(file).match(/storage|checksum/i));
+  const filePath = `${root}/${file.id}`;
+
+  await pool.query(
+    `INSERT INTO user_permission_overrides (user_id, permission_id, effect, granted_by_user_id, reason)
+       SELECT $1, id, 'GRANT', $2, 'synthetic evidence review' FROM permissions WHERE code = 'attendance.corrections.review'`,
+    [users.otherLead, users.ceo]);
+  for (const token of [tokens.employee, tokens.dept, tokens.otherLead]) {
+    assert.equal((await call(token, "GET", filePath)).status, 404);
+  }
+  const download = await fetch(`${server.baseUrl}/api/v1${filePath}`, { headers: { Cookie: tokens.hr } });
+  assert.equal(download.status, 200);
+  assert.equal(download.headers.get("content-type"), "image/png");
+  assert.equal(download.headers.get("cache-control"), "private, no-store");
+  assert.equal((await sharp(Buffer.from(await download.arrayBuffer())).metadata()).width, 8);
+  assert.equal((await call(tokens.self, "GET", `${root}/${randomUUID()}`)).status, 404);
+  assert.equal((await call(tokens.hr, "DELETE", filePath)).status, 404);
+  assert.equal((await call(tokens.self, "DELETE", filePath)).status, 200);
+  assert.equal((await call(tokens.hr, "GET", filePath)).status, 404);
+  assert.ok((await call(tokens.self, "GET", root)).body.data[0].removedAt);
+  const audit = await pool.query("SELECT action FROM governance_audit_log WHERE metadata ->> 'attachmentId' = $1 ORDER BY created_at", [file.id]);
+  assert.deepEqual(audit.rows.map(({ action }) => action), ["ATTENDANCE_EVIDENCE_ADDED", "ATTENDANCE_EVIDENCE_REMOVED"]);
+  assert.equal((await call(tokens.hr, "POST", `/attendance/corrections/${request.body.data.id}/decide`, { decision: "REJECT" })).status, 200);
+  assert.equal((await upload(tokens.self, png)).status, 409);
 });
 
 test("direct amendments need authority, a reason and the current revision; the correction window locks old dates", async () => {

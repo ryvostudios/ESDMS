@@ -104,6 +104,7 @@ export const RUNTIME_TABLE_PRIVILEGES = Object.freeze({
   public_holidays: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
   attendance_sessions: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
   attendance_records: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
+  attendance_correction_attachments: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
   attendance_correction_requests: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
   attendance_amendments: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
   attendance_events: Object.freeze(["SELECT", "INSERT", "UPDATE"]),

@@ -157,10 +157,22 @@ submissions.
   site/department scope; employees can export only their own employee
   report. Every export is audited.
 
+## Correction evidence
+
+Employees can open **Evidence** on a pending correction in **My Attendance**
+to attach up to three JPEG or PNG images, up to 5 MiB each. The server validates
+the signature and decodes and re-encodes the image with a pixel limit. The
+original supporting-details field is available independently of uploads.
+
+The request owner and correction reviewers for the record's site (or the CEO
+with review permission) can preview and download evidence. Only the owner can
+add or remove evidence while the request is pending. Removal revokes access to
+the file and keeps the history and private bytes for audit and recovery. Any
+future physical purge needs an approved retention policy. Uploads and removals
+audit the correction and attachment IDs at the attendance record's site.
+
 ## Not done (scoped out of Phase 3)
 
-- **File attachments on correction requests:** a text "supporting details"
-  field exists; files are deferred.
 - **Notification preferences per user:** reminders and finalize notices are
   per-site policy toggles.
 - **Action Center registration:** Phase 6. The candidate items are pending
