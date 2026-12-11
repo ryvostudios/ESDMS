@@ -2,6 +2,7 @@ import { Router } from "express";
 import { authenticate } from "../../middleware/authenticate.js";
 import { loginIpRateLimiter, securityUserRateLimiter } from "../../middleware/rate-limit.js";
 import { requirePermission } from "../../shared/authorization/require-permission.js";
+import { requirePasswordChanged } from "../../shared/authorization/require-password-changed.js";
 import { requireStepUp } from "../../shared/authorization/require-step-up.js";
 import { asyncHandler } from "../../shared/http/async-handler.js";
 import { validateUuidParam } from "../../shared/http/validate-uuid-param.js";
@@ -18,12 +19,12 @@ const reply = (fn) => asyncHandler(async (req, res) => {
 router.post("/recovery/status", loginIpRateLimiter, reply((req) => security.recoveryStatus(security.parse(security.tokenSchema, req.body))));
 router.post("/recovery/complete", loginIpRateLimiter, reply((req) => security.completeRecovery(security.parse(security.completeSchema, req.body))));
 
-router.use(authenticate);
+router.use(authenticate, requirePasswordChanged);
 router.param("userId", validateUuidParam("userId"));
 
 router.get("/mfa", reply((req) => security.mfaStatus(req.user)));
-router.post("/mfa/enroll", securityUserRateLimiter, reply((req) => security.startEnrollment(req.user)));
-router.post("/mfa/confirm", securityUserRateLimiter, reply((req) => security.confirmEnrollment(req.user, security.parse(security.codeSchema, req.body))));
+router.post("/mfa/enroll", requireStepUp(), securityUserRateLimiter, reply((req) => security.startEnrollment(req.user)));
+router.post("/mfa/confirm", requireStepUp(), securityUserRateLimiter, reply((req) => security.confirmEnrollment(req.user, security.parse(security.codeSchema, req.body))));
 router.post("/mfa/disable", securityUserRateLimiter, reply((req) => security.disableMfa(req.user, security.parse(security.disableSchema, req.body))));
 
 router.post("/step-up", securityUserRateLimiter, reply(async (req, res) => {

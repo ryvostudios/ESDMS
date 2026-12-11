@@ -44,7 +44,8 @@ async function makeUser(email, roleName) {
 
 const enrollmentCodes = {};
 async function enroll(cookie, who) {
-  const started = await call(cookie, "POST", "/security/mfa/enroll");
+  const stepped = cookie.includes("esdms_step_up=") ? cookie : await withStepUp(server.baseUrl, cookie);
+  const started = await call(stepped, "POST", "/security/mfa/enroll");
   assert.equal(started.status, 200, JSON.stringify(started.body));
   assert.match(started.body.data.otpauthUri, /^otpauth:\/\/totp\/ESDMS/);
   assert.match(started.body.data.qrDataUrl, /^data:image\/png;base64,/);
@@ -52,7 +53,7 @@ async function enroll(cookie, who) {
   // Kept so the replay test resends this exact code; recomputing it later
   // could cross a 30 s step and yield a new, legitimately valid code.
   enrollmentCodes[who] = codeFor(who);
-  const confirmed = await call(cookie, "POST", "/security/mfa/confirm", { code: enrollmentCodes[who] });
+  const confirmed = await call(stepped, "POST", "/security/mfa/confirm", { code: enrollmentCodes[who] });
   assert.equal(confirmed.status, 200, JSON.stringify(confirmed.body));
   return confirmed.body.data.recoveryCodes;
 }
@@ -89,6 +90,8 @@ test("TOTP matches the RFC 6238 / RFC 4226 reference vectors", () => {
 test("enrollment, MFA sign-in, replay prevention and single-use recovery codes", async () => {
   const cookie = await authHeader(server.baseUrl, "recovery-target@test.eset.local");
   assert.equal((await call(cookie, "GET", "/security/mfa")).body.data.enabled, false);
+  const unverified = await call(cookie, "POST", "/security/mfa/enroll");
+  assert.equal(unverified.body.error.code, "STEP_UP_REQUIRED");
   const recoveryCodes = await enroll(cookie, "target");
   assert.equal(recoveryCodes.length, 10);
   const stored = (await pool.query("SELECT secret_sealed, recovery_code_hashes FROM user_mfa WHERE user_id = $1", [users.target])).rows[0];
@@ -138,7 +141,7 @@ test("recovery: initiator needs MFA; owner sets the password; sessions end; audi
   assert.equal(refused.status, 403);
   assert.equal(refused.body.error.code, "MFA_REQUIRED");
 
-  await enroll(ceo, "ceo");
+  await enroll(passwordOnly, "ceo");
   const stepped = await withStepUp(server.baseUrl, ceo, TEST_PASSWORD, await freshCode("ceo"));
   assert.equal((await call(stepped, "POST", "/security/recovery", { userId: users.ceo, reason: "self" })).status, 403, "never your own account");
   assert.equal((await call(stepped, "POST", "/security/recovery", { userId: users.employee, reason: "x" })).status, 400, "reason is mandatory");
@@ -207,4 +210,40 @@ test("lost authenticator: the CEO resets an IT Manager's MFA; others can't; the 
   assert.equal(login.body.data.mfaRequired, undefined, "password sign-in works again, so the owner can re-enroll");
   const audit = await pool.query("SELECT metadata FROM governance_audit_log WHERE action = 'MFA_RESET' AND target_user_id = $1", [users.itManager]);
   assert.equal(audit.rows[0].metadata.reason, "Lost phone (synthetic)");
+});
+
+
+test("a pending enrollment cannot overwrite MFA concurrently enabled by another request", async () => {
+  const id = await makeUser("enrollment-race@test.eset.local", "EMPLOYEE");
+  const { startEnrollment } = await import("../src/modules/auth/security.service.js");
+  await startEnrollment({ id, email: "enrollment-race@test.eset.local" });
+  const before = (await pool.query("SELECT secret_sealed FROM user_mfa WHERE user_id=$1", [id])).rows[0];
+  const query = pool.query;
+  let raced = false;
+  pool.query = async function(sql, ...args) {
+    if (!raced && String(sql).includes("INSERT INTO user_mfa")) {
+      raced = true;
+      await query.call(this, "UPDATE user_mfa SET enabled_at=now(), recovery_code_hashes=ARRAY[$2] WHERE user_id=$1", [id, "a".repeat(64)]);
+    }
+    return query.call(this,sql,...args);
+  };
+  try { await assert.rejects(startEnrollment({ id, email: "enrollment-race@test.eset.local" }), /enabled while setup/); }
+  finally { pool.query = query; }
+  const after = (await pool.query("SELECT secret_sealed,recovery_code_hashes FROM user_mfa WHERE user_id=$1", [id])).rows[0];
+  assert.equal(raced,true);
+  assert.ok(after.secret_sealed === before.secret_sealed, "enabled secret must be preserved");
+  assert.ok(after.recovery_code_hashes.length === 1, "recovery safeguards must be preserved");
+  await pool.query("DELETE FROM user_mfa WHERE user_id=$1", [id]);
+});
+
+test("an ordinary recovery token cannot bypass protected recovery after IT promotion", async () => {
+  const id = await makeUser("recovery-promotion@test.eset.local", "EMPLOYEE");
+  const { initiateRecovery, completeRecovery } = await import("../src/modules/auth/security.service.js");
+  const started = await initiateRecovery({ id: users.ceo, fullName: "Synthetic CEO" }, { userId:id,reason:"Synthetic promotion race" });
+  const token = started.recoveryUrl.split("#")[1];
+  await pool.query("UPDATE users SET role_id=(SELECT id FROM roles WHERE name='IT_MANAGER') WHERE id=$1",[id]);
+  await assert.rejects(completeRecovery({token,newPassword:NEW_PASSWORD}), e => e.statusCode === 409);
+  const { rows: [state] } = await pool.query("SELECT used_at FROM password_recovery_tokens WHERE user_id=$1 ORDER BY created_at DESC LIMIT 1",[id]);
+  assert.equal(state.used_at,null);
+  await pool.query("UPDATE users SET role_id=(SELECT id FROM roles WHERE name='EMPLOYEE') WHERE id=$1",[id]);
 });

@@ -105,7 +105,7 @@ test("the CEO can delegate ordinary role management to HR and UM, who then creat
 test("mandatory MFA policy: never locks anyone out, but protected actions wait for enrollment", async () => {
   process.env.MFA_REQUIRED_ROLES = "CEO,IT_MANAGER";
   try {
-    const it = await authHeader(server.baseUrl, "it-followup@test.eset.local");
+    const it = await withStepUp(server.baseUrl, await authHeader(server.baseUrl, "it-followup@test.eset.local"));
     const me = await call(it, "GET", "/auth/me");
     assert.equal(me.status, 200, "sign-in still works");
     assert.equal(me.body.data.user.mfaEnrollmentRequired, true);

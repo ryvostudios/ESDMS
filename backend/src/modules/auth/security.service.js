@@ -120,12 +120,14 @@ export async function startEnrollment(user) {
   const existing = await enrollment(pool, user.id);
   if (existing?.enabled_at) throw new ConflictError("Two-step verification is already on.");
   const secret = crypto.randomBytes(20);
-  await pool.query(
+  const saved = await pool.query(
     `INSERT INTO user_mfa (user_id, secret_sealed) VALUES ($1, $2)
      ON CONFLICT (user_id) DO UPDATE SET secret_sealed = EXCLUDED.secret_sealed, last_used_step = 0,
-       recovery_code_hashes = '{}', updated_at = CURRENT_TIMESTAMP`,
+       recovery_code_hashes = '{}', updated_at = CURRENT_TIMESTAMP
+     WHERE user_mfa.enabled_at IS NULL RETURNING user_id`,
     [user.id, sealSecret(user.id, secret)],
   );
+  if (!saved.rowCount) throw new ConflictError("Two-step verification was enabled while setup was starting. Reload your security settings.");
   const base32 = base32Encode(secret);
   const label = encodeURIComponent(`ESDMS:${user.email}`);
   const otpauthUri = `otpauth://totp/${label}?secret=${base32}&issuer=ESDMS&algorithm=SHA1&digits=6&period=30`;
@@ -274,6 +276,10 @@ export async function initiateRecovery(actor, { userId, reason }) {
 }
 
 async function lockToken(client, token) {
+  // Consistent user → token → MFA order with recovery initiation/reset.
+  const owner = (await client.query("SELECT user_id FROM password_recovery_tokens WHERE token_hash = $1", [sha256(token)])).rows[0];
+  if (!owner) return null;
+  const target = await lockTarget(client, owner.user_id);
   const { rows } = await client.query(
     `SELECT t.*, u.is_active FROM password_recovery_tokens t JOIN users u ON u.id = t.user_id
       WHERE t.token_hash = $1 FOR UPDATE OF t`,
@@ -281,7 +287,7 @@ async function lockToken(client, token) {
   );
   const row = rows[0];
   if (!row || row.used_at || row.revoked_at || new Date(row.expires_at) <= new Date() || !row.is_active) return null;
-  return row;
+  return { ...row, targetRole: target.role };
 }
 
 export async function recoveryStatus({ token }) {
@@ -295,7 +301,11 @@ export async function completeRecovery({ token, newPassword, code }) {
   return withTransaction(async (client) => {
     const row = await lockToken(client, token);
     if (!row) throw new ValidationError("This recovery link is invalid, expired or already used.");
-    if ((await mfaEnabled(row.user_id, client)) && !(await verifySecondFactor(client, row.user_id, code))) {
+    const hasMfa = await mfaEnabled(row.user_id, client);
+    if ((row.targetRole === CEO_ROLE || row.targetRole === IT_MANAGER_ROLE) && !hasMfa) {
+      throw new ConflictError("This protected account needs two-step verification before an application recovery can complete. Use the documented operator procedure.");
+    }
+    if (hasMfa && !(await verifySecondFactor(client, row.user_id, code))) {
       throw new ForbiddenError("Enter the current code from your authenticator app, or a recovery code.");
     }
     await client.query(
