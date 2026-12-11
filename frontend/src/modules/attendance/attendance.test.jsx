@@ -80,6 +80,32 @@ describe("daily attendance sheet", () => {
     expect(screen.getByText("1 unsaved change")).toBeTruthy();
   });
 
+  test("a large draft checkpoints saved batches and retries only the remaining edits after interruption", async () => {
+    perms.codes = new Set(["attendance.mark"]);
+    let stored = sheetData({ rows: Array.from({ length: 1001 }, (_, i) => row(`bulk-${i}`, `Synthetic ${i}`)) });
+    api.sheet.mockImplementation(async () => ({ data: stored }));
+    api.saveSheet.mockImplementationOnce(async ({ entries }) => {
+      const acknowledged = new Set(entries.map(e => e.employeeId));
+      stored = { ...stored, session: { ...stored.session, revision: 4 }, rows: stored.rows.map(r => acknowledged.has(r.employeeId) ? { ...r, record: { statusId: "s-p", remarks: null } } : r) };
+      return { data: { sessionId: "sess", revision: 4, changed: 1000 } };
+    }).mockRejectedValueOnce(new TypeError("Synthetic interrupted second batch"));
+    await act(async () => render(<MemoryRouter initialEntries={["/attendance?date=2026-11-02"]}><AttendanceSheetPage /></MemoryRouter>));
+    fireEvent.click(screen.getByRole("button", { name: "Mark remaining present" }));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Mark 1001 present" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save draft" })));
+    expect(screen.getByRole("alert").textContent).toMatch(/1000 change\(s\) saved/);
+    expect(screen.getByText("1 unsaved change")).toBeTruthy();
+    expect(api.saveSheet.mock.calls.map(([r]) => [r.entries.length, r.baseRevision])).toEqual([[1000, 3], [1, 4]]);
+    api.saveSheet.mockImplementationOnce(async () => {
+      stored = { ...stored, session: { ...stored.session, revision: 5 }, rows: stored.rows.map(r => ({ ...r, record: { statusId: "s-p", remarks: null } })) };
+      return { data: { sessionId: "sess", revision: 5, changed: 1 } };
+    });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save draft" })));
+    expect(api.saveSheet.mock.calls.at(-1)[0].baseRevision).toBe(4);
+    expect(api.saveSheet.mock.calls.at(-1)[0].entries.length).toBe(1);
+    expect(screen.getByText("All changes saved")).toBeTruthy();
+  });
+
   test("finalizing is blocked while anyone is unmarked; finalized days are read-only", async () => {
     perms.codes = new Set(["attendance.mark", "attendance.finalize"]);
     api.sheet.mockResolvedValue({ data: sheetData() });

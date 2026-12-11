@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../../../core/auth/AuthContext.jsx";
 import { API_BASE_URL } from "../../../core/config/env.js";
@@ -9,6 +9,7 @@ import { Input, Select } from "../../../shared/components/FormField.jsx";
 import { Pagination } from "../../../shared/components/Pagination.jsx";
 import { SearchField } from "../../../shared/components/SearchField.jsx";
 import { ErrorState, LoadingState } from "../../../shared/components/StatePanel.jsx";
+import { saveDraftEntries } from "../draft-save.js";
 import { attendanceApi } from "../api.js";
 import { CATEGORY_LABEL, CATEGORY_ORDER, FLAG_LABEL, initials, localToday } from "../attendance-format.js";
 import { AttendanceTabs } from "../components/AttendanceTabs.jsx";
@@ -39,6 +40,7 @@ export function AttendanceSheetPage() {
   const [page, setPage] = useState(1);
   const [message, setMessage] = useState(null);
   const [saving, setSaving] = useState(false);
+  const saveInFlight = useRef(false);
   const [reviewing, setReviewing] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   // In-app confirmations (never the browser's blocking window.confirm).
@@ -131,25 +133,40 @@ export function AttendanceSheetPage() {
   }
   // Switching site/date with unsaved changes asks first.
   function guarded(apply) {
+    if (saving) return;
     if (!unsaved) return apply();
     setConfirmAction({ title: "Discard unsaved changes?", message: `You have ${unsaved} unsaved change(s) on this sheet.`, confirmLabel: "Discard changes", variant: "danger", run: () => { setChanges({}); apply(); } });
   }
 
   async function saveDraft() {
+    if (saveInFlight.current) return false;
+    saveInFlight.current = true;
     setSaving(true);
     setMessage(null);
+    let acknowledged = 0;
+    const snapshot = changes;
     try {
-      const entries = Object.entries(changes).map(([employeeId, change]) => ({ employeeId, statusId: change.statusId, remarks: change.remarks?.trim() || null }));
-      await attendanceApi.saveSheet({ siteId, date, baseRevision: data.session?.revision ?? 0, entries });
-      setChanges({});
+      const entries = Object.entries(snapshot).map(([employeeId, change]) => ({ employeeId, statusId: change.statusId, remarks: change.remarks?.trim() || null }));
+      await saveDraftEntries({ siteId, date, baseRevision: data.session?.revision ?? 0, entries }, (batch, saved) => {
+        acknowledged += batch.length;
+        const persisted = new Map(batch.map(entry => [entry.employeeId, entry]));
+        setChanges(current => Object.fromEntries(Object.entries(current).filter(([id, change]) => !persisted.has(id) || change !== snapshot[id])));
+        setData(previous => previous?.siteId === siteId && previous?.date === date ? {
+          ...previous, session: { ...previous.session, id: saved.sessionId, status: "DRAFT", revision: saved.revision },
+          rows: previous.rows.map(row => persisted.has(row.employeeId) ? { ...row, record: { ...row.record, statusId: persisted.get(row.employeeId).statusId, remarks: persisted.get(row.employeeId).remarks } } : row),
+        } : previous);
+      });
       setMessage({ tone: "success", text: "Draft saved." });
       setReloadKey((k) => k + 1);
       return true;
     } catch (e) {
       // Changes are kept: retrying is safe (the server accepts an identical replay).
-      setMessage({ tone: "error", text: e.status ? e.message : "Couldn't reach the server. Your changes are kept — try again." });
+      const detail = e.status ? e.message : "Couldn't reach the server. Your changes are kept — try again.";
+      setMessage({ tone: "error", text: acknowledged ? `${acknowledged} change(s) saved. Remaining changes are kept. ${detail}` : detail });
+      if (acknowledged) setReloadKey(k => k + 1);
       return false;
     } finally {
+      saveInFlight.current = false;
       setSaving(false);
     }
   }
@@ -160,13 +177,13 @@ export function AttendanceSheetPage() {
       <div className={styles.controls}>
         {sites.length > 1 && (
           <label className={styles.control}>Site
-            <Select value={siteId} onChange={(e) => { const value = e.target.value; guarded(() => setSiteId(value)); }}>
+            <Select value={siteId} disabled={saving} onChange={(e) => { const value = e.target.value; guarded(() => setSiteId(value)); }}>
               {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </Select>
           </label>
         )}
         <label className={styles.control}>Date
-          <Input type="date" value={date} max={localToday()} onChange={(e) => { const value = e.target.value; guarded(() => { setPage(1); setDate(value); }); }} />
+          <Input type="date" value={date} disabled={saving} max={localToday()} onChange={(e) => { const value = e.target.value; guarded(() => { setPage(1); setDate(value); }); }} />
         </label>
       </div>
 
@@ -200,7 +217,7 @@ export function AttendanceSheetPage() {
               <option value="">All departments</option>
               {departments.map((d) => <option key={d} value={d}>{d}</option>)}
             </Select>
-            {canEdit && <Button variant="secondary" onClick={markRemainingPresent} disabled={!unmarked}>Mark remaining present</Button>}
+            {canEdit && <Button variant="secondary" onClick={markRemainingPresent} disabled={!unmarked || saving}>Mark remaining present</Button>}
           </div>
 
           <ul className={styles.roster}>
@@ -223,7 +240,7 @@ export function AttendanceSheetPage() {
                   <div className={styles.marking}>
                     <div className={styles.statusButtons} role="group" aria-label={`Attendance for ${row.name}`}>
                       {quick.map((status) => (
-                        <button key={status.id} type="button" disabled={!canEdit || Boolean(row.recordedElsewhere)}
+                        <button key={status.id} type="button" disabled={!canEdit || saving || Boolean(row.recordedElsewhere)}
                           aria-pressed={current.statusId === status.id} title={status.label}
                           className={[styles.statusButton, current.statusId === status.id ? styles[`on${status.category}`] : ""].join(" ")}
                           onClick={() => setStatus(row, current.statusId === status.id ? null : status.id)}>
@@ -231,7 +248,7 @@ export function AttendanceSheetPage() {
                         </button>
                       ))}
                       {others.length > 0 && (
-                        <Select aria-label={`Other status for ${row.name}`} disabled={!canEdit} value={others.some((s) => s.id === current.statusId) ? current.statusId : ""}
+                        <Select aria-label={`Other status for ${row.name}`} disabled={!canEdit || saving} value={others.some((s) => s.id === current.statusId) ? current.statusId : ""}
                           onChange={(e) => setStatus(row, e.target.value || null)}>
                           <option value="">More…</option>
                           {others.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
@@ -240,7 +257,7 @@ export function AttendanceSheetPage() {
                     </div>
                     <span className={styles.statusLabel}>{current.statusId ? statusById.get(current.statusId)?.label : "Unmarked"}</span>
                     {canEdit && (
-                      <Input aria-label={`Remarks for ${row.name}`} placeholder="Remarks (optional)" maxLength={300} value={current.remarks ?? ""} onChange={(e) => setRemarks(row, e.target.value)} />
+                      <Input disabled={saving} aria-label={`Remarks for ${row.name}`} placeholder="Remarks (optional)" maxLength={300} value={current.remarks ?? ""} onChange={(e) => setRemarks(row, e.target.value)} />
                     )}
                     {!canEdit && current.remarks && <span className={styles.meta}>{current.remarks}</span>}
                   </div>
@@ -255,9 +272,9 @@ export function AttendanceSheetPage() {
 
       {(canEdit || (data.permissions.finalize && !finalized)) && data.rows.length > 0 && (
         <div className={styles.actionBar}>
-          <span className={styles.meta}>{unsaved ? `${unsaved} unsaved change${unsaved > 1 ? "s" : ""}` : "All changes saved"}</span>
+          <span className={styles.meta}>{saving ? "Saving draft…" : unsaved ? `${unsaved} unsaved change${unsaved > 1 ? "s" : ""}` : "All changes saved"}</span>
           {canEdit && <Button variant="secondary" loading={saving} disabled={!unsaved} onClick={saveDraft}>Save draft</Button>}
-          {data.permissions.finalize && !finalized && <Button onClick={() => setReviewing(true)}>Review and finalize</Button>}
+          {data.permissions.finalize && !finalized && <Button disabled={saving} onClick={() => setReviewing(true)}>Review and finalize</Button>}
         </div>
       )}
 
