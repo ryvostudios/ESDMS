@@ -120,7 +120,7 @@ export async function runAccrual({ today = currentDateInAppTimezone() } = {}) {
       for (const e of events) subjects.add(e.employee_id);
       if (events.length) last = events.at(-1);
       if (events.length < 2000) break;
-      page = { createdAt: last.created_at, id: last.id };
+      page = { createdAt: last.cursor_created_at, id: last.id };
     }
     const { rows: employees } = subjects.size ? await client.query(
       `SELECT e.id, e.primary_site_id, EXISTS (SELECT 1 FROM rotation_enrollments re WHERE re.employee_id = e.id AND re.opening_confirmed_at IS NOT NULL) AS enrolled
@@ -140,7 +140,7 @@ export async function runAccrual({ today = currentDateInAppTimezone() } = {}) {
     await client.query(
       `UPDATE module_event_cursors SET cursor_created_at = COALESCE($2, cursor_created_at), cursor_id = COALESCE($3, cursor_id),
               pending_subjects = $4::uuid[], updated_at = CURRENT_TIMESTAMP WHERE consumer = $1`,
-      [CONSUMER, last?.created_at ?? null, last?.id ?? null, pending]);
+      [CONSUMER, last?.cursor_created_at ?? null, last?.id ?? null, pending]);
     return result;
   });
 }

@@ -418,3 +418,27 @@ test("approaching eligibility is an audited policy display setting with optimist
   const workbook = new ExcelJS.Workbook(); await workbook.xlsx.load(Buffer.from(await report.arrayBuffer()));
   assert.ok(workbook.worksheets.some(s => JSON.stringify(s.model).includes("Close threshold (%)")));
 });
+
+
+test("accrual advances past a full event page sharing a microsecond timestamp", async () => {
+  const id = await employee("microsecond-feed");
+  const [record] = await finalize(id, ["2026-08-01"]);
+  // Real bulk finalization uses one transaction timestamp for thousands of events.
+  // Distinct revisions keep this synthetic append-only fixture valid.
+  await pool.query(`INSERT INTO attendance_events
+    (record_id, employee_id, attendance_date, record_revision, event_type, category, credit, created_at)
+    SELECT $1, $2, '2026-08-01', g, 'AMENDED', 'PRESENT', 1,
+      date_trunc('second', now()) + interval '1.123456 seconds'
+    FROM generate_series(2, 2002) g`, [record, id]);
+  const { eventsAfter } = await import("../src/modules/attendance/attendance.read-model.js");
+  const first = await eventsAfter(null, 2000);
+  assert.equal(first.length, 2000);
+  const last = first.at(-1);
+  const next = await eventsAfter({ createdAt: last.cursor_created_at, id: last.id }, 2000);
+  assert.ok(next.length > 0);
+  assert.ok(!next.some(e => first.some(prior => prior.id === e.id)), "pages must not repeat events");
+  const result = await runAccrual();
+  assert.equal(typeof result.processed, "number");
+  const cursor = (await pool.query("SELECT cursor_created_at::text AS stamp FROM module_event_cursors WHERE consumer = 'rotation.attendance'")).rows[0];
+  assert.ok(cursor.stamp.includes(".123456"), "durable cursor retains microseconds");
+});

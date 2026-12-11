@@ -25,9 +25,10 @@ export async function finalizedAttendance(employeeId, from, to, executor = pool)
   return rows;
 }
 
+// Preserve PostgreSQL microseconds for paging; JavaScript Date truncates to milliseconds.
 export async function eventsAfter(cursor = null, limit = 500, executor = pool) {
   const { rows } = await executor.query(
-    `SELECT id, record_id, employee_id, attendance_date, record_revision, event_type, category, credit::float AS credit, created_at
+    `SELECT id, record_id, employee_id, attendance_date, record_revision, event_type, category, credit::float AS credit, created_at, created_at::text AS cursor_created_at
        FROM attendance_events
       WHERE $1::timestamptz IS NULL OR (created_at, id) > ($1::timestamptz, $2::uuid)
       ORDER BY created_at, id LIMIT $3`,
