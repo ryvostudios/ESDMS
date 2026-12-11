@@ -34,11 +34,11 @@ where workflow, device, documentation, or field verification is pending.
 | R5.7, R13.2 and T-02 | Externally blocked for physical-device validation. | Run representative physical iPhone, Android and Safari checks. Local browser testing remains actionable. |
 | R6.1–R6.4 and R6.6 | Implemented, partially verified. Administration areas, module plans, roles, step-up, MFA and runtime status are wired through protected backend endpoints. | Reconcile privileged workflows and data ceilings in the source security review, including CEO and IT authority and explicit DENY. |
 | R6.2, R6.2a, X-05 and P-16 | Implemented, externally blocked for verified account-owner recovery delivery and the approved mandatory MFA rollout. | Retain recovery control evidence and confirm verified owner delivery, enrollment and custody before operator rollout. |
-| R6.5, Phase 9B §10 | Partially implemented. Branding and logos are editable. `frontend/src/shared/styles/tokens.css` defines the installed palette. | Add a controlled palette editor, contrast checks, preview and history. The inspected source has light content and dark navigation chrome, with no preexisting global dark-mode switch. |
+| R6.5, Phase 9B §10 | Implemented, partially verified. Controlled palette editing and contrast validation are present. | Preview, defaults and history implemented and targeted tests passed. The inspected source has light content and dark navigation chrome, with no preexisting global dark-mode switch. |
 | R6.5b, Phase 9B §11 | Implemented, partially verified. Navigation settings use the existing CMS, validated path allowlist, step-up, optimistic revisions and audited changes. | Verify both navigation surfaces in a live browser and verify upgrade from level 60. |
-| R6.5c, Phase 9B §12 | Missing. `shared/notifications/registry.js` presents code-defined text. | Version and validate structured in-app message fields. Preserve recipient scope, fixed lock-screen content and mandatory security content. Verify approved variables and synthetic preview. |
+| R6.5c, Phase 9B §12 | Implemented, partially verified. Approved structured in-app wording and append-only versions are present. | Version and validate structured in-app message fields. Preserve recipient scope, fixed lock-screen content and mandatory security content. Verify approved variables and synthetic preview. |
 | R6.5d, Phase 9B §13 | Partially implemented. Existing document branding handles public issuer details and validated logos. | Inventory issuance paths, add controlled document-type layouts and text, preserve historical issued bytes and visually inspect synthetic PDFs. |
-| R6.5e, Phase 9B §14 | Missing as an editorial workflow. CMS supplies public support text. | Add scoped help articles, drafts, publication, history, archival and search. Render plain or safely structured text and gate module-specific content. |
+| R6.5e, Phase 9B §14 | Implemented, partially verified. Drafts, publication, archival, audience and module filtering, search and history are present. | Add scoped help articles, drafts, publication, history, archival and search. Render plain or safely structured text and gate module-specific content. |
 | R7.1–R7.7 and R8.12 | Implemented, partially verified. Existing attendance correction notes remain available. Phase 9 adds protected JPEG and PNG evidence. | Verify the latest attendance, runtime and recovery regression checks and live browser preview. Retain removed evidence privately for recovery and audit. |
 | R8.1–R8.11 | Implemented, partially verified. Versioned policies, rotation events, leave ledger and conversation are present. | Reconcile policy options and concurrency rules. P-01–P-06 and related employment decisions require company direction. |
 | R9.1–R9.9 and T-01 | Implemented, partially verified. Workforce dashboards and the synthetic benchmark harness exist. | Re-measure on synthetic 100, 500 and 2,000 employee datasets and verify actual browser flows. |
@@ -61,3 +61,18 @@ where workflow, device, documentation, or field verification is pending.
 
 The audit is in progress. Local Phase 9 completion and production readiness are
 both open.
+
+## Follow-up source findings — 2026-12-11
+
+| ID / severity | Evidence and remediation | Regression / residual |
+|---|---|---|
+| ESDMS-9-06 High, confidentiality | Previous purchase price lookup applied site scope but omitted department scope for an ordinary commercial actor. Resolved scope now constrains the recorded historical query. | `ipo-purchasing.test.js` verifies other department refused, own department allowed, explicit site scope allowed. Focused suite passed. |
+| ESDMS-9-07 Medium, infrastructure privilege | Backup provisioning used cluster reader membership. Replaced by explicit current-database public-schema SELECT grants, membership rejection and password preservation. | `backup.test.js` proves no unrelated schema read or business write. Role must be reprovisioned after new tables. |
+| ESDMS-9-08 High, restore isolation | PostgreSQL URL parameters could redirect a checked restore target. Restore now refuses query/fragment/protocol overrides. Incomplete full packages refused before restore. | Focused negative regressions passed. Dedicated cluster identity still requires operator verification. |
+| ESDMS-9-09 Medium, restored browser sessions | Restore previously relied on operator key rotation for session isolation and retained push subscriptions. Automatic session-version increment and push revocation now accompany outbox/cloud/scheduler neutralization. | Focused restore regression and isolated CLI restore passed. Expanded restored HTTP authorization remains open. |
+
+Browser sweep independently completed 125 route/role observations and 30
+responsive observations without page exceptions or document overflow. Corrected
+new-demand→edit component reuse crash and 320px dashboard overflow. Latest
+frontend 484/484, lint and build pass. Full backend latest 1,030/1,032, with
+two fixture corrections pending verification and a clean full rerun.

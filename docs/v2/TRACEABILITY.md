@@ -69,11 +69,11 @@ commit or doc).
 | R6.3a | Review hardcoded role checks → capability checks | 2C | Done | Field-visibility checks → `field_audience`; company-wide/CEO-protection checks kept as documented invariants (V2-ADR-006) |
 | R6.4 | Module Management UI | 2B/2F | Done (step-up auth pending 2E) | `ModuleManagementPanel.jsx` (+ test); browser-verified at 500px |
 | R6.5 | Structured CMS extensions | 2F | Partial | Done: maintenance notice (`1787443000000_maintenance-notice`), branding, content, support help, integrations. The open items are tracked separately below |
-| R6.5a | Supported theme colour editing | later checkpoint | Open (deferred) | — |
-| R6.5b | Navigation ordering | later checkpoint | Open (deferred) | Module visibility already via Module Management |
-| R6.5c | Notification template editor | Phase 6 | Deferred (needs a safe non-executable template format; wording is code-defined per event) | `shared/notifications/registry.js` |
-| R6.5d | Supported PDF template editing | later checkpoint | Open (deferred) | Document branding exists (issuer name, contact, logo) |
-| R6.5e | Help content editor | later checkpoint | Open (deferred) | Support text exists (`support.help`) |
+| R6.5a | Supported theme colour editing | 9B | Implemented, targeted regression passed | `theme.service.js`, `ThemeEditor.jsx`; controlled palette, contrast, defaults and audit |
+| R6.5b | Navigation order, grouping, labels, optional visibility, preview and audit | 9B | Implemented; API and shared navigation regression verified | `navigation.service.js`, `NavigationEditor.jsx`, `cms.test.js`, `NavList.test.jsx`; browser QA pending |
+| R6.5c | Notification template editor | 9B | Implemented, targeted regression passed | `notification-templates.service.js`; approved variables, append-only revisions, synthetic preview, mandatory wording protected |
+| R6.5d | Supported PDF template editing | 9B | Implemented, visual acceptance in progress | `document-templates.service.js`; 5 current issuers, synthetic previews, canonical fields retained |
+| R6.5e | Help content editor | 9B | Implemented, targeted regression passed | `help.service.js`; audience/module scoped publication, drafts, archival and history |
 | R6.6 | IT dashboard with genuine status values | 2F | Done | System Overview (`overview.service.js`, `OverviewPanel.jsx`): readiness, migration, revision, storage (unverified, said so), job queue, module counts, privileged MFA coverage, security events, warnings; backups reported as not implemented; `cms-overview.test.js` (2), `OverviewPanel.test.jsx` |
 
 ## §7 Phase 3 — Attendance
@@ -105,7 +105,7 @@ Design: `ENTITLEMENTS.md`, V2-ADR-011. Company figures stay open (P-01–P-06, P
 | R8.9 | HR entitlement management (balances, adjustments, reconciliation, history) | §14 | Done | Rotation Employees tab; Leave Balances tab |
 | R8.10 | Notifications (submitted … expected return), idempotent, no private reasons, configurable expiry thresholds | 4J | Done (durable scheduler built in Phase 8; production runner not configured, X-04; preferences: Phase 6) | `shared/notifications/notify.js`, `shared/entitlements/reminders.js`, `leave.jobs.js` |
 | R8.11 | Leave and rotation Excel reports, registered for Phase 7 | 4K | Done | `rotation-reports.service.js` (7), `leave-reports.service.js` (8), `shared/reports/workbook.js` |
-| R8.12 | Attachments on attendance correction requests | later | Open (deferred from Phase 3) | Text "supporting details" field |
+| R8.12 | Attachments on attendance correction requests | 9C | Implemented; targeted API verification | `attendance-evidence.service.js`, `CorrectionEvidence.jsx`, `attendance.test.js`; synthetic browser and expanded restore pending |
 
 ## §9–§12
 
@@ -135,7 +135,7 @@ Design: `ENTITLEMENTS.md`, V2-ADR-011. Company figures stay open (P-01–P-06, P
 | R11.5 | Administration and audit reports without secrets | 7 | Done | `users.reports.js`, `cms.reports.js`, `notifications.reports.js` |
 | R11.6 | Export history, saved configurations, audit | 7 | Done (metadata only; re-run under current permissions) | `report_exports`, `report_saved_configs`, `REPORT_EXPORTED` |
 | R11.7 | Management archive interface for Phase 8 | 7, 8 | Done (scoped archive identity, encrypted packages) | REPORTS.md §7, BACKUP.md §6 |
-| R11.8 | Procurement pricing-revision, previous-price comparison and carry-forward reports | 9 | Deferred to Phase 9 (R14.1–R14.3) | REPORTS.md §6 |
+| R11.8 | Procurement pricing-revision, previous-price comparison and carry-forward reports | 9 | Implemented and tested with synthetic workflow records | REPORTS.md §6; native Excel pending |
 | R11.2 | Excel quality + formula-injection protection + backend confidentiality + export audit | 7 | Done (shared layout, typed cells, legends, print setup; tested). Not opened in Microsoft Excel (see TESTING) | `workbook.js`, `excel-safety.js` |
 | R12.1 | Management archive vs encrypted DR backup | 8 | Done | BACKUP.md §6, `backup-generator.js` |
 | R12.2 | Durable scheduler (X-04) | 8 | Done locally; production runner not configured (X-04) | `shared/jobs/scheduler.js`, `job_schedules`, signed `/system/jobs/tick` |
@@ -148,9 +148,9 @@ Design: `ENTITLEMENTS.md`, V2-ADR-011. Company figures stay open (P-01–P-06, P
 
 | ID | Requirement | Phase | Status | Existing basis |
 |---|---|---|---|---|
-| R14.1 | Procurement pricing-revision report | 9 | Open (deferred from Phase 7) | REPORTS.md §6 |
-| R14.2 | Previous-price comparison across demands | 9 | Open (deferred from Phase 7) | REPORTS.md §6 |
-| R14.3 | Carry-forward allocation reports | 9 | Open (deferred from Phase 7) | REPORTS.md §6 |
+| R14.1 | Procurement pricing-revision report | 9 | Implemented; authorized workbook tested | `procurement.pricing-revisions` |
+| R14.2 | Previous-price comparison across demands | 9 | Implemented; authorized workbook tested | `procurement.previous-price-comparison` |
+| R14.3 | Carry-forward allocation reports | 9 | Implemented; authoritative source balance tested | `material_demand.carry-forward-allocations` |
 | R14.4 | Live verification of backup destinations, external scheduler and Web Push on real devices | 9 | Open (X-03, X-04, T-02, T-03) | BACKUP.md §14 |
 
 ## §13 Later phases (after the current V2 roadmap)

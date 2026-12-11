@@ -8,16 +8,49 @@ _Update this file at every checkpoint. Keep it short._
 | Completed | Phases 0–2 (`b8b6b4d` … `c3d3cc1`), Phase 2 security follow-up (`050e79c`), Phase 3 Attendance, Phase 4 Rotation & Leave (`abc46d2` …), Phase 4 follow-up (`2737cda`), Phase 5 Dashboards (`c54449d` … see `git log`), Phase 6 Notifications and Action Center (`ef4056e` …), Phase 7 Reports & Exports (`c583ce1` … see `git log`), Phase 8 Backup, Recovery and Scheduling (`17a9c16` … see `git log`) |
 | In progress | Phase 9 independent audit and remediation. The clean baseline and completion register are in [PHASE9_AUDIT.md](PHASE9_AUDIT.md). |
 | Push status | **Not pushed**: blocked by X-07 (Render settings unverified) |
-| Last updated | 2026-12-10 (Phase 9) |
+| Last updated | 2026-12-11 (Phase 9) |
 
 ## Phase 9 current checkpoint
 
-- Baseline `cf29909` independently ran 1,020 backend and 481 frontend tests
-  successfully. Frontend lint found a service-worker issue and now passes.
-- The test runner validates the effective target in provided mode and
-  rejects PostgreSQL URL overrides. The original V2 history remains local.
-- See the latest Git checkpoint with `git log -1 --oneline`. Open requirements,
-  security findings and acceptance evidence are tracked in the audit register.
+- Branch remains `feature/esdms-v2-platform`, last committed checkpoint
+  `6f3a1ae` (implementation). No push, PR, merge or deployment. Original commits preserved.
+- Independently verified baseline `cf29909`: 1,020 backend and 481 frontend
+  tests. Latest full changed-backend run passed 1,027 tests before the later
+  CMS additions. Latest full run: 1,030/1,032 passed in 422.07 s. Two fixture failures
+  corrected (date-dependent nonworking-day concurrency input; grant parser
+  omitted append-only SELECT/INSERT block). Targeted fixture rerun passed 25/25.
+  Full suite rerun running, session 9753, private log
+  `/tmp/esdms-phase9-backend-rerun.log`. Private log
+  `/tmp/esdms-phase9-final-backend.log`.
+- Implemented and locally committed: navigation editing, attendance correction
+  image evidence, three procurement reports (108 total), verified recovery-point
+  safeguards, scheduler failure reporting, accessible palette, versioned safe
+  notification wording and help drafts/publication/history/search.
+- Official PDF template editing is implemented and under final visual review.
+  Migration level 66 upgrades a synthetic level-60 database successfully.
+  No new permissions. Existing scoped CMS capabilities and step-up apply.
+- Latest frontend: 484/484 tests, lint and production build passed. Targeted
+  backup, procurement, CMS and readiness backend checks: 47/47 passed.
+- Browser Chrome sweep: 125 route/role observations, 30 responsive observations
+  at 320/390/768/1280/1440px, no page exceptions or document overflow. No API
+  entries in service-worker cache. Demand new→edit crash and dashboard narrow
+  layout corrected. Physical devices, Safari and native Excel remain unverified.
+- Performance harness independently ran 100/500/2,000 employees. At 2,000,
+  five-report ZIP took 1.80 s and combined workbook 1.75 s. Observed RSS reached
+  631 MB. Detailed evidence still needs a permanent benchmark report.
+- Committed security fixes pass targeted tests: previous purchase prices now
+  respect department scope, backup SELECT grants no longer include the cluster
+  reader role, restore rejects URL overrides and incomplete packages, restored
+  sessions and push subscriptions are revoked, existing credentials preserved.
+- Intermediate isolated restore: 113 tables, 920 rows, 2/2 files, 0.99 s.
+  Expanded official-document and restored authorization checks remain.
+- Exact next actions: finish synthetic expanded recovery at source port 55435
+  and empty dedicated restore port 55436, visually recheck PDFs, collect full regression, complete source/lifecycle/security review
+  and permanent release/handover documents. Source QA identity and private
+  environment are recorded under `~/.esdms-pg/phase9.jipMOr5e/`.
+- X-07, X-08, X-04, X-03, T-03, T-05, T-06, verified recovery delivery,
+  privileged MFA rollout and official policy decisions remain open.
+  Phase 9 local completion and production readiness are both **in progress**.
 
 ## Phase 2A/2B results (module registry and lifecycle)
 
@@ -374,3 +407,16 @@ verification checkpoints in the audit register. X-07, X-08, X-04, X-03,
 T-02, T-03, T-05, T-06 and company policy decisions are tracked in
 [OPEN_DECISIONS.md](OPEN_DECISIONS.md). Company Mail, Outlook Calendar and
 the OneDrive/SharePoint workspace retain their separate roadmap phases.
+
+## Phase 9 continuation pointers
+
+- Latest code commits `f67f1fa` (PDF templates), `a2e49bf` (scope/recovery),
+  `6f3a1ae` (browser corrections and date-stable concurrency fixture).
+- [Component guide](COMPONENT_DEVELOPMENT.md) and
+  [benchmark checkpoint](PHASE9_PERFORMANCE.md) now preserve integration steps
+  and measured resource limits. Source/lifecycle audit remains incomplete.
+- Isolated QA server remains on 127.0.0.1:55439 with runtime identity, no
+  job runner started. Never substitute shared PostgreSQL or production URLs.
+- The existing source backup identity had a password from prior baseline
+  tests. Provisioning preserved it. A separate randomly named synthetic backup
+  login was created for the drill without replacing the existing credential.
