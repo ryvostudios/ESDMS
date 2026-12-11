@@ -244,9 +244,10 @@ export async function runExport(actor, body, { trigger = "USER" } = {}) {
   if (running.size >= LIMITS.concurrentGlobal) throw new TooManyExportsError("Several exports are being prepared right now. Try again in a moment.");
   running.add(actor.id);
   const requested = planned.items.map((i) => ({ id: i.p.id, filters: stripPeriod(i.filters) }));
-  const { rows: [record] } = await pool.query(
-    "INSERT INTO report_exports (user_id, reports, format, trigger, status) VALUES ($1,$2,$3,$4,'RUNNING') RETURNING id", [actor.id, JSON.stringify(requested), planned.format, trigger]);
+  let record;
   try {
+    ({ rows: [record] } = await pool.query(
+      "INSERT INTO report_exports (user_id, reports, format, trigger, status) VALUES ($1,$2,$3,$4,'RUNNING') RETURNING id", [actor.id, JSON.stringify(requested), planned.format, trigger]));
     const result = await produce(actor, planned, record.id);
     const counts = Object.fromEntries(planned.items.map((i, n) => [i.p.id, result.counts[n]]));
     await pool.query("UPDATE report_exports SET status = 'SUCCEEDED', record_counts = $2, size_bytes = $3, finished_at = now() WHERE id = $1", [record.id, JSON.stringify(counts), result.buffer.length]);
@@ -255,7 +256,7 @@ export async function runExport(actor, body, { trigger = "USER" } = {}) {
     return { ...result, exportId: record.id };
   } catch (error) {
     if (!(error instanceof AppError)) logServerError(error, undefined, { operation: "report_center.export" });
-    await pool.query("UPDATE report_exports SET status = 'FAILED', error = $2, finished_at = now() WHERE id = $1",
+    if (record) await pool.query("UPDATE report_exports SET status = 'FAILED', error = $2, finished_at = now() WHERE id = $1",
       [record.id, (error instanceof AppError ? error.message : "The export failed; see the server log.").slice(0, 300)]);
     throw error;
   } finally {

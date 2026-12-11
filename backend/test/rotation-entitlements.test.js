@@ -103,6 +103,7 @@ test("pure rules: example policy simulation, half days, leap-day expiry and soon
 test("policies: versioned, never backdated through the API, proportional refused, simulator never touches balances", async () => {
   const backdated = await call(tokens.hr, "POST", `/rotation-policies/${policyId}/versions`, { effectiveFrom: "2026-01-02", requiredDays: 5, earnedDays: 1 });
   assert.equal(backdated.status, 400);
+  for (const effectiveFrom of ["2026-13-01", "2026-02-30", "2026-01-00"]) assert.equal((await call(tokens.hr, "POST", `/rotation-policies/${policyId}/versions`, { effectiveFrom, requiredDays: 5, earnedDays: 1 })).status, 400);
   const proportional = await call(tokens.hr, "POST", `/rotation-policies/${policyId}/versions`, { effectiveFrom: today, method: "PROPORTIONAL", requiredDays: 5, earnedDays: 1 });
   assert.equal(proportional.status, 400);
   assert.match(proportional.body.error.message, /Proportional accrual isn't supported/);

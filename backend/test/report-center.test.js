@@ -329,3 +329,22 @@ test("every registered report generates a valid workbook for an authorized synth
   }
   assert.deepEqual(failures, []);
 });
+
+
+test("an export history insert failure releases its per-user resource slot", async () => {
+  const actor = { id: users.hr, role: "HR", siteId: users.mainSite, permissions: new Set(["leave.export"]), employeeId: null };
+  const query = pool.query;
+  let injected = false;
+  pool.query = function(sql, ...args) {
+    if (!injected && String(sql).startsWith("INSERT INTO report_exports") && String(sql).includes("'RUNNING'")) {
+      injected = true;
+      return Promise.reject(new Error("Synthetic export history unavailable"));
+    }
+    return query.call(this, sql, ...args);
+  };
+  try { await assert.rejects(runExport(actor, xlsx("leave.requests")), /Synthetic export history unavailable/); }
+  finally { pool.query = query; }
+  assert.equal(injected, true);
+  const retry = await runExport(actor, xlsx("leave.requests"));
+  assert.ok(retry.buffer.length > 0, "failed admission cannot permanently block this user's exports");
+});

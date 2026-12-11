@@ -268,3 +268,9 @@ test("exports: workforce summary follows the overview's classification and filte
   assert.equal((await get(tokens.hr, `summary?siteId=${site}`)).status, 403, "HR can't export another site");
   assert.ok((await pool.query("SELECT count(*)::int AS n FROM governance_audit_log WHERE action = 'WORKFORCE_EXPORT_GENERATED' AND metadata->>'module' = 'workforce_insights'")).rows[0].n >= 2);
 });
+
+
+test("malformed calendar dates return validation errors instead of throwing in date refinements", async () => {
+  const { DATE } = await import("../src/modules/workforce-insights/insights.scope.js");
+  for (const date of ["2026-13-01", "2026-01-00", "2026-02-30"]) assert.equal(DATE.safeParse(date).success, false);
+});

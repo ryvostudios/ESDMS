@@ -9,7 +9,7 @@ export const CATEGORIES = ["PRESENT", "HALF_DAY", "PUBLIC_HOLIDAY", "LEAVE", "OF
 // Suggested starting credits shown in the editor — not company policy.
 export const DEFAULT_CREDITS = Object.freeze({ PRESENT: 100, HALF_DAY: 50, PUBLIC_HOLIDAY: 0, LEAVE: 0, OFF_DUTY: 0, ROTATION: 0, ABSENT: 0, OTHER: 0 });
 
-export const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((v) => new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v, "Invalid date.");
+export const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v, "Invalid date.");
 const days = (min, max) => z.number().min(min).max(max).refine((n) => Number.isInteger(Math.round(n * 100)) && Math.abs(n * 100 - Math.round(n * 100)) < 1e-9, "Use at most two decimals.");
 
 export const versionSchema = z.object({

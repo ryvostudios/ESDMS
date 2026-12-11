@@ -6,7 +6,7 @@ import { restrictedStateRows } from "../../shared/modules/module-state.repositor
 import { currentDateInAppTimezone } from "../../shared/time/app-timezone.js";
 import { employeeSiteFilter } from "../workforce/workforce.authorization.js";
 
-export const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((v) => new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v, "Invalid date.");
+export const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v, "Invalid date.");
 export const today = () => currentDateInAppTimezone();
 export const timezone = () => config.appTimezone;
 
