@@ -144,3 +144,25 @@ while saving and retains remaining edits on partial failure. A 1,001-row screen
 regression and helper tests cover partial failure and retry. The backend's
 1,000-entry validation and optimistic concurrency constraints were preserved.
 Raw log: `/tmp/esdms-phase9-workflow-perf-fixed.log` (local, ephemeral).
+
+
+## Confirmed-enrollment rotation benchmark
+
+A further optional run uses `PERF_ROTATION_EMPLOYEES=2000` with the workflow
+command above. It creates one explicitly synthetic 26:4 completed-cycle policy,
+2,000 confirmed zero-opening enrollments and reuses the 60-day attendance facts.
+No company policy is inferred or activated outside the disposable test database.
+The complete run passed 3/3 in 41.47 s. Seeded read markers: 89,970.
+
+| Operation | Actual result |
+|---|---|
+| Reconcile 2,000 confirmed enrollments | 5,577 ms; 2,000 processed, 4,000 lots created, zero pending/reversed/flagged |
+| Overlap retry of the same attendance feed | 2,763 ms; 2,000 processed, zero created/reversed/flagged |
+| Finalize 2,000 attendance records | 267 ms |
+| Identical finalization retry | 4 ms, event count unchanged |
+| Two 1,000-row draft batches | 195 / 178 ms |
+| Combined / ZIP | 1.46 / 1.51 s; RSS 399 / 403 MB |
+
+This extends the feed-only measurement; it does not replace or relabel that
+16 ms sample. The ledger remains authoritative and no competing accrual engine
+was introduced. Raw log: `/tmp/esdms-phase9-enrolled-perf.log`.

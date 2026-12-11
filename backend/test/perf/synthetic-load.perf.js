@@ -208,5 +208,25 @@ if (process.env.PERF_WORKFLOWS === "1") test("Phase 9 login, directory and atten
   const {runAccrual}=await import("../../src/modules/rotation/rotation.accrual.js");
   const accrualStarted=performance.now();const accrued=await runAccrual();
   events.push({label:"rotation accrual (no configured employees)",milliseconds:Math.round(performance.now()-accrualStarted),result:accrued});
+  if (process.env.PERF_ROTATION_EMPLOYEES) {
+    const configured = Math.min(EMPLOYEES, Number(process.env.PERF_ROTATION_EMPLOYEES));
+    assert.ok(Number.isInteger(configured) && configured > 0);
+    // Explicitly synthetic 26:4 rule, never an official company policy.
+    const policy = (await pool.query("INSERT INTO rotation_policies(name,work_days,off_days) VALUES('Synthetic performance policy',26,4) RETURNING id")).rows[0].id;
+    await pool.query(`INSERT INTO rotation_policy_versions(policy_id,version,effective_from,required_units,earned_units,category_credits)
+      VALUES($1,1,$2::date-$3::int,2600,400,'{"PRESENT":100}')`, [policy,today,DAYS]);
+    await pool.query(`INSERT INTO rotation_enrollments(employee_id,policy_id,accrual_from,opening_confirmed_at,reason)
+      SELECT id,$1,$2::date-$3::int,now(),'Synthetic benchmark confirmed zero opening'
+      FROM employees WHERE employee_code LIKE 'PERF-%' ORDER BY id LIMIT $4`,[policy,today,DAYS,configured]);
+    await pool.query(`UPDATE module_event_cursors SET pending_subjects=ARRAY(
+      SELECT employee_id FROM rotation_enrollments WHERE policy_id=$1) WHERE consumer='rotation.attendance'`,[policy]);
+    let start=performance.now();const result=await runAccrual();
+    events.push({label:"rotation reconciliation with confirmed synthetic enrollments",employees:EMPLOYEES,enrolled:configured,milliseconds:Math.round(performance.now()-start),result});
+    assert.equal(result.processed,configured);
+    assert.equal(result.created,configured*Math.floor(DAYS/26));
+    start=performance.now();const retry=await runAccrual();
+    events.push({label:"rotation reconciliation overlap retry",enrolled:configured,milliseconds:Math.round(performance.now()-start),result:retry});
+    assert.equal(retry.created,0);assert.equal(retry.reversed,0);
+  }
   console.log(JSON.stringify({workflowMeasurements:events}));
 });
