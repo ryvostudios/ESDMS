@@ -7,6 +7,10 @@ import { LoadingState, ErrorState } from "../../../shared/components/StatePanel.
 
 export function DemandFormPage() {
   const { id } = useParams();
+  return <DemandEditor key={id ?? "new"} id={id} />;
+}
+
+function DemandEditor({ id }) {
   const navigate = useNavigate();
   const isEdit = Boolean(id);
 

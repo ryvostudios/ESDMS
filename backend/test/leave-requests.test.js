@@ -148,8 +148,15 @@ test("submission: working-day duration, required reason and document, coverage c
 });
 
 test("approval reserves entitlement per day; duplicate and concurrent decisions can't both succeed; optional reasons", async () => {
-  const a = (await submit(tokens.bob, { leaveTypeId: types.annual, startDate: D(20), endDate: D(22), reason: "Trip" })).body.data.id;
-  const b = (await submit(tokens.bob, { leaveTypeId: types.annual, startDate: D(21), endDate: D(21), reason: "Overlap" })).body.data.id;
+  // Both requests must include a chargeable day regardless of the run date.
+  let start = D(20);
+  while (new Date(`${start}T00:00:00Z`).getUTCDay() !== 1) start = addDays(start, 1);
+  const first = await submit(tokens.bob, { leaveTypeId: types.annual, startDate: start, endDate: addDays(start, 2), reason: "Trip" });
+  const second = await submit(tokens.bob, { leaveTypeId: types.annual, startDate: addDays(start, 1), endDate: addDays(start, 1), reason: "Overlap" });
+  ok(first, 201);
+  ok(second, 201);
+  const a = first.body.data.id;
+  const b = second.body.data.id;
   const [ra, rb] = await Promise.all([call(tokens.hr, "POST", `/leave/requests/${a}/approve`, {}), call(tokens.ceo, "POST", `/leave/requests/${b}/approve`, {})]);
   assert.deepEqual([ra.status, rb.status].sort(), [200, 409], "overlapping approvals: only one wins");
   const winner = ra.status === 200 ? a : b;
