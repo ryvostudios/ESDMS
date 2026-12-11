@@ -49,3 +49,21 @@ runner refuses one that hosts non-test databases.
 The active V2 implementation is local. Resume in the existing checkout and
 preserve local changes. X-07 holds external release operations until Render
 deployment settings are verified and the owner authorizes the release.
+
+
+## Independent Phase 9 evidence and operations
+
+- [Requirements completion](REQUIREMENTS_COMPLETION.md), [security](PHASE9_SECURITY.md),
+  [component audit](COMPONENT_AUDIT.md), [concurrency](CONCURRENCY_VERIFICATION.md).
+- [Performance](PHASE9_PERFORMANCE.md), [PDF review](PHASE9_PDF_REVIEW.md),
+  [expanded recovery](PHASE9_RECOVERY.md).
+- [Company configuration](COMPANY_CONFIGURATION.md),
+  [administrator and employee guide](ADMINISTRATOR_AND_EMPLOYEE_GUIDE.md),
+  [component development](COMPONENT_DEVELOPMENT.md), [developer handover](DEVELOPER_HANDOVER.md).
+- [Release/rollback plan](RELEASE_PLAN.md), [environment names](ENVIRONMENT_INVENTORY.md),
+  [key custody](RECOVERY_KEY_CUSTODY.md), [external verification](EXTERNAL_VERIFICATION.md),
+  [draft PR text](DRAFT_PULL_REQUEST.md).
+
+Historical passing results do not verify a later changed revision. CURRENT_STATUS
+and TESTING distinguish the final local run from production gates. No document
+or command example authorizes a remote action while X-07 is open.

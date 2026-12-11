@@ -486,3 +486,16 @@ unstarted.
 The V2 upgrade (module registry, IT Administration Center, Attendance,
 rotation/leave engine, Reports Center, backup/recovery) is planned and tracked
 in `docs/v2/` — start at `docs/v2/CURRENT_STATUS.md`.
+
+## V2 current implementation boundaries
+
+The earlier implementation-status sections describe the pre-V2 checkpoint.
+Attendance, versioned entitlements, component lifecycle, protected IT authority,
+Reports & Exports and encrypted Backup & Recovery are now implemented locally.
+Current registry/provider counts and lifecycle evidence are in
+[v2/COMPONENT_AUDIT.md](v2/COMPONENT_AUDIT.md); extension steps are in
+[v2/COMPONENT_DEVELOPMENT.md](v2/COMPONENT_DEVELOPMENT.md).
+
+Phase 9 retains the modular monolith. Presentation settings use typed existing
+CMS storage; P-24 belongs to Rotation policies. No executable plugins, parallel
+entitlement engine, stock ledger or mailbox client was added.

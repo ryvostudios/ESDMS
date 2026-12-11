@@ -252,3 +252,19 @@ permanent; see `docs/v2/MODULE_REGISTRY.md`.
 - **Protected platform components** stay on: authentication, access
   governance, organization, system administration and notifications.
 
+
+## 13. V2 audit continuation and safe release
+
+Read `docs/v2/CURRENT_STATUS.md` before resuming. Independent findings and
+recovery evidence live in `PHASE9_SECURITY.md` and `PHASE9_RECOVERY.md`. Use
+`COMPONENT_DEVELOPMENT.md` for new components. Add new forward-only migrations;
+never change migrations during a running complete regression suite.
+
+MFA enrollment requires password step-up and must not overwrite concurrently
+enabled factors. Recovery rechecks the target’s current protected role.
+Recovery-point status, warnings and retention share the trusted predicate in
+`modules/backup/recovery-point.js`. Incomplete packages never establish recovery.
+
+X-07 blocks push, PR, merge and deployment until separately cleared. No comment
+marker such as `[skip render]` substitutes for verified deployment settings.
+Company Mail/Calendar/Company Files remain separately authorized future work.

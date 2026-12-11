@@ -37,8 +37,10 @@ the coverage matrix and the operating contract. Sections marked
 | Render/Supabase service configuration, DNS, domains | **Recovered separately**: infrastructure configuration (`render.yaml`, DEPLOYMENT.md) |
 | Application code | **Recovered separately**: Git revision recorded in every manifest |
 | Supabase Auth / other applications in the same project | **Unavailable**: not ESDMS data; out of scope |
-| Browser push subscriptions | **Included** (table), but they stop working if VAPID keys change; users re-subscribe |
+| Browser push subscriptions | **Included** (table), automatically revoked on restore; users must re-subscribe |
 | Sessions | **Included** (`session_version`), but invalidated automatically by incrementing `session_version`; also rotate `JWT_SECRET` (§8.3) |
+
+| Future employee mailbox contents | **Excluded**: Company Mail is not implemented and requires its own separately approved retention design. |
 
 ## 3. Trust boundaries and identities
 
@@ -258,10 +260,9 @@ the coverage matrix and the operating contract. Sections marked
 - **Job schedules:** disabled until an administrator re-enables them.
 - **Queued backups:** cancelled (the backup's own run is captured as
   RUNNING in its snapshot).
-- **Sessions (operator step):** start the restored API with a new
-  `JWT_SECRET`, invalidating all old sessions.
-- **Push subscriptions:** kept, but nothing is sent unless VAPID keys are
-  configured and schedules re-enabled.
+- **Sessions:** every account session version is incremented automatically.
+  Also start a production recovery with a separately rotated `JWT_SECRET`.
+- **Push subscriptions:** revoked automatically; device opt-in must be renewed.
 
 
 ## 9. Permissions (as built)
@@ -428,3 +429,18 @@ be exercised before expanded Phase 9 recovery acceptance. Private evidence is
 under `~/.esdms-pg/phase9.jipMOr5e/`, with the exact drill path in
 `drill-directory`. Keys there are synthetic local drill keys, not production
 keys. No production credentials were created or replaced.
+
+The expanded independent Phase 9 drill is recorded in
+[PHASE9_RECOVERY.md](PHASE9_RECOVERY.md): level 67, 113 tables, 936 rows, five
+private files, 56 restored HTTP checks, seven download checksums and source
+fingerprint preservation. It supersedes the intermediate Phase 9 checkpoint
+for those acceptance cases. Live cloud recovery remains unverified.
+
+
+The approved-custody procedure is prepared in
+[RECOVERY_KEY_CUSTODY.md](RECOVERY_KEY_CUSTODY.md). It explicitly distinguishes
+multi-recipient encryption from cryptographic two-person approval and covers
+rotation, departure, lost keys, emergency access and retained historical packages.
+Backup activity is available as a metadata-only registered report under existing
+backup audit/view permissions; report contents never include recovery keys or
+private archive contents.

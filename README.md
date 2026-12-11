@@ -8,6 +8,17 @@ Build a secure, modular and maintainable company management system that replaces
 
 The platform is being designed so that individual business modules can be developed and maintained without unnecessarily affecting other modules.
 
+## V2 independent audit status
+
+The local V2 feature branch includes Attendance, Rotation/Leave, the module
+registry and protected administration, Reports & Exports, safe CMS editors and
+encrypted Backup & Recovery. Phase 9 independent acceptance is in progress.
+Start with [current status](docs/v2/CURRENT_STATUS.md),
+[security findings](docs/v2/PHASE9_SECURITY.md) and
+[expanded recovery evidence](docs/v2/PHASE9_RECOVERY.md). Deployment, live cloud
+providers, physical devices, native Excel and company policy activation remain
+separate release gates. No push or deployment is authorized while X-07 is open.
+
 ## Development Status
 
 Gate Pass, Workforce / Employee Management, Procurement & Material Receiving

@@ -1,3 +1,8 @@
+> V2 continuation notice: this document preserves the original handover.
+> Attendance and later V2 phases are implemented locally; its historical
+> deferral statements are superseded by [v2/CURRENT_STATUS.md](v2/CURRENT_STATUS.md).
+> Use the Phase 9 release plan and readiness matrix before any release.
+
 # ESDMS company handover guide
 
 The short operator guide for taking over the E-Set Digital Management System.

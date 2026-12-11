@@ -58,8 +58,8 @@ site-scoped), file/evidence storage (legacy local/Supabase plus connected Dropbo
 middleware are implemented and used by Gate Pass. Reporting/export exists
 per module (Workforce XLSX report catalog and bounded ZIP export in
 `backend/src/modules/reports/reports.service.js`; permission-aware procurement
-Excel exports in `procurement-reports.service.js`); there is no cross-module
-Reports Center yet (planned in V2 Phase 7 — see `docs/v2/`).
+Excel exports in `procurement-reports.service.js`); the cross-module Reports & Exports Center now discovers module-owned
+providers. See the current [component audit](v2/COMPONENT_AUDIT.md).
 
 ---
 
@@ -73,7 +73,9 @@ Challan, Demand List) are in place; see "Document branding" in
 [CMS.md](./CMS.md). Cloud storage Phase 1 has automated and simulated browser
 verification plus disposable local Dropbox OAuth/upload/download verification.
 Google Drive live OAuth remains deferred; see [CLOUD_STORAGE.md](./CLOUD_STORAGE.md).
-Attendance remains deferred.
+Attendance, Rotation/Leave and Workforce Insights are implemented locally.
+Current V2 acceptance and external gates are tracked in
+[v2/CURRENT_STATUS.md](v2/CURRENT_STATUS.md).
 
 ---
 
