@@ -76,3 +76,13 @@ responsive observations without page exceptions or document overflow. Corrected
 new-demand→edit component reuse crash and 320px dashboard overflow. Latest
 frontend 484/484, lint and build pass. Full backend latest 1,030/1,032, with
 two fixture corrections pending verification and a clean full rerun.
+
+## Newly reconciled policy configuration gap
+
+Phase 9 §47 requires graphical approaching-eligibility threshold configuration.
+`workforce-insights/overview.service.js` currently uses fixed `0.25` and
+`WorkforceOverviewPage.jsx` describes the last quarter. P-24 remains open.
+Classification: partially implemented, locally actionable configuration missing.
+Remediation: bounded, versioned HR-authorized configuration with audited change,
+safe display semantics and overview regression. No official percentage may be
+claimed until company confirmation. Existing threshold is historical behavior.

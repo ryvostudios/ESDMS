@@ -427,3 +427,8 @@ the OneDrive/SharePoint workspace retain their separate roadmap phases.
   remain pending. Synthetic issued IPO and DC PDFs generated on source after
   the first backup, so a new package and separate empty restore DB are needed
   for final official-document recovery acceptance.
+
+- Newly confirmed actionable gap: P-24 approaching-eligibility is hardcoded to
+  25% in overview service and page wording. Graphical audited configuration
+  required by Phase 9 §47 remains to implement. Do not add migrations during
+  the current full regression run.
