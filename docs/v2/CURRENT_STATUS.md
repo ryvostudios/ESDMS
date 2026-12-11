@@ -420,3 +420,10 @@ the OneDrive/SharePoint workspace retain their separate roadmap phases.
 - The existing source backup identity had a password from prior baseline
   tests. Provisioning preserved it. A separate randomly named synthetic backup
   login was created for the drill without replacing the existing credential.
+
+- Restored HTTP checkpoint also passed health/readiness (200), sign-in and
+  `/auth/me` for synthetic employee, HR, UM, IT and CEO. Employee directory
+  returned 403 for employee/IT and 200 for HR/UM/CEO. Full scope/DENY checks
+  remain pending. Synthetic issued IPO and DC PDFs generated on source after
+  the first backup, so a new package and separate empty restore DB are needed
+  for final official-document recovery acceptance.
