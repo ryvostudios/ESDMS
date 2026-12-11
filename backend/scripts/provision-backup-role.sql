@@ -1,27 +1,58 @@
 -- ESDMS backup identity (docs/v2/BACKUP.md §3). Run by the infrastructure
 -- operator, NOT by db:release, as a role allowed to create BYPASSRLS roles:
 --
---   psql "$OWNER_URL" -v backup_password="$(openssl rand -hex 24)" -f scripts/provision-backup-role.sql
+-- Set ESDMS_BACKUP_PASSWORD via the approved secret store for initial creation.
+-- Run psql --no-psqlrc with the authorized infrastructure login and this file.
+-- Existing passwords are unaffected. Run against the ESDMS database only.
 --
--- esdms_backup can only READ: pg_read_all_data gives SELECT on every table
--- and USAGE on every schema; BYPASSRLS lets pg_dump see every row (pg_dump
--- refuses rather than silently skipping rows hidden by row security). It
--- cannot write, own objects, create databases or roles, or log in to the API.
+-- BYPASSRLS lets pg_dump see all ESDMS records within its SELECT grants.
+-- The grants cover just this database's public schema and sequences.
 -- Its URL (BACKUP_DATABASE_URL) belongs only to the backup worker.
 \set ON_ERROR_STOP on
-SELECT set_config('esdms.backup_password', :'backup_password', false);
+\set ECHO none
+\set SHOW_CONTEXT never
+BEGIN;
+
+SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'esdms_backup') AS backup_role_exists
+\gset
+\if :backup_role_exists
+\else
+  \getenv backup_password ESDMS_BACKUP_PASSWORD
+  \if :{?backup_password}
+  \else
+    DO $$ BEGIN RAISE EXCEPTION 'ESDMS_BACKUP_PASSWORD is required for initial provisioning'; END $$;
+  \endif
+  SELECT length($1) >= 24 AS backup_password_valid
+  \bind :'backup_password'
+  \gset
+  \if :backup_password_valid
+  \else
+    DO $$ BEGIN RAISE EXCEPTION 'ESDMS_BACKUP_PASSWORD must be at least 24 characters'; END $$;
+  \endif
+  CREATE ROLE esdms_backup WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS NOINHERIT PASSWORD :'backup_password';
+  \unset backup_password
+\endif
+
+REVOKE pg_read_all_data FROM esdms_backup;
 DO $$
-DECLARE pw text := current_setting('esdms.backup_password');
 BEGIN
-  IF length(pw) < 24 THEN RAISE EXCEPTION 'backup_password must be at least 24 characters'; END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'esdms_backup') THEN
-    EXECUTE format('ALTER ROLE esdms_backup WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS INHERIT PASSWORD %L', pw);
-  ELSE
-    EXECUTE format('CREATE ROLE esdms_backup WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS INHERIT PASSWORD %L', pw);
+  IF NOT EXISTS (
+    SELECT FROM pg_roles WHERE rolname = 'esdms_backup' AND rolcanlogin AND rolbypassrls
+      AND NOT (rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication)
+  ) OR EXISTS (
+    SELECT FROM pg_auth_members WHERE member = (SELECT oid FROM pg_roles WHERE rolname = 'esdms_backup')
+  ) THEN
+    RAISE EXCEPTION 'esdms_backup has unsafe role attributes or membership';
   END IF;
 END $$;
-SELECT set_config('esdms.backup_password', '', false);
-GRANT pg_read_all_data TO esdms_backup;
+
+REVOKE ALL ON SCHEMA public FROM esdms_backup;
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM esdms_backup;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM esdms_backup;
+GRANT USAGE ON SCHEMA public TO esdms_backup;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO esdms_backup;
+GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO esdms_backup;
 DO $$ BEGIN EXECUTE format('GRANT CONNECT ON DATABASE %I TO esdms_backup', current_database()); END $$;
--- Never: pg_write_all_data, ownership, or membership in esdms_runtime / the owner.
+COMMIT;
+
 SELECT rolname, rolbypassrls, rolsuper, rolcreaterole, rolcreatedb FROM pg_roles WHERE rolname = 'esdms_backup';

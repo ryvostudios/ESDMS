@@ -545,6 +545,16 @@ test("previous purchase price comes from actual history and stays behind the pri
   assert.equal(pricing.body.data.lines[0].previous_purchase_unit_price, "44.75");
   assert.equal(pricing.body.data.lines[0].previous_purchase_ipo_number, first.ipoNumber);
 
+  const { getPreviousPurchasePrices } = await import("../src/modules/ipo/ipo.service.js");
+  const { rows: [line] } = await pool.query("SELECT company_item_id FROM ipo_lines WHERE id = $1", [first.ipoLines[0].id]);
+  const departmentBuyer = { siteId: users.mainSite, departmentId: users.departmentB, permissions: new Set(["procurement.pricing"]) };
+  assert.equal((await getPreviousPurchasePrices(departmentBuyer, [line.company_item_id])).size, 0);
+  departmentBuyer.departmentId = users.departmentA;
+  assert.equal((await getPreviousPurchasePrices(departmentBuyer, [line.company_item_id])).get(line.company_item_id).actual_unit_price, "44.75");
+  departmentBuyer.permissions.add("procurement.site_scope");
+  departmentBuyer.departmentId = users.departmentB;
+  assert.equal((await getPreviousPurchasePrices(departmentBuyer, [line.company_item_id])).get(line.company_item_id).actual_unit_price, "44.75");
+
   // A user without price authority cannot reach the pricing endpoint at all,
   // so previous prices are unreachable through it.
   const teamLead = await apiRequest(ctx.baseUrl, "GET", `/api/v1/procurement/pricing/${demandId}`, {

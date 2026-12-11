@@ -38,7 +38,7 @@ the coverage matrix and the operating contract. Sections marked
 | Application code | **Recovered separately**: Git revision recorded in every manifest |
 | Supabase Auth / other applications in the same project | **Unavailable**: not ESDMS data; out of scope |
 | Browser push subscriptions | **Included** (table), but they stop working if VAPID keys change; users re-subscribe |
-| Sessions | **Included** (`session_version`), but invalidated on restore by rotating `JWT_SECRET` (§8.3) |
+| Sessions | **Included** (`session_version`), but invalidated automatically by incrementing `session_version`; also rotate `JWT_SECRET` (§8.3) |
 
 ## 3. Trust boundaries and identities
 
@@ -54,8 +54,10 @@ the coverage matrix and the operating contract. Sections marked
   and fails rather than silently skipping rows when policies would filter
   them. Without `BYPASSRLS` (or table ownership) a complete dump is
   impossible.
-- **Why its read access is fine:** `pg_read_all_data` gives read-only
-  access, and nothing about the API changes.
+- **Read boundary:** explicit SELECT on application tables and sequences in
+  this database’s public schema. The provisioning script revokes
+  `pg_read_all_data`, refuses unexpected memberships and preserves existing
+  passwords. Re-run provisioning after migrations add application tables.
 - **Where its credentials live:** `BACKUP_DATABASE_URL` exists only in the
   backup worker's environment. The API process never receives it.
 - **How it's created:** the role is provisioned by
@@ -409,3 +411,20 @@ code).
 | Isolated restore and drill | Performed locally (§13) |
 | Web Push with dev VAPID keys | Protocol-level check: app `deliverPush` → `web-push` → local HTTPS stand-in; VAPID JWT signature valid, aes128gcm payload decrypted, no secrets. **No real browser, iPhone or Android delivery verified** |
 | Production backups, schedules, keys, cloud accounts | **Not set up** (needs approval and custodians) |
+
+## Phase 9 independent recovery checkpoint — 2026-12-11
+
+Dedicated source cluster 55435 and restore cluster 55436 were identified by
+server-reported data directory, port and database list before use. Synthetic
+level-60 source upgraded to level 66 with an existing CMS value preserved.
+A complete encrypted package restored 113 tables, 920 rows and 2/2 referenced
+private files in 0.99 s including runtime role provisioning. Pending outbox
+rows were voided (3), account session versions advanced (17), cloud connections
+and schedules neutralized. Push subscriptions are now revoked too.
+
+This is an intermediate drill. Representative officially issued documents,
+restored application sign-in and the expanded authorization matrix remain to
+be exercised before expanded Phase 9 recovery acceptance. Private evidence is
+under `~/.esdms-pg/phase9.jipMOr5e/`, with the exact drill path in
+`drill-directory`. Keys there are synthetic local drill keys, not production
+keys. No production credentials were created or replaced.

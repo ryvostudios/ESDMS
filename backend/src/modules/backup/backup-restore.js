@@ -19,7 +19,10 @@ export class RestoreError extends Error {}
 export async function assertIsolatedTarget(targetUrl) {
   let u;
   try { u = new URL(targetUrl); } catch { throw new RestoreError("The restore target isn't a valid PostgreSQL URL."); }
-  const db = decodeURIComponent(u.pathname.slice(1));
+  if (!["postgresql:", "postgres:"].includes(u.protocol) || u.search || u.hash) {
+    throw new RestoreError("Use a PostgreSQL URL without query parameters or fragments.");
+  }
+  const db = u.pathname.slice(1);
   if (!["localhost", "127.0.0.1", "[::1]"].includes(u.hostname)) throw new RestoreError("Restores are only allowed into a local isolated cluster.");
   if ((u.port || "5432") === "5432") throw new RestoreError("Refusing the default PostgreSQL port (the shared cluster). Use the isolated restore cluster.");
   if (!/^esdms_restore[a-z0-9_]*$/.test(db)) throw new RestoreError("The restore database name must start with esdms_restore.");
@@ -28,6 +31,9 @@ export async function assertIsolatedTarget(targetUrl) {
   try {
     const { rows: [{ n }] } = await client.query("SELECT count(*)::int AS n FROM pg_tables WHERE schemaname = 'public'");
     if (n > 0) throw new RestoreError("The restore database isn't empty. Restore only into a new, empty database.");
+    const { rows: unexpected } = await client.query(
+      "SELECT 1 FROM pg_namespace WHERE nspname <> 'public' AND nspname <> 'information_schema' AND nspname NOT LIKE 'pg\\_%' LIMIT 1");
+    if (unexpected.length) throw new RestoreError("The restore database contains an existing application schema.");
     const { rows: others } = await client.query("SELECT datname FROM pg_database WHERE NOT datistemplate AND datname NOT IN ('postgres') AND datname !~ '^esdms_restore'");
     if (others.length) throw new RestoreError("The target cluster hosts other databases; use the dedicated restore cluster.");
   } finally {
@@ -56,6 +62,9 @@ export async function openPackage(dir, privateKeyText, work) {
     if (manifest.backupId !== info.backupId || manifest.kind !== info.kind) throw new RestoreError("The manifest doesn't belong to this package.");
     if (manifest.kind !== "ARCHIVE" && (!manifest.database?.tables || !manifest.database?.migration || !out.database)) throw new RestoreError("The manifest is incomplete.");
     if (manifest.kind === "FULL" && (!Array.isArray(manifest.files) || !out.files)) throw new RestoreError("The manifest is incomplete (no file list).");
+    if (manifest.kind === "FULL" && (manifest.complete !== true || manifest.files.some((file) => file.status !== "OK"))) {
+      throw new RestoreError("This full backup is incomplete and cannot be restored.");
+    }
     return { info, manifest, paths: out };
   } catch (e) {
     throw e instanceof RestoreError ? e : new RestoreError(e instanceof BackupCryptoError ? e.message : "The package couldn't be opened.");
@@ -146,9 +155,12 @@ export async function neutralize(targetOwnerUrl) {
     const outbox = await client.query("UPDATE notification_outbox SET status = 'VOID', last_error = 'restored copy' WHERE status IN ('PENDING','PROCESSING')");
     const cloud = await client.query("UPDATE cloud_storage_connections SET status = 'disconnected', credentials = NULL, revision = revision + 1 WHERE status <> 'disconnected' OR credentials IS NOT NULL");
     const schedules = await client.query("UPDATE job_schedules SET enabled = false WHERE enabled");
+    const push = await client.query("UPDATE push_subscriptions SET revoked_at = now() WHERE revoked_at IS NULL");
+    const sessions = await client.query("UPDATE users SET session_version = session_version + 1");
     const runs = await client.query("UPDATE backup_runs SET status = 'CANCELLED', error = 'restored copy', finished_at = now() WHERE status IN ('QUEUED','RUNNING','UPLOADING','VERIFYING')");
     await client.query("COMMIT");
-    return { outboxVoided: outbox.rowCount, connectionsDisconnected: cloud.rowCount, schedulesDisabled: schedules.rowCount, backupRunsCancelled: runs.rowCount };
+    return { outboxVoided: outbox.rowCount, connectionsDisconnected: cloud.rowCount, schedulesDisabled: schedules.rowCount,
+      backupRunsCancelled: runs.rowCount, pushSubscriptionsRevoked: push.rowCount, accountSessionsRevoked: sessions.rowCount };
   } catch (e) {
     await client.query("ROLLBACK").catch(() => {});
     throw new RestoreError(`Couldn't neutralize side effects: ${e.code ?? "error"}.`);
@@ -172,8 +184,9 @@ export async function verifyRestore(targetUrl, manifest, storageDir) {
     await client.end();
   }
   let filesOk = 0;
-  for (const f of (manifest.files ?? []).filter((x) => x.status === "OK" && x.provider !== "cloud")) {
-    const bytes = await fs.readFile(path.join(storageDir, f.storageKey)).catch(() => null);
+  for (const f of (manifest.files ?? []).filter((x) => x.status === "OK")) {
+    const relative = f.provider === "cloud" ? path.join("recovered-cloud", `${f.storageKey.slice(6)}.bin`) : f.storageKey;
+    const bytes = await fs.readFile(path.join(storageDir, relative)).catch(() => null);
     if (bytes && crypto.createHash("sha256").update(bytes).digest("hex") === f.sha256) filesOk += 1;
     else mismatches.push({ file: f.source, ref: f.ref });
   }

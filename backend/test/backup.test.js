@@ -1,6 +1,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -47,8 +48,17 @@ before(async () => {
   await pool.query(`DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'esdms_backup') THEN
       ALTER ROLE esdms_backup WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE BYPASSRLS PASSWORD '${pw}';
     ELSE CREATE ROLE esdms_backup WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE BYPASSRLS PASSWORD '${pw}'; END IF; END $$`);
-  await pool.query("GRANT pg_read_all_data TO esdms_backup");
-  const u = new URL(process.env.DATABASE_URL); u.username = "esdms_backup"; u.password = pw;
+  const u = new URL(process.env.DATABASE_URL);
+  const provision = spawnSync("psql", ["--no-psqlrc", "--file", "scripts/provision-backup-role.sql"], {
+    encoding: "utf8",
+    env: {
+      PATH: process.env.PATH, PGHOST: u.hostname, PGPORT: u.port || "5432",
+      PGUSER: decodeURIComponent(u.username), PGPASSWORD: decodeURIComponent(u.password),
+      PGDATABASE: u.pathname.slice(1),
+    },
+  });
+  assert.equal(provision.status, 0, "backup role provisioning must succeed locally");
+  u.username = "esdms_backup"; u.password = pw;
   backupUrl = u.toString();
   process.env.BACKUP_DATABASE_URL = backupUrl;
   // A synthetic employee document with a real stored file.
@@ -90,6 +100,25 @@ test("encryption: authenticated, key-wrapped, tamper- and truncation-evident; wr
   await assert.rejects(fs.stat(path.join(tmp, "x2")), "no plaintext left behind on failure");
 });
 
+test("backup login can dump ESDMS but cannot read an unrelated private schema or write business data", async () => {
+  await pool.query("CREATE SCHEMA outside_backup_fixture");
+  await pool.query("CREATE TABLE outside_backup_fixture.untouched(id integer)");
+  const account = new pg.Client({ connectionString: backupUrl });
+  await account.connect();
+  try {
+    assert.equal((await account.query("SELECT count(*)::int n FROM pgmigrations")).rows[0].n > 0, true);
+    const { rows: [privileges] } = await account.query(
+      `SELECT pg_has_role(current_user, 'pg_read_all_data', 'MEMBER') AS cluster_reader,
+              has_table_privilege(current_user, 'public.employees', 'INSERT') AS can_insert,
+              has_schema_privilege(current_user, 'outside_backup_fixture', 'USAGE') AS outside_schema`);
+    assert.deepEqual(privileges, { cluster_reader: false, can_insert: false, outside_schema: false });
+  } finally {
+    await account.end();
+    await pool.query("DROP TABLE outside_backup_fixture.untouched");
+    await pool.query("DROP SCHEMA outside_backup_fixture");
+  }
+});
+
 test("full backup: one snapshot, every table, referenced files verified; restore round-trip into an isolated database", async () => {
   const out = path.join(tmp, "pkg-full");
   const r = await generateRecoveryPackage({ kind: "FULL", backupDatabaseUrl: backupUrl, recipients: [keys.publicKey], storage: storageService, appRevision: "test", outDir: out });
@@ -112,6 +141,10 @@ test("full backup: one snapshot, every table, referenced files verified; restore
     await assert.rejects(assertIsolatedTarget(shared.toString()), /default PostgreSQL port/);
     const prod = new URL(target); prod.pathname = "/esdms_production";
     await assert.rejects(assertIsolatedTarget(prod.toString()), /must start with esdms_restore/);
+    const remote = new URL(target); remote.hostname = "192.0.2.1";
+    await assert.rejects(assertIsolatedTarget(remote.toString()), /local isolated cluster/);
+    const redirected = new URL(target); redirected.searchParams.set("port", "5432");
+    await assert.rejects(assertIsolatedTarget(redirected.toString()), /without query parameters/);
     const work = await fs.mkdtemp(path.join(tmp, "open-"));
     await assert.rejects(openPackage(out, generateRecoveryKeyPair().privateKey, work), RestoreError, "wrong key");
     const { manifest, paths } = await openPackage(out, keys.privateKey, work);
@@ -122,6 +155,7 @@ test("full backup: one snapshot, every table, referenced files verified; restore
     await pool.query("UPDATE notification_outbox SET status = status WHERE false");
     const neutralized = await neutralize(target.toString());
     assert.ok(neutralized.connectionsDisconnected >= 0);
+    assert.ok(neutralized.accountSessionsRevoked > 0);
     const verified = await verifyRestore(target.toString(), manifest, storageDir);
     assert.deepEqual(verified.mismatches, []);
     assert.equal(verified.tables, Object.keys(manifest.database.tables).length);
@@ -152,6 +186,8 @@ test("a missing or altered referenced file makes the backup PARTIAL, never compl
     assert.equal(r.summary.complete, false);
     assert.equal(r.summary.filesMissing, 1);
     assert.deepEqual(r.summary.missing, [{ source: "cms_settings", ref: "company.logo", status: "MISSING" }]);
+    const work = await fs.mkdtemp(path.join(tmp, "open-partial-"));
+    await assert.rejects(openPackage(path.join(tmp, "pkg-partial"), keys.privateKey, work), /full backup is incomplete/);
   } finally {
     await pool.query("UPDATE cms_settings SET value = $1 WHERE key = 'company.logo'", [before]);
   }

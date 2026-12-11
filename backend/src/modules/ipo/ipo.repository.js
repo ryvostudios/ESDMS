@@ -508,7 +508,7 @@ export async function listIpos({ siteId, departmentId }, { status, search, page,
 // drops out entirely and the lookup falls back to the newest purchase that
 // still stands. A partially reversed one remains eligible: units really were
 // bought at that price and were kept.
-export async function findLatestActualPurchases(companyItemIds, siteId) {
+export async function findLatestActualPurchases(companyItemIds, siteId, departmentId = null) {
   if (companyItemIds.length === 0) return new Map();
 
   const result = await pool.query(
@@ -523,12 +523,13 @@ export async function findLatestActualPurchases(companyItemIds, siteId) {
        AND i.status <> 'CANCELLED'
        AND i.purchasing_closed_at IS NOT NULL
        AND ($2::uuid IS NULL OR i.site_id = $2)
+       AND ($3::uuid IS NULL OR i.department_id = $3)
        AND e.quantity > COALESCE((
              SELECT SUM(-r.quantity) FROM ipo_purchase_events r
              WHERE r.reverses_purchase_event_id = e.id
            ), 0)
      ORDER BY il.company_item_id, e.purchased_at DESC, e.id DESC`,
-    [companyItemIds, siteId],
+    [companyItemIds, siteId, departmentId],
   );
 
   return new Map(result.rows.map((row) => [row.company_item_id, row]));

@@ -42,8 +42,14 @@ try {
   await step("target is an empty isolated restore database", () => assertIsolatedTarget(target));
   const entries = await fs.readdir(storageDir).catch(() => []);
   if (entries.length) throw new Error("The storage directory must be empty.");
+  const runtimePasswordFile = path.join(path.dirname(path.resolve(storageDir)), "restore-runtime.password");
+  if (await fs.stat(runtimePasswordFile).then(() => true).catch((error) => {
+    if (error.code === "ENOENT") return false;
+    throw error;
+  })) throw new Error("Choose a fresh restore work directory for the runtime credential.");
   const privateKey = await fs.readFile(keyFile, "utf8");
   const { info, manifest, paths } = await step("package integrity, recovery key and decryption", () => openPackage(packageDir, privateKey, work));
+  if (manifest.kind === "ARCHIVE") throw new Error("Management archives do not restore a database.");
   console.log(`  backup ${info.backupId} · ${manifest.kind} · created ${manifest.createdAt} · migration ${manifest.database.migration} · complete: ${manifest.complete}`);
   const compat = await step("application and schema compatibility", () => assertCompatible(manifest, path.join(backendRoot, "migrations")));
   await step("database restored (single transaction)", () => restoreDatabase(target, paths.database, manifest));
@@ -55,7 +61,7 @@ try {
   const runtimeUrl = new URL(target); runtimeUrl.username = "esdms_runtime"; runtimeUrl.password = runtimePassword;
   await step(`roles re-provisioned${compat.newerMigrations ? ` and ${compat.newerMigrations} newer migration(s) applied` : ""} (db:release)`, () =>
     release({ MIGRATION_DATABASE_URL: target, DATABASE_URL: runtimeUrl.toString(), ESDMS_RUNTIME_PASSWORD: runtimePassword }));
-  await fs.writeFile(path.join(path.dirname(path.resolve(storageDir)), "restore-runtime.password"), `${runtimePassword}\n`, { mode: 0o600 });
+  await fs.writeFile(runtimePasswordFile, `${runtimePassword}\n`, { mode: 0o600, flag: "wx" });
   console.log(JSON.stringify({ backupId: info.backupId, kind: manifest.kind, tables: verified.tables, rows: Object.values(manifest.database.tables).reduce((a, b) => a + Number(b), 0),
     filesRestored: files.written, filesVerified: verified.filesOk, recoveredCloud: files.recoveredCloud ?? 0, neutralized,
     seconds: Number(((performance.now() - started) / 1000).toFixed(2)), steps: Object.fromEntries(timings.map(([k, v]) => [k, Number(v.toFixed(2))])) }, null, 2));
