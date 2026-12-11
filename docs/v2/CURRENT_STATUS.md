@@ -15,13 +15,11 @@ _Update this file at every checkpoint. Keep it short._
 - Branch remains `feature/esdms-v2-platform`, last committed checkpoint
   `6f3a1ae` (implementation). No push, PR, merge or deployment. Original commits preserved.
 - Independently verified baseline `cf29909`: 1,020 backend and 481 frontend
-  tests. Latest full changed-backend run passed 1,027 tests before the later
-  CMS additions. Latest full run: 1,030/1,032 passed in 422.07 s. Two fixture failures
-  corrected (date-dependent nonworking-day concurrency input; grant parser
-  omitted append-only SELECT/INSERT block). Targeted fixture rerun passed 25/25.
-  Full suite rerun running, session 9753, private log
-  `/tmp/esdms-phase9-backend-rerun.log`. Private log
-  `/tmp/esdms-phase9-final-backend.log`.
+  tests. Latest complete backend rerun passed **1,032/1,032**, zero failures,
+  skips or cancellations, in **461.74 s**. Private log
+  `/tmp/esdms-phase9-backend-rerun.log`. The two preceding fixture failures
+  were corrected without relaxing business assertions. Latest frontend remains
+  **484/484**, lint and production build passed.
 - Implemented and locally committed: navigation editing, attendance correction
   image evidence, three procurement reports (108 total), verified recovery-point
   safeguards, scheduler failure reporting, accessible palette, versioned safe
@@ -45,7 +43,7 @@ _Update this file at every checkpoint. Keep it short._
 - Intermediate isolated restore: 113 tables, 920 rows, 2/2 files, 0.99 s.
   Expanded official-document and restored authorization checks remain.
 - Exact next actions: finish synthetic expanded recovery at source port 55435
-  and empty dedicated restore port 55436, visually recheck PDFs, collect full regression, complete source/lifecycle/security review
+  and empty dedicated restore port 55436, visually recheck PDFs, complete source/lifecycle/security review
   and permanent release/handover documents. Source QA identity and private
   environment are recorded under `~/.esdms-pg/phase9.jipMOr5e/`.
 - X-07, X-08, X-04, X-03, T-03, T-05, T-06, verified recovery delivery,
@@ -431,4 +429,14 @@ the OneDrive/SharePoint workspace retain their separate roadmap phases.
 - Newly confirmed actionable gap: P-24 approaching-eligibility is hardcoded to
   25% in overview service and page wording. Graphical audited configuration
   required by Phase 9 §47 remains to implement. Do not add migrations during
-  the current full regression run.
+  an active full regression run. The last rerun has now finished.
+
+## Latest execution status
+
+The full backend run has completed successfully. No regression suite or audit
+worker remains running. The isolated QA application remains listening at
+127.0.0.1:55439 for further browser work. Its presence does not mean engineering
+work continues in the background. Phase 9 remains incomplete. Resume with the
+P-24 configuration gap, final PDF visual review and expanded recovery package,
+then complete the remaining independent source/security/lifecycle review and
+release documentation.

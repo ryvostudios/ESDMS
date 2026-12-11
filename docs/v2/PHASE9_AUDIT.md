@@ -86,3 +86,10 @@ Classification: partially implemented, locally actionable configuration missing.
 Remediation: bounded, versioned HR-authorized configuration with audited change,
 safe display semantics and overview regression. No official percentage may be
 claimed until company confirmation. Existing threshold is historical behavior.
+
+## Final regression result for this checkpoint
+
+The unchanged-code rerun after the fixture corrections passed 1,032/1,032
+backend tests, zero skipped or cancelled, in 461.74 seconds. Frontend remains
+484/484 with successful lint/build. This closes the regression failures from
+the preceding run but does not close the remaining Phase 9 acceptance gaps.
