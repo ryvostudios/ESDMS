@@ -19,6 +19,7 @@ let server, users, tokens = {};
 const today = currentDateInAppTimezone();
 
 before(async () => {
+  console.log(JSON.stringify({perfEnvironment:{node:process.version,arch:process.arch,platform:process.platform,employees:EMPLOYEES,attendanceDays:DAYS,notificationsPerUser:NOTIFICATIONS_PER_USER,gcDiagnostic:typeof global.gc === "function"}}));
   server = await startTestServer();
   users = await seedUsers();
   const t0 = Date.now();
@@ -127,4 +128,85 @@ test("T-01 / 7H report export timings", async () => {
     const rows = counts ? Object.values(counts).reduce((a, b) => a + b, 0) : "-";
     console.log(`| ${label} | ${response.status} | ${seconds} | ${Math.round(buffer.length / 1024)} | ${rows} | ${((process.memoryUsage().heapUsed - heap0) / 1048576).toFixed(0)} | ${(process.memoryUsage().rss / 1048576).toFixed(0)} |`);
   }
+});
+
+// Optional diagnostic adds forced collection and concurrent export sampling.
+// NODE_OPTIONS=--expose-gc PERF_MEMORY=1 PERF_EMPLOYEES=2000 npm test -- test/perf/synthetic-load.perf.js
+if (process.env.PERF_MEMORY === "1") test("Phase 9 export memory retention and admission under concurrent load", async () => {
+  const { default: assert } = await import("node:assert/strict");
+  const { runExport } = await import("../../src/shared/reports/center.service.js");
+  const { getUserProfileById } = await import("../../src/shared/users/user-profile.repository.js");
+  assert.equal(typeof global.gc, "function", "run with NODE_OPTIONS=--expose-gc");
+  const extra = (await pool.query(`INSERT INTO users(email,password_hash,full_name,role_id,site_id,department_id)
+    SELECT 'perf-export-' || g || '@test.eset.local', password_hash, 'Synthetic Export ' || g, role_id, site_id, department_id
+      FROM users CROSS JOIN generate_series(1,2) g WHERE users.id=$1 RETURNING id`, [users.hr])).rows;
+  const actors = [];
+  for (const id of [users.ceo, users.hr, ...extra.map(r => r.id)]) {
+    const u = await getUserProfileById(id);
+    actors.push({ id: u.id, role: u.role, siteId: u.site_id, departmentId: u.department_id, employeeId: u.employee_id, permissions: new Set(u.permissions) });
+  }
+  const request = { format: "COMBINED", reports: [
+    { id: "attendance.monthly-register", filters: { siteId: users.mainSite } },
+    { id: "leave.requests" }, { id: "leave.balances" }, { id: "workforce.employee-master" }, { id: "workforce_insights.summary" },
+  ] };
+  const snapshot = () => Object.fromEntries(Object.entries(process.memoryUsage()).map(([k,v]) => [k, Math.round(v / 1048576)]));
+  const collect = async () => { await new Promise(r => setImmediate(r)); global.gc(); await new Promise(r => setImmediate(r)); global.gc(); return snapshot(); };
+  async function sample(label, count) {
+    const baseline = await collect();
+    let peak = snapshot();
+    const timer = setInterval(() => { const m = snapshot(); for (const k of Object.keys(m)) peak[k] = Math.max(peak[k],m[k]); },25);
+    const start = performance.now();
+    let outcomes;
+    try {
+      outcomes = await Promise.all(actors.slice(0,count).map(async actor => {
+        try { const result = await runExport(actor,request); return { status: 200, bytes: result.buffer.length }; }
+        catch (e) { return { status: e.statusCode ?? 500 }; }
+      }));
+    } finally { clearInterval(timer); }
+    const elapsed = Math.round(performance.now()-start);
+    const atCompletion = snapshot();
+    const afterGc = await collect();
+    await new Promise(r => setTimeout(r,1000));
+    const afterIdleGc = await collect();
+    console.log(JSON.stringify({ measurement:label, count, employees:EMPLOYEES, baseline, peak, atCompletion, afterGc, afterIdleGc, milliseconds:elapsed, outcomes }));
+    return outcomes;
+  }
+  assert.equal((await sample("single combined direct-service",1))[0].status,200);
+  const concurrent = await sample("four actors competing for three export slots",4);
+  assert.deepEqual(concurrent.map(x => x.status).sort(),[200,200,200,429]);
+  assert.equal((await sample("single repeat after concurrency",1))[0].status,200);
+});
+
+if (process.env.PERF_WORKFLOWS === "1") test("Phase 9 login, directory and attendance write workflow timings",async()=>{
+  const {default:assert}=await import("node:assert/strict");
+  const events=[];
+  async function measure(label,method,path,body){
+    const start=performance.now();
+    const result=await apiRequest(server.baseUrl,method,"/api/v1"+path,{token:tokens.ceo,body});
+    events.push({label,employees:EMPLOYEES,status:result.status,milliseconds:Math.round(performance.now()-start)});
+    assert.equal(result.status,200,label+" must pass");return result.body.data;
+  }
+  await measure("password sign-in","POST","/auth/login",{email:"ceo@test.eset.local",password:TEST_PASSWORD});
+  await measure("session verification","GET","/auth/me");
+  await measure("employee directory first page","GET","/employees");
+  const sheet=await measure("attendance roster","GET",`/attendance/sheet?siteId=${users.mainSite}&date=${today}`);
+  assert.equal(sheet.rows.length,EMPLOYEES);
+  const statusId=(await pool.query("SELECT id FROM attendance_statuses WHERE code='PRESENT'")).rows[0].id;
+  let revision=sheet.session?.revision??0;
+  for(let offset=0;offset<sheet.rows.length;offset+=1000){
+    const saved=await measure(`attendance draft batch ${1+offset/1000}`,"PUT","/attendance/sheet",{siteId:users.mainSite,date:today,baseRevision:revision,entries:sheet.rows.slice(offset,offset+1000).map(r=>({employeeId:r.employeeId,statusId}))});
+    revision=saved.revision;
+  }
+  const saved={revision};
+  await measure("attendance finalization","POST","/attendance/sheet/finalize",{siteId:users.mainSite,date:today,revision:saved.revision});
+  const eventsCount=(await pool.query("SELECT count(*)::int n FROM attendance_events WHERE attendance_date=$1 AND event_type='FINALIZED'",[today])).rows[0].n;
+  assert.equal(eventsCount,EMPLOYEES);
+  await measure("finalization retry","POST","/attendance/sheet/finalize",{siteId:users.mainSite,date:today,revision:saved.revision});
+  assert.equal((await pool.query("SELECT count(*)::int n FROM attendance_events WHERE attendance_date=$1 AND event_type='FINALIZED'",[today])).rows[0].n,EMPLOYEES);
+  await measure("leave review queue","GET","/leave/queue");
+  await measure("workforce calendar","GET",`/workforce-insights/calendar?siteId=${users.mainSite}&from=${today}&to=${today}`);
+  const {runAccrual}=await import("../../src/modules/rotation/rotation.accrual.js");
+  const accrualStarted=performance.now();const accrued=await runAccrual();
+  events.push({label:"rotation accrual (no configured employees)",milliseconds:Math.round(performance.now()-accrualStarted),result:accrued});
+  console.log(JSON.stringify({workflowMeasurements:events}));
 });

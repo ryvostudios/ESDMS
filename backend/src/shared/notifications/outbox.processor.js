@@ -178,4 +178,5 @@ export function startOutboxProcessor(intervalMs = 30_000) {
 
 // Exposed for tests: drain both channels synchronously instead of waiting
 // on the poll interval.
-export { processOnce };
+// SYSTEM-only drain also supports isolated recovery checks without external delivery.
+export { processOnce, processSystemOnce };

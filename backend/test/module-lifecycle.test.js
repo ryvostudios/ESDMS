@@ -235,3 +235,40 @@ test("background jobs of a disabled module wait in the queue instead of being vo
     await pool.query("DELETE FROM notification_outbox WHERE id = $1", [jobId]);
   }
 });
+
+// State rows below are controlled fixtures for direct gate enforcement.
+// The earlier apply/plan tests separately verify safe transition validation.
+for (const [id, endpoint, mutation] of [
+  ["leave", "/leave-types", "/leave-types"],
+  ["workforce_insights", "/workforce-insights/overview", "/workforce-insights/staffing"],
+  ["report_center", "/report-center/catalog", "/report-center/exports"],
+  ["backup", "/backup", "/backup/runs"],
+]) test(`${id}: direct API states preserve independent workforce, attendance and rotation access`, async () => {
+  const counts = async () => (await pool.query(`SELECT (SELECT count(*) FROM employees)::int employees,
+    (SELECT count(*) FROM leave_requests)::int requests,(SELECT count(*) FROM entitlement_lots)::int lots`)).rows[0];
+  const before = await counts();
+  try {
+    for (const state of ["DISABLED", "MAINTENANCE", "READ_ONLY"]) {
+      await pool.query("DELETE FROM module_states WHERE module_id=$1",[id]);
+      await pool.query("INSERT INTO module_states(module_id,state,reason) VALUES($1,$2,'Synthetic gate verification')",[id,state]);
+      assert.equal((await call(tokens.ceo,"GET",endpoint)).status,state === "READ_ONLY" ? 200 : 503);
+      const refused = await call(tokens.ceo,"POST",mutation,{});
+      assert.equal(refused.status,state === "READ_ONLY" ? 409 : 503);
+      assert.equal(refused.body.error.code,state === "READ_ONLY" ? "MODULE_READ_ONLY" : "MODULE_UNAVAILABLE");
+      for (const path of ["/employees","/attendance/statuses","/rotation-policies"]) {
+        assert.equal((await call(tokens.hr,"GET",path)).status,200,`${id} ${state} must preserve ${path}`);
+      }
+      if (id === "report_center") assert.equal((await call(tokens.hr,"GET","/leave/reports")).status,200,"contextual reports remain discoverable");
+      if (id === "backup") {
+        assert.equal((await call(tokens.hr,"GET","/notifications/unread-count")).status,200);
+        const { runJob } = await import("../src/shared/jobs/runner.js");
+        assert.equal((await runJob("notifications.announcements",{trigger:"TEST"})).status,"SUCCEEDED");
+        const { storageService } = await import("../src/shared/storage/storage-service.js");
+        const stored = await storageService.save(Buffer.from("synthetic private storage independence"),{namespace:"workforce",gatePassId:users.hr,category:"independence",extension:"txt"});
+        try { assert.equal((await storageService.read(stored.storageKey)).toString(),"synthetic private storage independence"); }
+        finally { await storageService.remove(stored.storageKey); }
+      }
+      assert.deepEqual(await counts(),before,"state changes preserve business records and entitlement");
+    }
+  } finally { await pool.query("DELETE FROM module_states WHERE module_id=$1",[id]); }
+});
