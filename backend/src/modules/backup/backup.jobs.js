@@ -1,3 +1,4 @@
+import { VERIFIED_FULL_POINT_SQL } from "./recovery-point.js";
 import pool from "../../config/database.js";
 import { notifyCapability } from "../../shared/notifications/notify.js";
 
@@ -17,7 +18,7 @@ export function enqueue(kind) {
 // No verified full backup within 8 days → IT and recovery staff are told.
 export async function overdueCheck({ today }) {
   const { rows: [r] } = await pool.query(
-    "SELECT max(verified_at) AS last FROM backup_runs WHERE kind = 'FULL' AND status IN ('COMPLETED','PARTIAL') AND verified_at IS NOT NULL");
+    `SELECT max(verified_at) AS last FROM backup_runs WHERE ${VERIFIED_FULL_POINT_SQL}`);
   const overdue = !r.last || Date.now() - new Date(r.last).getTime() > 8 * 86_400_000;
   if (!overdue) return { overdue: false };
   const client = await pool.connect();

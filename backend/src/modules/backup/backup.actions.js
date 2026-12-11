@@ -1,3 +1,4 @@
+import { VERIFIED_FULL_POINT_SQL } from "./recovery-point.js";
 import pool from "../../config/database.js";
 
 // Action Center items for backup staff. Read-only: each links to Backup &
@@ -12,7 +13,7 @@ export const providers = [
       summary: null, status: { FAILED: "Failed", PARTIAL: "Incomplete", VERIFICATION_FAILED: "Not verified" }[r.status], priority: "HIGH", createdAt: r.created_at, category: "Backups", to: TO })) },
   { id: "backup.overdue", module: "backup", label: "Overdue backups", permissions: ["backup.run", "backup.view"],
     list: async () => {
-      const { rows: [r] } = await pool.query("SELECT max(verified_at) AS last, EXISTS (SELECT 1 FROM backup_destinations WHERE enabled AND archived_at IS NULL) AS configured FROM backup_runs WHERE kind = 'FULL' AND status IN ('COMPLETED','PARTIAL')");
+      const { rows: [r] } = await pool.query(`SELECT max(verified_at) AS last, EXISTS (SELECT 1 FROM backup_destinations WHERE enabled AND archived_at IS NULL) AS configured FROM backup_runs WHERE ${VERIFIED_FULL_POINT_SQL}`);
       if (!r.configured) return [{ id: "backup:not-configured", title: "Backups aren't set up yet", summary: "Add a backup destination and enable the schedule", status: "Not configured", createdAt: null, category: "Backups", to: TO }];
       if (r.last && Date.now() - new Date(r.last).getTime() <= 8 * 86_400_000) return [];
       return [{ id: "backup:overdue", title: "No verified full backup in the last 8 days", summary: r.last ? `Last verified ${new Date(r.last).toISOString().slice(0, 10)}` : null, status: "Overdue", priority: "HIGH", createdAt: r.last, category: "Backups", to: TO }];

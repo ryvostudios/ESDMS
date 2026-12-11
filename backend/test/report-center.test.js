@@ -348,3 +348,18 @@ test("an export history insert failure releases its per-user resource slot", asy
   const retry = await runExport(actor, xlsx("leave.requests"));
   assert.ok(retry.buffer.length > 0, "failed admission cannot permanently block this user's exports");
 });
+
+
+test("backup activity exports metadata under backup audit authority without recovery secrets", async () => {
+  const {rows:[run]} = await pool.query(`INSERT INTO backup_runs(kind,trigger,status,summary,error,key_ids,size_bytes,file_count,files_missing,verified_at)
+    VALUES('FULL','TEST','COMPLETED',$1,'synthetic-private-error',ARRAY['synthetic-private-key-id'],1024,1,0,now()) RETURNING id`,
+    [JSON.stringify({complete:true,privateToken:"synthetic-private-payload"})]);
+  for(const role of ["employee","hr","um"])assert.equal((await exportFile(tokens[role],xlsx("backup.activity"))).status,403);
+  const result = await exportFile(tokens.it,xlsx("backup.activity"));assert.equal(result.status,200);
+  const workbook = await workbookOf(result.buffer);const cells=JSON.stringify(workbook.model);
+  assert.ok(cells.includes(run.id));assert.ok(cells.includes("Verified full recovery point"));
+  for(const secret of ["synthetic-private-error","synthetic-private-key-id","synthetic-private-payload"])assert.ok(!cells.includes(secret));
+  await pool.query("UPDATE backup_runs SET summary=$2 WHERE id=$1",[run.id,JSON.stringify({complete:false})]);
+  const incomplete=await workbookOf((await exportFile(tokens.it,xlsx("backup.activity"))).buffer);
+  assert.ok(JSON.stringify(incomplete.model).includes("Not a verified full recovery point"));
+});

@@ -1,3 +1,4 @@
+import { VERIFIED_FULL_POINT_SQL } from "./recovery-point.js";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -29,7 +30,7 @@ const parse = (schema, body, message = "Invalid request.") => {
 const audit = (client, actor, action, metadata) => recordGovernanceAudit(client, { actorUserId: actor.id, action, metadata });
 const KIND_LABEL = { FULL: "Full recovery backup", DATABASE_ONLY: "Database-only backup", ARCHIVE: "Management archive" };
 
-const FULL_POINT = "kind = 'FULL' AND summary -> 'complete' = 'true'::jsonb AND verified_at IS NOT NULL AND status IN ('COMPLETED','PARTIAL')";
+const FULL_POINT = VERIFIED_FULL_POINT_SQL;
 
 function runView(r) {
   return {

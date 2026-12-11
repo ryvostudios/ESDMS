@@ -1,3 +1,4 @@
+import { providers as backup } from "../../modules/backup/backup.reports.js";
 import { providers as attendance } from "../../modules/attendance/attendance.reports.js";
 import { providers as leave } from "../../modules/leave/leave.reports.js";
 import { providers as rotation } from "../../modules/rotation/rotation.reports.js";
@@ -27,7 +28,7 @@ export const CATEGORIES = Object.freeze({
   NOTIFICATIONS: "Notifications",
 });
 // Shown as "planned" text only; no reports are registered for them.
-export const PLANNED_CATEGORIES = Object.freeze({ BACKUP: "Backup and recovery (Phase 8)" });
+export const PLANNED_CATEGORIES = Object.freeze({});
 export const CONFIDENTIALITY = Object.freeze(["INTERNAL", "CONFIDENTIAL", "RESTRICTED"]);
 
 export function validateProvider(p) {
@@ -61,6 +62,6 @@ export function buildRegistry(list) {
 
 export const PROVIDERS = buildRegistry([
   ...workforce, ...attendance, ...leave, ...rotation, ...insights, ...gatePass, ...fleet, ...materials,
-  ...procurement, ...demand, ...receiving, ...administration, ...system, ...notifications,
+  ...procurement, ...demand, ...receiving, ...administration, ...system, ...notifications, ...backup,
 ]);
 export const providerById = (id) => PROVIDERS.find((p) => p.id === id) ?? null;

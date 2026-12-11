@@ -485,3 +485,22 @@ test("cloud destinations (mocked HTTP): chunked uploads, retries with Retry-Afte
   // Local destination path safety.
   assert.throws(() => new LocalDestination({ root: destRoot, folder: "../../etc" }), /inside the destination root/);
 });
+
+
+test("legacy incomplete timestamps cannot suppress overdue reminders or Action Center recovery warnings", async () => {
+  const prior = (await pool.query("SELECT id,verified_at FROM backup_runs WHERE kind='FULL' AND summary->'complete'='true'::jsonb AND verified_at IS NOT NULL")).rows;
+  let fixture;
+  try {
+    await pool.query("UPDATE backup_runs SET verified_at=now()-interval '9 days' WHERE id=ANY($1::uuid[])",[prior.map(r=>r.id)]);
+    fixture=(await pool.query("INSERT INTO backup_runs(kind,trigger,status,summary,verified_at) VALUES('FULL','TEST','PARTIAL',$1,now()) RETURNING id",[JSON.stringify({complete:false})])).rows[0].id;
+    const { overdueCheck }=await import("../src/modules/backup/backup.jobs.js");
+    assert.equal((await overdueCheck({today:"synthetic-overdue"})).overdue,true);
+    const { providers }=await import("../src/modules/backup/backup.actions.js");
+    assert.ok((await providers.find(p=>p.id==='backup.overdue').list()).some(x=>x.id==='backup:overdue'));
+    await pool.query("UPDATE backup_runs SET summary=$2 WHERE id=$1",[fixture,JSON.stringify({complete:true})]);
+    assert.equal((await overdueCheck({today:"synthetic-overdue"})).overdue,false,"complete data with one verified destination remains usable despite another destination failure");
+  } finally {
+    for(const row of prior)await pool.query("UPDATE backup_runs SET verified_at=$2 WHERE id=$1",[row.id,row.verified_at]);
+    if(fixture)await pool.query("UPDATE backup_runs SET verified_at=NULL,status='FAILED' WHERE id=$1",[fixture]);
+  }
+});

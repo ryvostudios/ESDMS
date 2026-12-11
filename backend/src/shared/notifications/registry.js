@@ -19,7 +19,7 @@ export const CATEGORIES = Object.freeze({
   ANNOUNCEMENTS: "Announcements", SYSTEM: "System Health",
 });
 // Reserved for later phases; no events are registered for them yet.
-export const PLANNED_CATEGORIES = Object.freeze({ BACKUP: "Backup and Recovery (Phase 8)", HELP_DESK: "IT Help Desk (planned)", COMPANY_MAIL: "Company Mail (Phase 10)" });
+export const PLANNED_CATEGORIES = Object.freeze({ HELP_DESK: "IT Help Desk (planned)", COMPANY_MAIL: "Company Mail (Phase 10)" });
 
 const core = [
   { type: "ANNOUNCEMENT_PUBLISHED", module: "notifications", category: "ANNOUNCEMENTS", title: "New announcement",
