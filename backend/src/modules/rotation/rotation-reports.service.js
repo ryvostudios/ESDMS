@@ -7,6 +7,7 @@ import { safeExportFilename } from "../../shared/reports/excel-safety.js";
 import { branding, tableReport } from "../../shared/reports/workbook.js";
 import { currentDateInAppTimezone } from "../../shared/time/app-timezone.js";
 import { employeeSiteFilter } from "../workforce/workforce.authorization.js";
+import { rotationSummary } from "./rotation.read-model.js";
 import { DATE } from "./rotation.policy.js";
 
 // Rotation Excel reports (registered in rotation.module.js → reports, for the
@@ -44,17 +45,22 @@ const empCols = [{ key: "code", header: "Employee ID", width: 14 }, { key: "name
 const BUILDERS = {
   async balances(p, today) {
     const { rows } = await pool.query(
-      `SELECT e.employee_code AS code, e.full_legal_name AS name, dp.name AS dept,
+      `SELECT e.id AS employee_id, e.employee_code AS code, e.full_legal_name AS name, dp.name AS dept,
               sum(l.amount_units) FILTER (WHERE l.reversed_at IS NULL) AS earned,
               sum(${REMAINING}) FILTER (WHERE l.reversed_at IS NULL AND l.earned_on <= $4 AND (l.expires_on IS NULL OR l.expires_on > $4)) AS available,
               sum(${REMAINING}) FILTER (WHERE l.reversed_at IS NULL AND l.expires_on <= $4) AS expired,
               min(l.expires_on) FILTER (WHERE l.reversed_at IS NULL AND l.expires_on > $4 AND ${REMAINING} > 0) AS next_expiry
          FROM entitlement_lots l ${EMP} WHERE l.module = 'ROTATION' AND ${SCOPE}
         GROUP BY e.id, dp.name ORDER BY e.full_legal_name`, [...p, today]);
+    const progress = new Map((await rotationSummary(rows.map(r => r.employee_id), today, today)).map(r => [r.employee_id, r]));
     return {
-      columns: [...empCols, { key: "earned", header: "Accumulated (earned)", total: true }, { key: "available", header: "Available", total: true, fill: (r) => (r.available > 0 ? GREEN : null) },
+      columns: [...empCols, { key: "threshold", header: "Close threshold (%)", width: 19 },
+        { key: "close", header: "Close to entitlement (last accrual)", width: 30 },
+        { key: "earned", header: "Accumulated (earned)", total: true }, { key: "available", header: "Available", total: true, fill: (r) => (r.available > 0 ? GREEN : null) },
         { key: "expired", header: "Expired", total: true, fill: (r) => (r.expired > 0 ? GREY : null) }, { key: "next_expiry", header: "Next expiry", date: true }],
-      rows: rows.map((r) => ({ ...r, earned: d(r.earned), available: d(r.available), expired: d(r.expired) })),
+      rows: rows.map((r) => ({ ...r, threshold: progress.get(r.employee_id)?.approaching_percent ?? null,
+        close: progress.get(r.employee_id)?.setup === "ACTIVE" ? (progress.get(r.employee_id).approaching_eligibility ? "Yes" : "No") : "Not configured",
+        earned: d(r.earned), available: d(r.available), expired: d(r.expired) })),
     };
   },
   async accrual(p, _today, from, to) {

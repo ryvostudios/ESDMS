@@ -6,7 +6,7 @@ import { FormField, Input, Select, Textarea } from "../../../shared/components/F
 import { ErrorState, LoadingState } from "../../../shared/components/StatePanel.jsx";
 import { StatusBadge } from "../../../shared/components/StatusBadge.jsx";
 import { ImportPanel, ReportList } from "../../../shared/components/WorkbookPanels.jsx";
-import { formatDate } from "../../../shared/utilities/datetime.js";
+import { formatDate, formatDateTime } from "../../../shared/utilities/datetime.js";
 import { downloadBlob } from "../../../shared/utilities/download.js";
 import { CATEGORY_LABEL, days, explain, rotationApi } from "../api.js";
 import styles from "../Rotation.module.css";
@@ -89,10 +89,39 @@ function Policies({ policies, onChanged }) {
           </li>
         ))}
       </ul>
+      {hasPermission("rotation.manage") && policies.map(p => <ApproachingSetting key={`${p.id}-${p.settings_revision}`} policy={p} onChanged={onChanged} />)}
       <Simulator />
       {editing && <PolicyDialog policy={editing.policy} onClose={close} onSaved={onChanged} />}
     </section>
   );
+}
+
+export function ApproachingSetting({ policy, onChanged }) {
+  const [percent, setPercent] = useState(String(policy.approaching_percent));
+  const [history, setHistory] = useState(null);
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  async function save(event) {
+    event.preventDefault(); setBusy(true); setError(null);
+    try {
+      await rotationApi.updatePolicy(policy.id, { approachingPercent: Number(percent), settingsRevision: policy.settings_revision });
+      await onChanged();
+    } catch (e) { setError(e.message); } finally { setBusy(false); }
+  }
+  return <section className={styles.section}>
+    <h3>{policy.name} — approaching eligibility</h3>
+    <form onSubmit={save}>
+      <FormField label="Eligible cycle remaining (%)" htmlFor={`approaching-${policy.id}`}
+        hint="1–100%. An employee is close when eligible days remaining are at most this percentage of the required cycle. Default 25%. Uses the last accrual snapshot; earned days are unchanged. Applies wherever this policy is assigned.">
+        <Input id={`approaching-${policy.id}`} type="number" min="1" max="100" step="1" required value={percent} onChange={e => setPercent(e.target.value)} />
+      </FormField>
+      <Button type="submit" loading={busy} disabled={Number(percent) === policy.approaching_percent}>Save threshold</Button>
+      <Button variant="secondary" onClick={() => setPercent("25")}>Use default 25%</Button>
+    </form>
+    <Button variant="secondary" onClick={async () => { try { setHistory((await rotationApi.thresholdHistory(policy.id)).data); } catch (e) { setError(e.message); } }}>View threshold history</Button>
+    {error && <p role="alert">{error}</p>}
+    {history && <ul>{history.length ? history.map((h, i) => <li key={i}>{formatDateTime(h.created_at)} · {h.actor} · {h.before}% → {h.after}%</li>) : <li>No threshold changes recorded.</li>}</ul>}
+  </section>;
 }
 
 function VersionFields({ v, set }) {

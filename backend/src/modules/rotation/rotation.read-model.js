@@ -19,7 +19,7 @@ export async function rotationSummary(employeeIds, today, expiringUntil, executo
   if (!employeeIds.length) return [];
   const { rows } = await executor.query(
     `SELECT e AS employee_id, re.id IS NOT NULL AS enrolled, re.opening_confirmed_at IS NOT NULL AS confirmed,
-            re.progress_units, re.progress_as_of, v.required_units, p.name AS policy_name,
+            re.progress_units, re.progress_as_of, v.required_units, p.name AS policy_name, p.approaching_percent,
             COALESCE(b.available, 0)::int AS available_units, COALESCE(b.reserved, 0)::int AS reserved_units,
             b.next_expiry, COALESCE(b.expiring_units, 0)::int AS expiring_units, COALESCE(b.flags, 0)::int AS flags,
             (SELECT count(*)::int FROM employee_rotation_ledger g WHERE g.employee_id = e) AS legacy_entries
@@ -42,6 +42,8 @@ export async function rotationSummary(employeeIds, today, expiringUntil, executo
     [employeeIds, today, expiringUntil]);
   return rows.map((r) => ({
     ...r,
+    approaching_eligibility: r.enrolled && r.confirmed && r.required_units > 0 && r.progress_units !== null
+      && Math.max(0, r.required_units - r.progress_units) * 100 <= r.required_units * r.approaching_percent,
     setup: !r.enrolled ? "NOT_ENROLLED" : r.confirmed ? "ACTIVE" : "OPENING_PENDING",
     remaining_to_next_units: r.required_units !== null && r.progress_units !== null ? Math.max(0, r.required_units - r.progress_units) : null,
   }));

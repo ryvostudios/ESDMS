@@ -11,6 +11,7 @@ export const rotationApi = {
   policies: () => apiClient.get("/rotation-policies"),
   createPolicy: (body) => apiClient.post("/rotation-policies", body),
   updatePolicy: (id, body) => apiClient.patch(`/rotation-policies/${id}`, body),
+  thresholdHistory: (id) => apiClient.get(`/rotation-policies/${id}/threshold-history`),
   addVersion: (id, body) => apiClient.post(`/rotation-policies/${id}/versions`, body),
   simulate: (body) => apiClient.post("/rotation-policies/simulate", body),
   balances: (params) => apiClient.get(`/rotation/balances${buildQuery(params)}`),

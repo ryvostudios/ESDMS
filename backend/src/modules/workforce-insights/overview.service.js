@@ -142,7 +142,7 @@ export async function overview(actor, query) {
     const summary = await rotationSummary(ids, date, addDays(date, 30));
     const upcoming = src.leave ? (await approvedLeave(ids, addDays(date, 1), addDays(date, 30))).filter((a) => a.kind === "ROTATION") : [];
     const active = summary.filter((s) => s.setup === "ACTIVE");
-    const approaching = active.filter((s) => s.remaining_to_next_units !== null && s.required_units && s.remaining_to_next_units <= s.required_units * 0.25);
+    const approaching = active.filter((s) => s.approaching_eligibility);
     const byWeek = new Map();
     for (const u of upcoming) {
       const k = u.start_date.slice(0, 10);

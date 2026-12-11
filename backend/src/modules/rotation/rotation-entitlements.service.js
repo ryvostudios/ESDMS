@@ -42,7 +42,7 @@ async function auditConfig(client, actor, metadata) {
 
 export async function listPolicies() {
   const { rows: policies } = await pool.query(
-    `SELECT p.id, p.name, p.description, p.work_days, p.off_days, p.is_active,
+    `SELECT p.id, p.name, p.description, p.work_days, p.off_days, p.is_active, p.approaching_percent, p.settings_revision,
             (SELECT count(*)::int FROM rotation_enrollments re WHERE re.policy_id = p.id AND re.ended_on IS NULL) AS enrolled
        FROM rotation_policies p ORDER BY p.is_active DESC, p.name`);
   const { rows: versions } = await pool.query("SELECT * FROM rotation_policy_versions ORDER BY policy_id, effective_from");
@@ -108,22 +108,27 @@ const updateSchema = z.object({
   name: z.string().trim().min(1).max(100).optional(),
   description: z.string().trim().max(1000).nullable().optional(),
   isActive: z.boolean().optional(),
-}).strict();
+  approachingPercent: z.number().int().min(1).max(100).optional(),
+  settingsRevision: z.number().int().positive().optional(),
+}).strict().refine(v => v.approachingPercent === undefined || v.settingsRevision !== undefined, "Reload the current settings revision before changing the threshold.");
 
 export async function updatePolicy(actor, policyId, body) {
+  if (!actor.permissions.has("rotation.manage")) throw new ForbiddenError();
   const input = parse(updateSchema, body);
   return withTransaction(async (client) => {
     const policy = (await client.query("SELECT * FROM rotation_policies WHERE id = $1 FOR UPDATE", [policyId])).rows[0];
     if (!policy) throw new NotFoundError("Rotation policy not found.");
+    if (input.approachingPercent !== undefined && input.settingsRevision !== policy.settings_revision) throw new ConflictError("This policy setting changed. Reload it before saving.");
     if (input.isActive === false) {
       const { rows: [{ n }] } = await client.query("SELECT count(*)::int AS n FROM rotation_enrollments WHERE policy_id = $1 AND ended_on IS NULL", [policyId]);
       if (n > 0 || (await legacy.policyInUse(policyId))) throw new ConflictError("Cannot archive a rotation policy with active employees assigned.");
     }
     const { rows: [updated] } = await client.query(
       `UPDATE rotation_policies SET name = COALESCE($2, name), description = CASE WHEN $4 THEN $3 ELSE description END,
-              is_active = COALESCE($5, is_active), updated_at = CURRENT_TIMESTAMP WHERE id = $1 RETURNING *`,
-      [policyId, input.name ?? null, input.description ?? null, "description" in input, input.isActive ?? null]);
-    await auditConfig(client, actor, { operation: "policy.update", policyId, before: { name: policy.name, isActive: policy.is_active }, after: { name: updated.name, isActive: updated.is_active } });
+              is_active = COALESCE($5, is_active), approaching_percent = COALESCE($6, approaching_percent),
+              settings_revision = settings_revision + 1, updated_at = CURRENT_TIMESTAMP WHERE id = $1 RETURNING *`,
+      [policyId, input.name ?? null, input.description ?? null, "description" in input, input.isActive ?? null, input.approachingPercent ?? null]);
+    await auditConfig(client, actor, { operation: "policy.update", policyId, before: { name: policy.name, isActive: policy.is_active, approachingPercent: policy.approaching_percent }, after: { name: updated.name, isActive: updated.is_active, approachingPercent: updated.approaching_percent }, settingsRevision: updated.settings_revision });
     return updated;
   });
 }
@@ -438,4 +443,17 @@ export async function importOpening(actor, buffer, { apply }) {
       metadata: { module: "rotation", operation: "opening.import", rows: rows.length, employees: byEmployee.size } });
     return { imported: rows.length, employees: byEmployee.size };
   });
+}
+
+export async function thresholdHistory(actor, policyId) {
+  if (!actor.permissions.has("rotation.manage")) throw new ForbiddenError();
+  const { rows } = await pool.query(`SELECT a.created_at, u.full_name AS actor,
+      a.metadata->'before'->>'approachingPercent' AS before,
+      a.metadata->'after'->>'approachingPercent' AS after
+    FROM governance_audit_log a LEFT JOIN users u ON u.id = a.actor_user_id
+    WHERE a.action = 'ENTITLEMENT_CONFIGURATION_CHANGED'
+      AND a.metadata->>'module' = 'rotation' AND a.metadata->>'policyId' = $1
+      AND a.metadata->'after' ? 'approachingPercent'
+    ORDER BY a.created_at DESC, a.id DESC LIMIT 100`, [policyId]);
+  return rows;
 }

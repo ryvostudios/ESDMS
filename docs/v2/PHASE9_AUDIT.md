@@ -93,3 +93,14 @@ The unchanged-code rerun after the fixture corrections passed 1,032/1,032
 backend tests, zero skipped or cancelled, in 461.74 seconds. Frontend remains
 484/484 with successful lint/build. This closes the regression failures from
 the preceding run but does not close the remaining Phase 9 acceptance gaps.
+
+## P-24 remediation checkpoint
+
+The hardcoded threshold is replaced by constrained per-policy configuration
+(1–100% eligible cycle remaining, historical default 25). HR policy management,
+optimistic revision, actor/time before/after audit history and common rotation
+read-model classification are implemented. Dashboard and balance export use the
+same setting. Targeted backend 31/31; frontend 485/485, lint/build; Chrome
+default/draft/history interactions at 390/1440 passed. Migration 66→67 passed
+on the identified isolated source. Full backend rerun after all remaining
+changes is still required. No company policy was activated.

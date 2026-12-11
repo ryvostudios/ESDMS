@@ -28,6 +28,7 @@ policyRouter.param("policyId", validateUuidParam("policyId"));
 policyRouter.get("/", requirePermission("rotation.manage", "rotation.view", "rotation.assign"), reply(() => service.listPolicies()));
 policyRouter.post("/", requirePermission("rotation.manage"), reply((req) => service.createPolicy(req.user, req.body), 201));
 policyRouter.post("/simulate", requirePermission("rotation.manage", "rotation.assign"), reply((req) => service.simulatePolicy(req.body)));
+policyRouter.get("/:policyId/threshold-history", requirePermission("rotation.manage"), reply(req => service.thresholdHistory(req.user, req.params.policyId)));
 policyRouter.patch("/:policyId", requirePermission("rotation.manage"), reply((req) => service.updatePolicy(req.user, req.params.policyId, req.body)));
 policyRouter.post("/:policyId/versions", requirePermission("rotation.manage"), reply((req) => service.addVersion(req.user, req.params.policyId, req.body), 201));
 

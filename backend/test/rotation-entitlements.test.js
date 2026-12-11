@@ -386,3 +386,34 @@ test("rotation reports: authorized export only, own history for employees, audit
   assert.equal((await download(tokens.employee, "balances")).status, 403);
   assert.equal((await pool.query("SELECT count(*)::int AS n FROM governance_audit_log WHERE action = 'WORKFORCE_EXPORT_GENERATED' AND metadata->>'module' = 'rotation'")).rows[0].n >= 6, true);
 });
+
+
+test("approaching eligibility is an audited policy display setting with optimistic locking and shared report classification", async () => {
+  const policy = (await call(tokens.hr, "GET", "/rotation-policies")).body.data.find(p => p.id === policyId);
+  assert.equal(policy.approaching_percent, 25);
+  const change = { approachingPercent: 40, settingsRevision: policy.settings_revision };
+  assert.equal((await call(tokens.employee, "PATCH", `/rotation-policies/${policyId}`, change)).status, 403);
+  for (const percent of [0, 101, 25.5, "30"]) assert.equal((await call(tokens.hr, "PATCH", `/rotation-policies/${policyId}`, { ...change, approachingPercent: percent })).status, 400);
+  const changed = await call(tokens.hr, "PATCH", `/rotation-policies/${policyId}`, change);
+  ok(changed);
+  assert.equal((await call(tokens.hr, "PATCH", `/rotation-policies/${policyId}`, change)).status, 409);
+  const history = await call(tokens.hr, "GET", `/rotation-policies/${policyId}/threshold-history`);
+  ok(history);
+  assert.equal(Number(history.body.data[0].before), 25);
+  assert.equal(Number(history.body.data[0].after), 40);
+  const id = await employee("threshold");
+  ok(await enroll(id), 201); ok(await confirmZero(id), 201);
+  await finalize(id, ["2026-11-20", "2026-11-21"]);
+  await recomputeEmployee(id);
+  const { rotationSummary } = await import("../src/modules/rotation/rotation.read-model.js");
+  const summary = async () => (await rotationSummary([id], today, today))[0];
+  assert.equal((await summary()).approaching_eligibility, true, "1 of 3 eligible days remaining is within 40%");
+  const balanceBefore = await status(id);
+  ok(await call(tokens.hr, "PATCH", `/rotation-policies/${policyId}`, { approachingPercent: 25, settingsRevision: changed.body.data.settings_revision }));
+  assert.equal((await summary()).approaching_eligibility, false);
+  assert.deepEqual((await status(id)).balance, balanceBefore.balance, "display settings cannot change entitlement");
+  const report = await fetch(`${server.baseUrl}/api/v1/rotation/reports/balances`, { headers: { Cookie: tokens.hr } });
+  assert.equal(report.status, 200);
+  const workbook = new ExcelJS.Workbook(); await workbook.xlsx.load(Buffer.from(await report.arrayBuffer()));
+  assert.ok(workbook.worksheets.some(s => JSON.stringify(s.model).includes("Close threshold (%)")));
+});

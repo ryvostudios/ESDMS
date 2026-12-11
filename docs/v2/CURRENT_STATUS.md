@@ -440,3 +440,16 @@ work continues in the background. Phase 9 remains incomplete. Resume with the
 P-24 configuration gap, final PDF visual review and expanded recovery package,
 then complete the remaining independent source/security/lifecycle review and
 release documentation.
+
+## Active continuation — P-24 implementation
+
+Migration 67 adds per-policy approaching percent and optimistic settings revision.
+HR policy screen supports validated edits/default/history; dashboard and rotation
+balance export share classification. Targeted backend 31/31 and frontend editor
+1/1 passed. Source identity verified at port 55435/data directory and upgraded
+66→67 via `db:release`, exit 0. Complete frontend 485/485, lint/build passed. Browser default/draft/history
+interactions passed at 390/1440px. Five fresh synthetic PDFs generated; raster
+inspection in progress.
+Next: finish frontend checks, checkpoint, final PDF raster review, fresh expanded
+package and new empty restore target. The QA server can be restarted through
+private `~/.esdms-pg/phase9.jipMOr5e/qa-server.mjs`; it starts no job timers.

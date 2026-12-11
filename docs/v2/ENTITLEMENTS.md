@@ -290,3 +290,18 @@ Internal notes and attachments are never exported.
   - **Consumption policy.** Approved days count as *used* once their date
     passes, whatever attendance later shows. Attendance discrepancies never
     deduct automatically; HR uses an audited adjustment.
+
+## P-24 approaching-eligibility display threshold
+
+Rotation → Policies → Approaching eligibility lets `rotation.manage` holders
+set a policy-wide whole percentage from 1–100 (default 25). An active employee
+is close when `max(0, required − credited progress) × 100 <= required × percent`,
+using the last accrual snapshot. Policy scope follows existing assignments
+across sites. This advisory setting changes no earned or reserved entitlement.
+Updates require the current settings revision and record actor/time and
+before/after values in governance audit; the screen exposes the latest 100
+changes. Rotation balance workbooks use the same read model and show the
+threshold and classification. Dashboard text describes policy configuration.
+Migration `1787456000000_rotation-approaching-threshold` adds two constrained
+columns to the existing policy table. No new permission or configuration
+subsystem is introduced. Official company selection remains P-24.

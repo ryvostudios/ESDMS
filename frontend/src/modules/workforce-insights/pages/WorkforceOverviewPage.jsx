@@ -139,7 +139,7 @@ function RotationSection({ rotation: r }) {
       </div>
       {r.accrualPaused > 0 && <p className={styles.warning}>Attendance-based accrual is paused for {r.accrualPaused} employee(s) because Attendance is unavailable.</p>}
       <StackedBars caption="Rotations starting, by week" unit="starts" rows={r.upcomingByWeek.map((w) => ({ label: `Week of ${formatDate(w.weekOf)}`, total: w.starts, segments: [{ key: "rotation", label: "Starting", value: w.starts }] }))} />
-      <p className={styles.meta}>"Close to next entitlement" means within the last quarter of the cycle, as of the last accrual run.</p>
+      <p className={styles.meta}>"Close to next entitlement" uses each rotation policy’s configured percentage of eligible days remaining in the cycle, as of the last accrual run.</p>
     </section>
   );
 }
