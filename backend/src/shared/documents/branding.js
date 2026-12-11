@@ -2,6 +2,7 @@ import fs from "node:fs";
 import pool from "../../config/database.js";
 import { storageService, verifyChecksum } from "../storage/storage-service.js";
 import { logServerError } from "../logging/safe-logger.js";
+import { decodeDocumentTemplates } from "./templates.js";
 
 // Company identity for NEWLY generated documents, resolved in one place from
 // the CMS branding settings. A caller can never supply it: a business document
@@ -61,11 +62,12 @@ async function configuredLogo(reference) {
 }
 
 // Never throws: optional branding must not block a business document.
-export async function loadDocumentBranding(executor = pool) {
+export async function loadDocumentBranding(executor = pool, documentType = null) {
   let values = {};
   try {
     const { rows } = await executor.query(
-      "SELECT key, value FROM cms_settings WHERE key IN ('document.company_name','company.contact_details','company.logo')",
+      `SELECT key, value FROM cms_settings WHERE key IN ('document.company_name','company.contact_details','company.logo')
+        OR ($1::boolean AND key = 'document.templates')`, [Boolean(documentType)],
     );
     values = Object.fromEntries(rows.map((row) => [row.key, row.value]));
   } catch (error) {
@@ -73,12 +75,14 @@ export async function loadDocumentBranding(executor = pool) {
   }
 
   const companyName = values["document.company_name"]?.trim() || DEFAULT_BRANDING.companyName;
+  const template = documentType ? decodeDocumentTemplates(values["document.templates"])[documentType] : undefined;
   return {
     companyName,
     system: DEFAULT_BRANDING.system,
     contactDetails: values["company.contact_details"]?.trim() || "",
     footer: `${companyName} · This is a system-generated document.`,
-    logo: await configuredLogo(parseLogoReference(values["company.logo"])),
+    logo: template?.showLogo === false ? null : await configuredLogo(parseLogoReference(values["company.logo"])),
+    template,
   };
 }
 
@@ -96,11 +100,13 @@ export function drawBrandHeader(doc, branding, { title }) {
   const top = doc.y;
   let textX = left;
   let logoBottom = top;
+  const compact = branding.template?.layout === "COMPACT_HEADER";
+  const logoHeight = compact ? 32 : LOGO_HEIGHT;
 
-  if (branding.logo) {
+  if (branding.logo && branding.template?.showLogo !== false) {
     try {
       const image = doc.openImage(branding.logo);
-      const width = Math.min(LOGO_MAX_WIDTH, (LOGO_HEIGHT * image.width) / image.height);
+      const width = Math.min(LOGO_MAX_WIDTH, (logoHeight * image.width) / image.height);
       const height = (width * image.height) / image.width;
       doc.image(image, left, top, { width, height });
       textX = left + width + GAP;
@@ -112,11 +118,22 @@ export function drawBrandHeader(doc, branding, { title }) {
 
   const width = usable - (textX - left);
   doc.font("Helvetica-Bold").fontSize(15).fillColor("#0f172a").text(branding.companyName, textX, top + 2, { width });
+  if (branding.template?.title) {
+    doc.font("Helvetica-Bold").fontSize(11).fillColor("#0f172a").text(branding.template.title, textX, doc.y, { width });
+  }
   doc.font("Helvetica").fontSize(11).fillColor("#475569").text(title, textX, doc.y, { width });
-  if (branding.contactDetails) {
-    doc.font("Helvetica").fontSize(8).fillColor("#64748b").text(branding.contactDetails, textX, doc.y + 2, { width });
+  const contact = branding.template?.contactLine || branding.contactDetails;
+  for (const detail of [branding.template?.headerText, contact].filter(Boolean)) {
+    doc.font("Helvetica").fontSize(8).fillColor("#475569").text(detail, textX, doc.y + 2, { width });
   }
 
   doc.x = left;
-  doc.y = Math.max(logoBottom, doc.y) + 14;
+  doc.y = Math.max(logoBottom, doc.y) + (compact ? 8 : 14);
+}
+
+export function drawTemplateFooter(doc, branding) {
+  if (!branding.template?.footerText) return;
+  doc.moveDown(0.5);
+  doc.font("Helvetica").fontSize(8).fillColor("#475569").text(branding.template.footerText,
+    doc.page.margins.left, doc.y, { width: doc.page.width - doc.page.margins.left - doc.page.margins.right });
 }

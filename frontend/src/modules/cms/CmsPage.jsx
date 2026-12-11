@@ -8,6 +8,7 @@ import { OverviewPanel } from './OverviewPanel.jsx';
 import { NavigationEditor } from './NavigationEditor.jsx';
 import { ThemeEditor } from './ThemeEditor.jsx';
 import { HelpEditor } from './HelpEditor.jsx';
+import { DocumentTemplateEditor } from './DocumentTemplateEditor.jsx';
 import { ItAuthorityPanel } from './ItAuthorityPanel.jsx';
 import { RecoveryAdminPanel } from '../security/RecoveryAdminPanel.jsx';
 import { useEffect, useState, useCallback } from 'react';
@@ -42,7 +43,7 @@ export function CmsPage() {
     {area==='workforce' && <WorkforceConfigPage section="workforce"/>}
     {area==='permissions' && <PermissionCatalog/>}
     {['branding','content'].includes(area) && <Settings key={area} category={area}/>}
-    {area==='branding' && <ThemeEditor/>}
+    {area==='branding' && <><ThemeEditor/><DocumentTemplateEditor/></>}
     {area==='content' && <NavigationEditor/>}
     {area==='help' && <HelpEditor/>}
     {area==='integrations' && <CloudStoragePanel/>}

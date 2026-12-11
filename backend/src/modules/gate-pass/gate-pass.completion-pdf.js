@@ -1,7 +1,7 @@
 import PDFDocument from "pdfkit";
 import { formatDate, formatDateTime } from "../../shared/time/app-timezone.js";
 import { drawItemsTable, ensureSpace } from "./gate-pass.pdf.js";
-import { drawBrandHeader, loadDocumentBranding } from "../../shared/documents/branding.js";
+import { drawBrandHeader, drawTemplateFooter, loadDocumentBranding } from "../../shared/documents/branding.js";
 
 // The completion/closure document — deliberately NOT the approval PDF.
 //
@@ -113,7 +113,7 @@ function drawPhotos(doc, photos) {
 
 // `branding` is resolved centrally when not supplied (tests pass it).
 export async function generateGatePassCompletionPdf(gatePass, items, evidence, branding) {
-  const brand = branding ?? (await loadDocumentBranding());
+  const brand = branding ?? (await loadDocumentBranding(undefined, "gate_pass_completion"));
   const doc = new PDFDocument({ size: "A4", margin: PAGE_MARGIN });
   const bufferPromise = collectPdfBuffer(doc);
 
@@ -188,6 +188,7 @@ export async function generateGatePassCompletionPdf(gatePass, items, evidence, b
     drawPhotos(doc, additional);
   }
 
+  drawTemplateFooter(doc, brand);
   doc.end();
   return bufferPromise;
 }

@@ -101,6 +101,38 @@ test('help publishes explicit revisions and enforces audiences and module availa
   const audit = await pool.query("SELECT count(*)::int n FROM governance_audit_log WHERE metadata ->> 'articleId' = $1", [id]);
   assert.equal(audit.rows[0].n, 4);
 });
+test('official PDF templates are revisioned and preview only supported fields using synthetic documents', async () => {
+  const endpoint = '/cms/branding/document-templates';
+  const stepped = await withStepUp(server.baseUrl, tokens.ceo);
+  const get = await call(tokens.ceo, 'GET', endpoint);
+  assert.equal(get.status, 200, JSON.stringify(get.body));
+  const { revision, types, defaultTemplate } = get.body.data;
+  const template = { ...defaultTemplate, title: 'Synthetic proof', headerText: 'Operations team',
+    footerText: 'For internal review', contactLine: 'Company support desk', layout: 'COMPACT_HEADER',
+    signatureLabels: ['Warehouse signoff'] };
+  assert.equal((await call(tokens.employee, 'GET', endpoint)).status, 403);
+  assert.equal((await call(tokens.employee, 'POST', `${endpoint}/ipo/preview`, template)).status, 403);
+  assert.equal((await call(stepped, 'PUT', `${endpoint}/gate_pass`, { revision, template })).status, 400);
+  assert.equal((await call(stepped, 'PUT', `${endpoint}/ipo`, { revision, template: { ...template, footerText: '<script>' } })).status, 400);
+  assert.equal((await call(tokens.ceo, 'PUT', `${endpoint}/ipo`, { revision, template })).status, 403);
+  const applied = await call(stepped, 'PUT', `${endpoint}/ipo`, { revision, template });
+  assert.equal(applied.status, 200, JSON.stringify(applied.body));
+  assert.deepEqual(applied.body.data.value.ipo, template);
+  assert.equal((await call(stepped, 'PUT', `${endpoint}/ipo`, { revision, template: null })).status, 409);
+  for (const [type, definition] of Object.entries(types)) {
+    const response = await fetch(`${server.baseUrl}/api/v1${endpoint}/${type}/preview`, {
+      method: 'POST', headers: { Cookie: stepped, Origin: 'http://localhost:5173', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...template, signatureLabels: definition.signatures.length ? template.signatureLabels : [] }),
+    });
+    assert.equal(response.status, 200, type);
+    assert.equal(response.headers.get('content-type'), 'application/pdf');
+    assert.equal(response.headers.get('cache-control'), 'private, no-store');
+    assert.equal(Buffer.from(await response.arrayBuffer()).subarray(0, 5).toString(), '%PDF-');
+  }
+  assert.equal((await call(stepped, 'PUT', `${endpoint}/ipo`, { revision: revision + 1, template: null })).status, 200);
+  const publicContent = (await call(null, 'GET', '/cms/public-content')).body.data;
+  assert.ok(!('document.templates' in publicContent));
+});
 test('navigation settings only edit supported presentation and have revisioned audited writes', async () => {
   const endpoint = '/cms/navigation/editor';
   const anonymous = await call(null, 'GET', '/cms/navigation');
@@ -191,7 +223,7 @@ test('audit projection retains historical site, paginates deterministically and 
 test('system and integration status only expose fixed safe projections, no credential endpoints',async()=>{
   const system=await call(tokens.ceo,'GET','/cms/system');assert.equal(system.status,200,JSON.stringify(system.body));
   assert.deepEqual(Object.keys(system.body.data).sort(),['backendRevision','environment','expectedMigration','latestMigration','expectedProvisioning','actualProvisioning','ready','schemaCompatible','authServingHealthy','runtimeAccessHealthy','runtimeProvisioningCompatible'].sort());
-  assert.equal(system.body.data.expectedMigration,'1787454000000_help-content');
+  assert.equal(system.body.data.expectedMigration,'1787455000000_official-document-templates');
   const integrations=await call(tokens.ceo,'GET','/cms/integrations');assert.equal(integrations.status,200);
   assert.ok(integrations.body.data.filter(i=>['Dropbox','Google Drive','Attendance'].includes(i.name)).every(i=>i.state==='not_configured'));
   assert.equal((await call(tokens.ceo,'POST','/cms/integrations',{token:'not accepted'})).status,404);

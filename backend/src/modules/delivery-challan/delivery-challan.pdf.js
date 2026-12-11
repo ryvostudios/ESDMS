@@ -1,3 +1,4 @@
+import { signatureLabels } from "../../shared/documents/templates.js";
 import { loadDocumentBranding } from "../../shared/documents/branding.js";
 import {
   createDocument,
@@ -34,7 +35,7 @@ import {
 // no effect on DC data, numbering or workflow.
 // `branding` is resolved centrally when not supplied (tests pass it).
 export async function generateDeliveryChallanPdf({ deliveryChallan, lines }, branding) {
-  const brand = branding ?? (await loadDocumentBranding());
+  const brand = branding ?? (await loadDocumentBranding(undefined, "delivery_challan"));
   const { doc, buffer } = createDocument();
 
   documentHeader(doc, {
@@ -107,11 +108,12 @@ export async function generateDeliveryChallanPdf({ deliveryChallan, lines }, bra
     { label: "Date Received", value: "" },
   ]);
 
-  signatureBlock(doc, ["E-Set Representative", "Receiving / O&M Representative"]);
+  signatureBlock(doc, signatureLabels(brand, ["E-Set Representative", "Receiving / O&M Representative"]));
 
   footer(
     doc,
     `${brand.footer} Receipt must also be recorded in ESDMS by the receiving department. This document is not a stock or inventory statement.`,
+    brand,
   );
 
   doc.end();

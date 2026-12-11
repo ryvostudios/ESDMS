@@ -280,3 +280,21 @@ ordinary-user access, content consumption, scoped audit and 1440/768/390-pixel
 layouts. Those results remain applicable to the final tree. The production build
 reports a non-blocking bundle-size advisory for its main JavaScript chunk.
 No staging or production migration, provisioning or deployment was performed.
+
+## Controlled official PDF templates (Phase 9)
+
+Branding → Official PDF templates supports Gate Pass, Gate Pass Completion,
+IPO, Delivery Challan and Material Demand List. Administrators can preview
+a synthetic PDF before saving an optional display title, header, footer,
+contact line, standard/compact header, logo visibility and supported additive
+signature labels. Canonical document titles and signature roles remain.
+Identifiers, required business fields and verification QR content are controlled
+by the issuing module. Input is plain bounded text with no HTML or executable
+layout. Restoring defaults requires saving the default draft.
+
+Changes require `cms.branding.manage`, step-up authentication and the current
+revision. The editor exposes actor/time revision history and governance audit
+retains each change. Existing stored issued PDFs remain byte-for-byte unchanged.
+Material Demand List is an existing on-demand export and uses the template in
+effect at regeneration. No official Workforce PDF issuer exists in the inspected
+code, so no new Workforce document type was invented.

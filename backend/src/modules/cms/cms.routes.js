@@ -17,6 +17,8 @@ import { getNavigation, getNavigationEditor, saveNavigation } from './navigation
 import { getPalette, getThemeEditor, savePalette } from './theme.service.js';
 import { helpEditor, helpHistory, publishedHelp, saveHelp } from './help.service.js';
 import { validateUuidParam } from '../../shared/http/validate-uuid-param.js';
+import { saveDocumentTemplate, templateSettings } from './document-templates.service.js';
+import { previewDocumentTemplate } from './document-template-preview.js';
 const router = Router();
 const reply = fn => asyncHandler(async(req,res)=>{res.set('Cache-Control','no-store');res.json({success:true,data:await fn(req)});});
 // Only explicitly public plain-text content is returned, never configuration credentials.
@@ -45,6 +47,15 @@ router.get('/branding/app-icon/:size',asyncHandler(async(req,res)=>{
 }));
 router.use(authenticate);
 router.param('articleId', validateUuidParam('articleId'));
+router.get('/branding/document-templates', requirePasswordChanged, requirePermission('cms.branding.manage'), reply(templateSettings));
+router.put('/branding/document-templates/:type', requirePasswordChanged, requirePermission('cms.branding.manage'), requireStepUp(),
+  reply(req=>saveDocumentTemplate(req.user,req.params.type,req.body)));
+router.post('/branding/document-templates/:type/preview', requirePasswordChanged, requirePermission('cms.branding.manage'),
+  asyncHandler(async (req, res) => {
+    const buffer = await previewDocumentTemplate(req.params.type, req.body);
+    res.set({ 'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Disposition':'attachment; filename="template-preview.pdf"' });
+    res.type('application/pdf').send(buffer);
+  }));
 router.get('/help/articles', requirePasswordChanged, reply(req=>publishedHelp(req.user,req.query)));
 router.get('/help/editor', requirePasswordChanged, requirePermission('cms.content.manage'), reply(req=>helpEditor(req.user,req.query)));
 router.get('/help/editor/:articleId', requirePasswordChanged, requirePermission('cms.content.manage'), reply(req=>helpHistory(req.user,req.params.articleId)));

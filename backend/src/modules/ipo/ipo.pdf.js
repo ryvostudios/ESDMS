@@ -1,3 +1,4 @@
+import { signatureLabels } from "../../shared/documents/templates.js";
 import { loadDocumentBranding } from "../../shared/documents/branding.js";
 import {
   createDocument,
@@ -38,7 +39,7 @@ import {
 // to make the page look complete.
 // `branding` is resolved centrally when not supplied (tests pass it).
 export async function generateIpoPdf({ ipo, lines, approvals }, branding) {
-  const brand = branding ?? (await loadDocumentBranding());
+  const brand = branding ?? (await loadDocumentBranding(undefined, "ipo"));
   const { doc, buffer } = createDocument();
 
   documentHeader(doc, {
@@ -107,11 +108,12 @@ export async function generateIpoPdf({ ipo, lines, approvals }, branding) {
     ]);
   }
 
-  signatureBlock(doc, ["E-Set Management Representative", "Procurement Team Representative"]);
+  signatureBlock(doc, signatureLabels(brand, ["E-Set Management Representative", "Procurement Team Representative"]));
 
   footer(
     doc,
     `${brand.footer} Confidential — contains commercial information. This document records approved purchasing authority only; it is not a stock or inventory statement.`,
+    brand,
   );
 
   doc.end();
