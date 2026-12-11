@@ -38,7 +38,7 @@ stays open here until the owner answers.
 | ID | Prerequisite | Blocks |
 |---|---|---|
 | X-01 | Push identity: owner authorized the local `ryvostudios` account (2026-12-09). | Resolved, but pushing is still held by X-07 |
-| X-02 | Repository is **public**. Recommendation in CURRENT_STATUS.md → "Making the repository private". | Owner action |
+| X-02 | Repository is **public**. Recommendation and collaborator/integration checklist in EXTERNAL_VERIFICATION.md. | Owner action |
 | X-03 | Company Dropbox / Google Drive / Microsoft OneDrive OAuth apps and company accounts (Phase 8 destinations are built and mock-tested; setup in BACKUP.md §11) | Live backup verification |
 | X-04 | Approve and create the external scheduler (recommended: Render cron job, $1/month minimum, running `scheduler:tick && backup:worker` every 15 minutes; BACKUP.md §12). Built and tested locally; nothing created. | Reliable automatic backups |
 | X-08 | Name at least two recovery-key custodians and where each private key is kept offline (BACKUP.md §5.3); generate production keys with `npm run backup:keygen` | Production backups that someone can actually restore |
@@ -50,7 +50,7 @@ stays open here until the owner answers.
 
 | ID | Item | Status |
 |---|---|---|
-| T-01 | Inspect dashboard query plans with a realistic employee count (hundreds to thousands) and add indexes only where justified | Partly done (Phase 6): 2,000 employees / 300k notifications measured, feed plans use indexes, no new index justified. HR Action Center ~0.3 s (setup classification). Open: re-measure on production-like hardware and data |
+| T-01 | Inspect dashboard query plans with a realistic employee count (hundreds to thousands) and add indexes only where justified | Partly done (Phase 6): 2,000 employees / 300k notifications measured, feed plans use indexes, no new index justified. HR Action Center ~0.3 s (setup classification). Independent Phase 9 100/500/2,000 measurements and memory/concurrency diagnostics are in PHASE9_PERFORMANCE.md. Open: production-equivalent sizing |
 | T-03 | Generate VAPID keys for each environment (`npx web-push generate-vapid-keys`), store them as secrets, and verify push on real devices | Partly done (Phase 8): dev-only keys in `~/.esdms-pg/dev/web-push-dev.env` (outside the repository); protocol-level delivery verified against a local stand-in. Open: production keys, a real browser opt-in (Chrome's permission prompt needs a person) and real devices |
 | T-05 | Open representative exports in Microsoft Excel (Windows and Mac) to confirm layout, print setup and conditional fills; automated checks used ExcelJS only | Open. Phase 8 prepared six synthetic archive workbooks for manual review in `~/ESDMS-review/T-05-phase8-management-archive/` (README inside); not visually inspected |
 | T-06 | Define and approve the Phase 8 management-archive service actor (which reports, which scope) | Implemented and tested with synthetic data (BACKUP.md §9–§10); the production scope and report list are a company decision, not yet made |
