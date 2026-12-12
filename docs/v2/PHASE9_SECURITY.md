@@ -144,3 +144,10 @@ production credentials.
 
 Codex's 15 findings were re-read and their fixes judged correct; no
 regression of existing protections was found. See PHASE9_ACCEPTANCE_REVIEW.md.
+
+### Phase 9.1 (2026-12-12)
+
+| Finding | Severity | Fix and regression |
+|---|---|---|
+| A-4 committed create reported as a failure; retry duplicates | Low (integrity of user intent) | Single-connection Gate Pass detail; per-user `Idempotency-Key` on Gate Pass and Material Demand creates (unique index; cross-user keys never resolve). `create-idempotency.test.js` |
+| A-3 recovery status disagreed with completion | Low UX | Neutral `operatorRequired` flag only for valid tokens; unknown tokens unchanged. `privileged-security.test.js`, `security.test.jsx` |

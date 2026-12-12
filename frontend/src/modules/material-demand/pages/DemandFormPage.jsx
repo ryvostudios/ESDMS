@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { newRequestKey } from "../../../core/api/client.js";
 import { getDemand, createDemand, updateDemandDraft } from "../api.js";
 import { DemandForm } from "../components/DemandForm.jsx";
 import { PageHeader } from "../../../shared/components/PageHeader.jsx";
@@ -48,12 +49,17 @@ function DemandEditor({ id }) {
     };
   }, [id, isEdit, navigate]);
 
+  const requestKey = useRef(null);
   async function handleSubmit(values) {
     if (isEdit) {
       await updateDemandDraft(id, values);
       navigate(`/demands/${id}`);
     } else {
-      const response = await createDemand(values);
+      // Same key on a retry after an error or a lost response, so the
+      // server returns the draft it already created instead of a second.
+      requestKey.current ??= newRequestKey();
+      const response = await createDemand(values, requestKey.current);
+      requestKey.current = null;
       navigate(`/demands/${response.data.demand.id}`);
     }
   }

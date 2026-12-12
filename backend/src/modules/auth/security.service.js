@@ -293,7 +293,14 @@ async function lockToken(client, token) {
 export async function recoveryStatus({ token }) {
   return withTransaction(async (client) => {
     const row = await lockToken(client, token);
-    return row ? { valid: true, mfaRequired: await mfaEnabled(row.user_id, client), expiresAt: row.expires_at } : { valid: false };
+    if (!row) return { valid: false };
+    const mfaRequired = await mfaEnabled(row.user_id, client);
+    // A-3: an account promoted to a protected role after this link was
+    // issued, and still without two-step verification, can't complete here
+    // (completeRecovery refuses). Say so up front, neutrally: no role, no MFA
+    // detail, and only someone holding a valid token ever gets this answer.
+    if ((row.targetRole === CEO_ROLE || row.targetRole === IT_MANAGER_ROLE) && !mfaRequired) return { valid: false, operatorRequired: true };
+    return { valid: true, mfaRequired, expiresAt: row.expires_at };
   });
 }
 

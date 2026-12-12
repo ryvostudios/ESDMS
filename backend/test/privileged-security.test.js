@@ -247,3 +247,26 @@ test("an ordinary recovery token cannot bypass protected recovery after IT promo
   assert.equal(state.used_at,null);
   await pool.query("UPDATE users SET role_id=(SELECT id FROM roles WHERE name='EMPLOYEE') WHERE id=$1",[id]);
 });
+
+// A-3: the public status check agrees with completion for that case, and
+// says so without naming the role or MFA; unknown tokens stay indistinguishable.
+test("recovery status tells a promoted, MFA-less protected account to use the operator procedure", async () => {
+  const id = await makeUser("recovery-status-promotion@test.eset.local", "EMPLOYEE");
+  const { initiateRecovery } = await import("../src/modules/auth/security.service.js");
+  const started = await initiateRecovery({ id: users.ceo, fullName: "Synthetic CEO" }, { userId:id,reason:"Synthetic status check" });
+  const token = started.recoveryUrl.split("#")[1];
+  const status = async (t) => (await call(null, "POST", "/security/recovery/status", { token: t })).body.data;
+  assert.equal((await status(token)).valid, true);
+  await pool.query("UPDATE users SET role_id=(SELECT id FROM roles WHERE name='IT_MANAGER') WHERE id=$1",[id]);
+  try {
+    const promoted = await status(token);
+    assert.deepEqual(promoted, { valid: false, operatorRequired: true });
+    assert.doesNotMatch(JSON.stringify(promoted), /IT_MANAGER|CEO|mfa|role|email/i);
+    assert.deepEqual(await status("x".repeat(43)), { valid: false }, "unknown tokens get the plain answer");
+    const { rows: [state] } = await pool.query("SELECT used_at, revoked_at FROM password_recovery_tokens WHERE user_id=$1 ORDER BY created_at DESC LIMIT 1",[id]);
+    assert.deepEqual(state, { used_at: null, revoked_at: null }, "checking status changes nothing");
+  } finally {
+    await pool.query("UPDATE users SET role_id=(SELECT id FROM roles WHERE name='EMPLOYEE') WHERE id=$1",[id]);
+  }
+  assert.equal((await status(token)).valid, true);
+});

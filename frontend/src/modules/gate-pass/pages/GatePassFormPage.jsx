@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { newRequestKey } from "../../../core/api/client.js";
 import { getGatePass, createGatePass, updateGatePassDraft } from "../api.js";
 import { GatePassForm } from "../components/GatePassForm.jsx";
 import { PageHeader } from "../../../shared/components/PageHeader.jsx";
@@ -68,12 +69,17 @@ export function GatePassFormPage() {
 
   // The saved Gate Pass opens at its top, not at the long form's scroll
   // offset (the window keeps it across in-app navigation).
+  const requestKey = useRef(null);
   async function handleSubmit(values) {
     if (isEdit) {
       await updateGatePassDraft(id, values);
       navigate(`/gate-passes/${id}`);
     } else {
-      const response = await createGatePass(values);
+      // Same key on a retry after an error or a lost response, so the
+      // server returns the draft it already created instead of a second.
+      requestKey.current ??= newRequestKey();
+      const response = await createGatePass(values, requestKey.current);
+      requestKey.current = null;
       navigate(`/gate-passes/${response.data.id}`);
     }
     window.scrollTo(0, 0);

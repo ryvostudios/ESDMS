@@ -26,6 +26,13 @@ is distinct from live integration and company policy activation.
 5. Approve production worker/scheduler sizing and destinations. Observe full
    completion, verification, failure alert and retry; an HTTP 200 tick is not a
    successful backup. Read BACKUP §7/§12 and PHASE9_PERFORMANCE first.
+   Measured API settings (PHASE9_PERFORMANCE, Phase 9.1): a 1 GiB instance
+   with `REPORT_EXPORT_CONCURRENCY=3`, `NODE_OPTIONS=--max-old-space-size=384`
+   and `DATABASE_POOL_MAX=10` (peak 564 MB). A 512 MiB instance only with
+   `REPORT_EXPORT_CONCURRENCY=1` and `--max-old-space-size=256` (peak 414 MB),
+   to be confirmed on the platform before relying on it. The backup worker
+   is a separate service: at least 512 MiB of memory (peak 273 MB) and
+   temporary disk of at least 2× the package size.
 6. Complete verified account-owner recovery notification delivery. Confirm
    privileged enrollment/recovery safeguards and approve the MFA rollout.
 7. Obtain HR policy decisions/configuration, native Excel signoff, physical-device

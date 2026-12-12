@@ -230,3 +230,247 @@ if (process.env.PERF_WORKFLOWS === "1") test("Phase 9 login, directory and atten
   }
   console.log(JSON.stringify({workflowMeasurements:events}));
 });
+
+// Phase 9.1 (Task 4): the API as a SEPARATE production-mode process, so the
+// harness's own memory (fixtures, test runner) never counts. Load comes over
+// HTTP from this process; the child reports its memory and pool counts
+// through test/perf/memory-probe.mjs. Run:
+//   PERF_EXTERNAL_API=1 PERF_EMPLOYEES=2000 npm test -- test/perf/synthetic-load.perf.js
+// Optional: PERF_API_LIMITS="1,3" (export limits to compare),
+// PERF_API_HEAP_MB=<n> (V8 heap cap, a stand-in for a container limit),
+// PERF_DB_CA=<ca.pem> (production mode requires verified TLS to PostgreSQL).
+if (process.env.PERF_EXTERNAL_API === "1") test("Phase 9.1 isolated production-mode API under mixed load", { timeout: 1_800_000 }, async () => {
+  const { default: assert } = await import("node:assert/strict");
+  const { spawn, spawnSync } = await import("node:child_process");
+  const crypto = await import("node:crypto");
+  const fs = await import("node:fs");
+  const os = await import("node:os");
+  const path = await import("node:path");
+  const { signRequest } = await import("../../src/shared/jobs/scheduler-signature.js");
+  const backend = path.resolve(import.meta.dirname, "../..");
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), "esdms-extload-"));
+  const ORIGIN = "https://esdms.example.test";
+
+  // Production-like database identity: the restricted runtime role.
+  const runtimePassword = crypto.randomBytes(24).toString("base64url");
+  const admin = new URL(process.env.DATABASE_URL);
+  const provision = spawnSync("psql", ["--no-psqlrc", "--quiet", "--file", path.join(backend, "scripts/provision-db-roles.sql")], { encoding: "utf8",
+    env: { PATH: process.env.PATH, PGHOST: admin.hostname, PGPORT: admin.port, PGUSER: decodeURIComponent(admin.username), PGPASSWORD: decodeURIComponent(admin.password), PGDATABASE: admin.pathname.slice(1), ESDMS_RUNTIME_PASSWORD: runtimePassword } });
+  assert.equal(provision.status, 0, "runtime provisioning");
+  const runtimeUrl = new URL(admin); runtimeUrl.username = "esdms_runtime"; runtimeUrl.password = runtimePassword;
+
+  // Two more export users (HR copies) so four distinct users compete, and
+  // confirmed synthetic rotation enrollments for reconciliation.
+  await pool.query(`INSERT INTO users(email,password_hash,full_name,role_id,site_id,department_id)
+    SELECT 'perf-ext-' || g || '@test.eset.local', password_hash, 'Synthetic Export ' || g, role_id, site_id, department_id
+      FROM users CROSS JOIN generate_series(1,2) g WHERE users.id=$1 ON CONFLICT DO NOTHING`, [users.hr]);
+  const policy = (await pool.query("INSERT INTO rotation_policies(name,work_days,off_days) VALUES('Synthetic external-load policy',26,4) RETURNING id")).rows[0].id;
+  await pool.query(`INSERT INTO rotation_policy_versions(policy_id,version,effective_from,required_units,earned_units,category_credits) VALUES($1,1,$2::date-$3::int,2600,400,'{"PRESENT":100}')`, [policy, today, DAYS]);
+  await pool.query(`INSERT INTO rotation_enrollments(employee_id,policy_id,accrual_from,opening_confirmed_at,reason)
+    SELECT id,$1,$2::date-$3::int,now(),'Synthetic benchmark confirmed zero opening' FROM employees WHERE employee_code LIKE 'PERF-%'
+      AND NOT EXISTS (SELECT 1 FROM rotation_enrollments r WHERE r.employee_id = employees.id)`, [policy, today, DAYS]);
+
+  const month = `${today.slice(0, 7)}-01`;
+  const prevEnd = new Date(Date.parse(`${month}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+  const prevStart = `${prevEnd.slice(0, 7)}-01`;
+  const fiveReports = [{ id: "attendance.monthly-register", filters: { siteId: users.mainSite, period: "CUSTOM", from: prevStart, to: prevEnd } },
+    { id: "leave.requests" }, { id: "leave.balances" }, { id: "workforce.employee-master" }, { id: "workforce_insights.summary" }];
+  const pct = (values, p) => { const s = [...values].sort((a, b) => a - b); return s.length ? Math.round(s[Math.min(s.length - 1, Math.floor(s.length * p))]) : null; };
+  const results = [];
+  const limits = (process.env.PERF_API_LIMITS ?? "1,3").split(",").map(Number);
+
+  for (const limit of limits) {
+    const probe = path.join(work, `probe-${limit}.jsonl`);
+    const port = 40000 + Math.floor(Math.random() * 20000);
+    const jobToken = crypto.randomBytes(32).toString("hex");
+    const nodeArgs = ["--import", "./test/perf/memory-probe.mjs"];
+    if (process.env.PERF_API_HEAP_MB) nodeArgs.push(`--max-old-space-size=${Number(process.env.PERF_API_HEAP_MB)}`);
+    const child = spawn(process.execPath, [...nodeArgs, "src/server.js"], { cwd: backend, stdio: ["ignore", "pipe", "pipe"], env: {
+      ...process.env, NODE_ENV: "production", NODE_OPTIONS: "", HOST: "::ffff:127.0.0.1", PORT: String(port), DATABASE_URL: runtimeUrl.toString(),
+      FRONTEND_ORIGIN: ORIGIN, APP_PUBLIC_URL: ORIGIN, API_PUBLIC_URL: "https://api.esdms.example.test", TRUST_PROXY_HOPS: "1",
+      STORAGE_PROVIDER: "local-single-instance-accepted-risk", STORAGE_DIR: path.join(work, "storage"), JOB_RUNNER_TOKEN: jobToken,
+      REPORT_EXPORT_CONCURRENCY: String(limit), PERF_PROBE_FILE: probe,
+      // Production verifies database TLS; PERF_DB_CA names the CA the local cluster uses.
+      ...(process.env.PERF_DB_CA ? { NODE_EXTRA_CA_CERTS: process.env.PERF_DB_CA } : {}) } });
+    let log = ""; let exited = null;
+    child.stdout.on("data", (d) => { log += d; }); child.stderr.on("data", (d) => { log += d; });
+    child.on("exit", (code, signal) => { exited = { code, signal }; });
+    const base = `http://127.0.0.1:${port}/api/v1`;
+    for (let i = 0; i < 200 && !exited; i++) {
+      if (await fetch(`${base}/health`).then((r) => r.ok).catch(() => false)) break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.equal(exited, null, `API child exited during start: ${log.slice(-1500)}`);
+    const ready = await (await fetch(`${base}/health/ready`)).json();
+    assert.equal(ready.data?.ready, true, JSON.stringify(ready).slice(0, 400));
+
+    const cookieOf = async (email) => {
+      const r = await fetch(`${base}/auth/login`, { method: "POST", headers: { "Content-Type": "application/json", Origin: ORIGIN }, body: JSON.stringify({ email, password: TEST_PASSWORD }) });
+      assert.equal(r.status, 200, `login ${email}`);
+      return r.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+    };
+    const who = {};
+    for (const [k, e] of Object.entries({ ceo: "ceo", hr: "hr", manager: "manager", employee: "perf-1", x1: "perf-ext-1", x2: "perf-ext-2" })) who[k] = await cookieOf(`${e}@test.eset.local`);
+    const call = async (cookie, method, p, body) => {
+      const t = performance.now();
+      const r = await fetch(`${base}${p}`, { method, headers: { Cookie: cookie, Origin: ORIGIN, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+      const bytes = (await r.arrayBuffer()).byteLength;
+      return { status: r.status, ms: performance.now() - t, bytes };
+    };
+    const ordinary = [[who.employee, "/auth/me"], [who.employee, "/notifications/unread-count"], [who.employee, "/dashboard"], [who.hr, "/dashboard"],
+      [who.hr, "/actions"], [who.hr, "/employees?page=1"], [who.ceo, "/actions/summary"], [who.hr, `/attendance/sheet?siteId=${users.mainSite}&date=${today}`]];
+    const phases = [];
+    const phase = async (name, fn) => { const start = Date.now(); const out = await fn(); phases.push({ name, start, end: Date.now(), out }); return out; };
+    const background = (until) => (async () => {
+      const lat = []; const statuses = {};
+      while (!until.done) for (const [c, p] of ordinary) { const r = await call(c, "GET", p); lat.push(r.ms); statuses[r.status] = (statuses[r.status] ?? 0) + 1; if (until.done) break; }
+      return { requests: lat.length, p50: pct(lat, 0.5), p95: pct(lat, 0.95), max: pct(lat, 1), statuses };
+    })();
+
+    await new Promise((r) => setTimeout(r, 3000));
+    await phase("idle", async () => { await new Promise((r) => setTimeout(r, 2000)); return {}; });
+    await phase("ordinary requests (8 parallel clients x 5 rounds)", async () => {
+      const lat = []; const statuses = {};
+      const byPath = {};
+      await Promise.all(Array.from({ length: 8 }, async () => { for (let i = 0; i < 5; i++) for (const [c, p] of ordinary) {
+        const r = await call(c, "GET", p); lat.push(r.ms); statuses[r.status] = (statuses[r.status] ?? 0) + 1;
+        const k = p.split("?")[0]; (byPath[k] ??= { ms: [], status: r.status }).ms.push(r.ms);
+      } }));
+      return { requests: lat.length, p50: pct(lat, 0.5), p95: pct(lat, 0.95), max: pct(lat, 1), statuses,
+        perEndpoint: Object.fromEntries(Object.entries(byPath).map(([k, v]) => [k, { status: v.status, p50: pct(v.ms, 0.5), p95: pct(v.ms, 0.95) }])) };
+    });
+    for (const [name, body] of [["4 concurrent combined workbooks", { format: "COMBINED", reports: fiveReports }], ["4 concurrent ZIP exports", { format: "ZIP", reports: fiveReports }]]) {
+      await phase(name, async () => {
+        const until = { done: false }; const bg = background(until);
+        const exports = await Promise.all([who.ceo, who.hr, who.x1, who.x2].map((c) => call(c, "POST", "/report-center/exports", body)));
+        until.done = true;
+        return { exports: exports.map((e) => ({ status: e.status, ms: Math.round(e.ms), kb: Math.round(e.bytes / 1024) })), ordinaryDuring: await bg };
+      });
+    }
+    await phase("4 concurrent contextual module exports", async () => {
+      const until = { done: false }; const bg = background(until);
+      const exports = await Promise.all([
+        call(who.ceo, "GET", "/reports/workforce/employee-master.xlsx"),
+        call(who.hr, "GET", `/attendance/reports/monthly-register?siteId=${users.mainSite}&from=${prevStart}&to=${prevEnd}`),
+        call(who.x1, "GET", "/leave/reports/requests"),
+        call(who.x2, "GET", `/attendance/reports/annual-summary?siteId=${users.mainSite}&from=${today.slice(0, 4)}-01-01&to=${today}`),
+      ]);
+      until.done = true;
+      return { exports: exports.map((e) => ({ status: e.status, ms: Math.round(e.ms), kb: Math.round(e.bytes / 1024) })), ordinaryDuring: await bg };
+    });
+    await pool.query(`INSERT INTO module_event_cursors (consumer, pending_subjects)
+      VALUES ('rotation.attendance', ARRAY(SELECT employee_id FROM rotation_enrollments WHERE policy_id = $1))
+      ON CONFLICT (consumer) DO UPDATE SET pending_subjects = EXCLUDED.pending_subjects`, [policy]);
+    await phase("rotation reconciliation (signed job trigger)", async () => {
+      const body = JSON.stringify({ job: "rotation.accrual" });
+      const s = signRequest(body, jobToken);
+      const t = performance.now();
+      const r = await fetch(`${base}/system/jobs/run`, { method: "POST", headers: { "Content-Type": "application/json", "X-ESDMS-Timestamp": s.timestamp, "X-ESDMS-Nonce": s.nonce, "X-ESDMS-Signature": s.signature }, body });
+      const json = await r.json().catch(() => null);
+      const out = { status: r.status, ms: Math.round(performance.now() - t), result: json?.data?.[0]?.result ?? json?.data?.[0] ?? null };
+      await new Promise((r2) => setTimeout(r2, 200));
+      return out;
+    });
+    await phase("recovery (10 s idle)", async () => { await new Promise((r) => setTimeout(r, 10_000)); return {}; });
+    const { rows: [db] } = await pool.query("SELECT count(*)::int AS n FROM pg_stat_activity WHERE usename = 'esdms_runtime'");
+    child.kill("SIGTERM");
+    await new Promise((r) => (exited ? r() : child.once("exit", r)));
+
+    const samples = fs.readFileSync(probe, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+    const MB = (b) => Math.round(b / 1048576);
+    const table = phases.map((p) => {
+      const inPhase = samples.filter((s) => s.t >= p.start && s.t <= p.end);
+      const peak = (k) => (inPhase.length ? Math.max(...inPhase.map((s) => s[k] ?? 0)) : null);
+      const last = inPhase.at(-1);
+      // macOS compresses idle pages out of RSS; heapTotal + external is the
+      // conservative figure for a Linux container that charges all of it.
+      const native = inPhase.length ? Math.max(...inPhase.map((s) => s.heapTotal + s.external)) : 0;
+      return { phase: p.name, seconds: Number(((p.end - p.start) / 1000).toFixed(1)), peakRssMB: MB(peak("rss")), peakHeapMB: MB(peak("heapUsed")),
+        peakHeapTotalPlusExternalMB: MB(native),
+        endRssMB: last ? MB(last.rss) : null, endHeapMB: last ? MB(last.heapUsed) : null, peakPoolTotal: peak("poolTotal"), peakPoolWaiting: peak("poolWaiting"), ...p.out };
+    });
+    const rejected = phases.flatMap((p) => p.out.exports ?? []).filter((e) => e.status === 429).length;
+    results.push({ limit, heapCapMB: Number(process.env.PERF_API_HEAP_MB) || null, crashed: exited?.signal && exited.signal !== "SIGTERM" ? exited : null, rejectedExports: rejected, runtimeConnectionsAtEnd: db.n, phases: table });
+  }
+  console.log(JSON.stringify({ externalApiMeasurements: results }, null, 1));
+  fs.rmSync(work, { recursive: true, force: true });
+  for (const key of storedKeys) await storageService.remove(key).catch(() => {});
+});
+
+// Phase 9.1 (Task 4): the backup worker as its own process (the deployment
+// shape), against this synthetic company database plus 40 MiB of stored
+// files. Samples the worker (probe) and its pg_dump child (ps). Run with
+// PERF_EXTERNAL_WORKER=1 (and PERF_DB_CA as above).
+if (process.env.PERF_EXTERNAL_WORKER === "1") test("Phase 9.1 backup worker process resources", { timeout: 1_800_000 }, async () => {
+  const { default: assert } = await import("node:assert/strict");
+  const { spawn, spawnSync, execFileSync } = await import("node:child_process");
+  const crypto = await import("node:crypto");
+  const fs = await import("node:fs");
+  const os = await import("node:os");
+  const path = await import("node:path");
+  const { storageService } = await import("../../src/shared/storage/storage-service.js");
+  const { default: appConfig } = await import("../../src/config/env.js");
+  const { generateRecoveryKeyPair } = await import("../../src/modules/backup/backup-crypto.js");
+  const backend = path.resolve(import.meta.dirname, "../..");
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), "esdms-extworker-"));
+  const admin = new URL(process.env.DATABASE_URL);
+  const pgEnv = { PATH: process.env.PATH, PGHOST: admin.hostname, PGPORT: admin.port, PGUSER: decodeURIComponent(admin.username), PGPASSWORD: decodeURIComponent(admin.password), PGDATABASE: admin.pathname.slice(1) };
+  const runtimePassword = crypto.randomBytes(24).toString("base64url");
+  assert.equal(spawnSync("psql", ["--no-psqlrc", "--quiet", "--file", path.join(backend, "scripts/provision-db-roles.sql")], { env: { ...pgEnv, ESDMS_RUNTIME_PASSWORD: runtimePassword } }).status, 0);
+  const backupPassword = crypto.randomBytes(24).toString("hex");
+  await pool.query(`DO $$ BEGIN IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'esdms_backup') THEN ALTER ROLE esdms_backup WITH LOGIN PASSWORD '${backupPassword}';
+    ELSE CREATE ROLE esdms_backup WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS PASSWORD '${backupPassword}'; END IF; END $$`);
+  assert.equal(spawnSync("psql", ["--no-psqlrc", "--quiet", "--file", path.join(backend, "scripts/provision-backup-role.sql")], { env: pgEnv }).status, 0);
+  const runtimeUrl = new URL(admin); runtimeUrl.username = "esdms_runtime"; runtimeUrl.password = runtimePassword;
+  const backupUrl = new URL(admin); backupUrl.username = "esdms_backup"; backupUrl.password = backupPassword;
+
+  // 20 × 2 MiB synthetic private documents (40 MiB), referenced like real ones.
+  const type = (await pool.query("INSERT INTO employee_document_types (name, hr_can_view) VALUES ('Synthetic worker load', true) RETURNING id")).rows[0].id;
+  const emps = (await pool.query("SELECT id FROM employees WHERE employee_code LIKE 'PERF-%' ORDER BY employee_code LIMIT 20")).rows;
+  const storedKeys = [];
+  for (const e of emps) {
+    const bytes = Buffer.concat([Buffer.from("%PDF-1.4\n% synthetic\n"), crypto.randomBytes(2 * 1024 * 1024 - 22)]);
+    const saved = await storageService.save(bytes, { namespace: "workforce", gatePassId: e.id, category: "document", extension: "pdf" });
+    await pool.query(`INSERT INTO employee_documents (employee_id, document_type_id, storage_key, mime_type, size_bytes, checksum_sha256, uploaded_by_user_id)
+      VALUES ($1,$2,$3,'application/pdf',$4,$5,$6)`, [e.id, type, saved.storageKey, bytes.length, saved.checksumSha256, users.hr]);
+    storedKeys.push(saved.storageKey);
+  }
+  const keys = generateRecoveryKeyPair();
+  const destRoot = path.join(work, "destination"); fs.mkdirSync(destRoot);
+  await pool.query("INSERT INTO backup_destinations (provider, label, folder) VALUES ('local','Load test','full')");
+  const run = (await pool.query("INSERT INTO backup_runs (kind, trigger) VALUES ('FULL','TEST') RETURNING id")).rows[0].id;
+  const probe = path.join(work, "worker.jsonl");
+  const t0 = Date.now();
+  const child = spawn(process.execPath, ["--import", "./test/perf/memory-probe.mjs", "scripts/backup-worker.js"], { cwd: backend, stdio: ["ignore", "pipe", "pipe"], env: {
+    ...process.env, NODE_ENV: "production", NODE_OPTIONS: "", HOST: "::ffff:127.0.0.1", DATABASE_URL: runtimeUrl.toString(), BACKUP_DATABASE_URL: backupUrl.toString(),
+    FRONTEND_ORIGIN: "https://esdms.example.test", APP_PUBLIC_URL: "https://esdms.example.test", API_PUBLIC_URL: "https://api.esdms.example.test", TRUST_PROXY_HOPS: "1",
+    STORAGE_PROVIDER: "local-single-instance-accepted-risk", STORAGE_DIR: path.resolve(backend, appConfig.storageDir),
+    BACKUP_RECIPIENT_PUBLIC_KEYS: keys.publicKey, BACKUP_LOCAL_DESTINATION_ROOT: destRoot, BACKUP_WORK_DIR: work, PERF_PROBE_FILE: probe,
+    ...(process.env.PERF_DB_CA ? { NODE_EXTRA_CA_CERTS: process.env.PERF_DB_CA } : {}) } });
+  let log = ""; child.stdout.on("data", (d) => { log += d; }); child.stderr.on("data", (d) => { log += d; });
+  // pg_dump and other children: RSS from ps; temporary disk: size of the work tree.
+  let toolPeak = 0; let diskPeak = 0;
+  const sampler = setInterval(() => {
+    try {
+      const rows = execFileSync("ps", ["-A", "-o", "ppid=,rss=,comm="], { encoding: "utf8" }).trim().split("\n").map((l) => l.trim().split(/\s+/));
+      toolPeak = Math.max(toolPeak, rows.filter((r) => Number(r[0]) === child.pid).reduce((a, r) => a + Number(r[1]) * 1024, 0));
+      diskPeak = Math.max(diskPeak, Number(execFileSync("du", ["-sk", work], { encoding: "utf8" }).split(/\s+/)[0]) * 1024 - (fs.existsSync(destRoot) ? Number(execFileSync("du", ["-sk", destRoot], { encoding: "utf8" }).split(/\s+/)[0]) * 1024 : 0));
+    } catch { /* process ended between samples */ }
+  }, 100);
+  const code = await new Promise((r) => child.on("exit", r));
+  clearInterval(sampler);
+  const seconds = (Date.now() - t0) / 1000;
+  assert.equal(code, 0, log.slice(-1500));
+  const { rows: [r] } = await pool.query("SELECT status, size_bytes, database_bytes, file_count, files_missing FROM backup_runs WHERE id = $1", [run]);
+  assert.equal(r.status, "COMPLETED", JSON.stringify(r));
+  const samples = fs.readFileSync(probe, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  const MB = (b) => Math.round(b / 1048576);
+  console.log(JSON.stringify({ backupWorkerMeasurement: {
+    employees: EMPLOYEES, seconds: Number(seconds.toFixed(1)), status: r.status, encryptedMB: MB(Number(r.size_bytes)), databaseDumpMB: MB(Number(r.database_bytes)), files: r.file_count, filesMissing: r.files_missing,
+    workerPeakRssMB: MB(Math.max(...samples.map((s) => s.rss))), workerPeakHeapMB: MB(Math.max(...samples.map((s) => s.heapUsed))),
+    workerPeakHeapTotalPlusExternalMB: MB(Math.max(...samples.map((s) => s.heapTotal + s.external))), childToolsPeakRssMB: MB(toolPeak), tempDiskPeakMB: MB(diskPeak),
+    workerPeakPoolConnections: Math.max(...samples.map((s) => s.poolTotal ?? 0)),
+  } }, null, 1));
+  fs.rmSync(work, { recursive: true, force: true });
+  for (const key of storedKeys) await storageService.remove(key).catch(() => {});
+});

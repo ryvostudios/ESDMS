@@ -33,6 +33,7 @@ export function DocumentTemplateEditor() {
     <section className={styles.panel} aria-labelledby="document-templates-heading">
       <h2 id="document-templates-heading">Official PDF templates</h2>
       <p>Templates apply to newly generated PDFs. Previously issued files keep their original content.</p>
+      {selected === "demand_list" && <p>The Material Demand List is a working list, not an issued document: it is generated on each download, so every download, including older demands, uses the current template.</p>}
       <FormField label="Document type" htmlFor="official-document-type">
         <Select id="official-document-type" value={selected} onChange={(event) => setSelected(event.target.value)}>
           <option value="">Choose a document type</option>

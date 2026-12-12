@@ -56,6 +56,14 @@ describe("RecoverPage", () => {
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ token: "secret-token-value-1234567890", newPassword: "A-strong-passphrase-1", code: "123456" });
     expect(screen.getByText(/all your sessions were signed out/)).toBeTruthy();
   });
+
+  test("a link that needs the operator procedure says so, without a password form", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(jsonResponse(200, { data: { valid: false, operatorRequired: true } })));
+    await act(async () => render(<MemoryRouter><RecoverPage /></MemoryRouter>));
+    expect(screen.getByText(/can't be completed here/)).toBeTruthy();
+    expect(screen.queryByText(/invalid, expired or already used/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Set password" })).toBeNull();
+  });
 });
 
 describe("StepUpProvider", () => {

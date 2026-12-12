@@ -5,6 +5,24 @@ Handover updated 2026-12-12; verification below was executed 2026-12-11. Branch 
 `6f3a1ae`, are preserved. No push, PR, merge, deployment, production/staging change,
 shared Homebrew cluster mutation or real cloud account connection occurred.
 
+## Phase 9.1 stabilization (2026-12-12)
+
+- **A-4 resolved.** Gate Pass detail reads use one connection, and Gate Pass
+  and Material Demand creates take a per-user `Idempotency-Key`, so a retry
+  can't make a duplicate draft (migration level **68**).
+- **A-3 resolved.** Recovery status tells a promoted, MFA-less protected
+  account to use the operator procedure, without enumeration.
+- **A-5 clarified.** The Demand List PDF is a working list by design, and
+  the template editor now says so.
+- **Production-mode resource test.** A separate production-mode API and
+  backup worker were measured: 1 GiB is recommended; 512 MiB only with
+  `REPORT_EXPORT_CONCURRENCY=1` and a 256 MB heap cap, after platform
+  confirmation.
+- **Results:** backend 1,053/1,053 (415 s; zero failed, cancelled or skipped), frontend 491/491, lint, build and syntax
+  clean.
+- **Details:** [PHASE9_ACCEPTANCE_REVIEW](PHASE9_ACCEPTANCE_REVIEW.md) and
+  [PHASE9_PERFORMANCE](PHASE9_PERFORMANCE.md).
+
 ## Independent acceptance review (2026-12-12)
 
 Claude reviewed Codex's Phase 9 (`cf29909..11535c7`): **accepted after

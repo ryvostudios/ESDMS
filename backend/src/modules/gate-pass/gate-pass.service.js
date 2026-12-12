@@ -26,6 +26,8 @@ import * as repo from "./gate-pass.repository.js";
 import { resolveDriverForGatePass, resolveVehicleForGatePass } from "../fleet/fleet.service.js";
 import { logServerError } from "../../shared/logging/safe-logger.js";
 import config from "../../config/env.js";
+import { createOnce } from "../../shared/http/idempotency.js";
+import pool from "../../config/database.js";
 
 // Turns a Driver/Vehicle master selection into the immutable text the Gate
 // Pass itself stores.
@@ -59,36 +61,45 @@ function hashToken(rawToken) {
 }
 
 export async function getGatePassDetail(actor, id) {
-  const gatePass = await repo.findById(id);
+  // Reads run on ONE checked-out client, like getDemandDetail: fanning four
+  // reads out across the pool let a single request hold several connections,
+  // so under load the detail read after a committed create could time out
+  // waiting for the pool and return 500 for a draft that existed (A-4).
+  const client = await pool.connect();
+  try {
+    const gatePass = await repo.findById(id, client);
 
-  if (!gatePass) {
-    throw new NotFoundError("Gate Pass not found.");
-  }
+    if (!gatePass) {
+      throw new NotFoundError("Gate Pass not found.");
+    }
 
-  if (!isWithinGatePassScope(actor, gatePass)) {
-    // 404, not 403 — do not reveal that a record exists outside scope.
-    throw new NotFoundError("Gate Pass not found.");
-  }
+    if (!isWithinGatePassScope(actor, gatePass)) {
+      // 404, not 403 — do not reveal that a record exists outside scope.
+      throw new NotFoundError("Gate Pass not found.");
+    }
 
-  const [items, auditLog, pdfFile] = await Promise.all([
-    repo.findItemsByGatePassId(id),
-    repo.findAuditLogByGatePassId(id),
+    const items = await repo.findItemsByGatePassId(id, client);
+    const auditLog = await repo.findAuditLogByGatePassId(id, client);
     // Cheap regardless of status — a row that was never approved simply
     // has none. This is the Fix #1 (demo blocker) readiness signal: the
     // frontend must never enable "View PDF" purely because status is
     // APPROVED, since the durable background job (see
     // processApprovalPdfJob) may not have run yet.
-    repo.findLatestPdfFile(id),
-  ]);
+    const pdfFile = await repo.findLatestPdfFile(id, client);
 
-  return { gatePass, items, auditLog, documentReady: Boolean(pdfFile) };
+    return { gatePass, items, auditLog, documentReady: Boolean(pdfFile) };
+  } finally {
+    client.release();
+  }
 }
 
 export async function listGatePasses(actor, filters) {
   return repo.listForScope(actor, filters);
 }
 
-export async function createGatePass(actor, input) {
+// `requestKey` (Idempotency-Key): a retried submission returns the draft
+// already created by this user with that key (shared/http/idempotency.js).
+export async function createGatePass(actor, input, { requestKey = null } = {}) {
   // Resolved and validated *before* any row is written — a rejected
   // department never gets as far as an insert, so there is no ghost
   // cross-department row to clean up afterward.
@@ -96,9 +107,9 @@ export async function createGatePass(actor, input) {
   await assertDepartmentUsable(actor, departmentId);
   const resolved = await applyFleetSelection(actor, input);
 
-  return withTransaction(async (client) => {
+  return createOnce("gate_passes", actor.id, requestKey, () => withTransaction(async (client) => {
     const gatePassNumber = await repo.nextGatePassNumber(client);
-    const id = await repo.insertDraft(client, gatePassNumber, actor.id, actor.siteId, departmentId, resolved);
+    const id = await repo.insertDraft(client, gatePassNumber, actor.id, actor.siteId, departmentId, resolved, requestKey);
     await repo.insertItems(client, id, resolved.items);
     await repo.insertAuditLog(client, {
       gatePassId: id,
@@ -108,7 +119,7 @@ export async function createGatePass(actor, input) {
     });
 
     return id;
-  });
+  }));
 }
 
 export async function updateDraft(actor, id, input) {

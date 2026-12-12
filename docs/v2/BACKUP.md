@@ -377,6 +377,12 @@ If separated, the lightweight trigger can run
 the HTTP response and reports any due-job failure. Completion is verified by
 the backup result from the independent worker. X-04 remains open.
 
+Worker resources (Phase 9.1, separate production-mode process, 2,000
+employees plus 40 MiB of files, local): 6 s, 70 MB encrypted, worker peak RSS
+273 MB, `pg_dump` 28 MB, temporary disk 115 MB, one database connection.
+Give it at least 512 MiB of memory and temporary disk of at least 2× the
+expected package (PHASE9_PERFORMANCE).
+
 ## 13. Recovery drill (8L, 10 December 2026, isolated clusters)
 
 Data: the dev cluster (port 55433) with 40 added synthetic employees and

@@ -38,6 +38,7 @@ import {
   redactDispositions,
 } from "./material-demand.disposition.service.js";
 import * as repo from "./material-demand.repository.js";
+import { createOnce } from "../../shared/http/idempotency.js";
 
 const ALL_DEPARTMENTS_PERMISSION = "demand.all_departments";
 const OTHER_APPROVAL_TYPE = {
@@ -76,14 +77,16 @@ async function resolveLineEntries(departmentId, lines) {
   return entriesByCatalogEntryId;
 }
 
-export async function createDemand(actor, input) {
+// `requestKey` (Idempotency-Key): a retried submission returns the demand
+// already created by this user with that key (shared/http/idempotency.js).
+export async function createDemand(actor, input, { requestKey = null } = {}) {
   const departmentId = resolveDemandDepartmentId(actor, input.departmentId);
   const department = await loadUsableDepartment(departmentId);
 
   const entriesByCatalogEntryId = await resolveLineEntries(departmentId, input.lines);
   await assertCarryForwardLinesValid(departmentId, input.lines);
 
-  return withTransaction(async (client) => {
+  return createOnce("material_demands", actor.id, requestKey, () => withTransaction(async (client) => {
     const demandNumber = await repo.nextDemandNumber(client);
     const id = await repo.insertDraft(client, {
       demandNumber,
@@ -91,6 +94,7 @@ export async function createDemand(actor, input) {
       departmentId,
       actorId: actor.id,
       note: input.note,
+      clientRequestId: requestKey,
     });
 
     await repo.insertLines(client, id, departmentId, input.lines, entriesByCatalogEntryId);
@@ -103,7 +107,7 @@ export async function createDemand(actor, input) {
     });
 
     return id;
-  });
+  }));
 }
 
 export async function updateDraft(actor, id, input) {

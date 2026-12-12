@@ -31,7 +31,7 @@ export function configureStepUp(handler) {
 
 async function request(method, path, options = {}) {
   const { body, isForm, suppressUnauthorizedHandling, noStepUpRetry } = options;
-  const headers = {};
+  const headers = { ...options.headers };
 
   if (body && !isForm) {
     headers["Content-Type"] = "application/json";
@@ -108,3 +108,14 @@ export const apiClient = {
   getBlob: (path) => blobRequest("GET", path),
   postBlob: (path, body) => blobRequest("POST", path, body),
 };
+
+// One key per user submission (Idempotency-Key): reuse it when retrying the
+// same submission so the server returns what it already created (A-4).
+export function newRequestKey() {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  const b = globalThis.crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}

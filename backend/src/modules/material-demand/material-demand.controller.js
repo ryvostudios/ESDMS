@@ -10,6 +10,7 @@ import {
 } from "./material-demand.validation.js";
 import * as dispositionService from "./material-demand.disposition.service.js";
 import * as service from "./material-demand.service.js";
+import { createdByRequest, idempotencyKey } from "../../shared/http/idempotency.js";
 
 function parseBody(schema, body) {
   const parsed = schema.safeParse(body);
@@ -25,9 +26,12 @@ export const list = asyncHandler(async (req, res) => {
 
 export const create = asyncHandler(async (req, res) => {
   const input = parseBody(createDemandSchema, req.body);
-  const id = await service.createDemand(req.user, input);
+  // Same Idempotency-Key → the demand already created (200), never a second.
+  const requestKey = idempotencyKey(req);
+  const existing = await createdByRequest("material_demands", req.user.id, requestKey);
+  const id = existing ?? await service.createDemand(req.user, input, { requestKey });
   const detail = await service.getDemandDetail(req.user, id);
-  res.status(201).json({ success: true, data: detail });
+  res.status(existing ? 200 : 201).json({ success: true, data: detail });
 });
 
 export const detail = asyncHandler(async (req, res) => {

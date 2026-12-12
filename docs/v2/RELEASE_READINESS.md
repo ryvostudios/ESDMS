@@ -3,7 +3,8 @@
 Independent acceptance review (2026-12-12): **accepted after documented
 corrections** for local completion; production readiness unchanged (blocked).
 Details and the two corrections (A-1, A-2) are in
-[PHASE9_ACCEPTANCE_REVIEW](PHASE9_ACCEPTANCE_REVIEW.md).
+[PHASE9_ACCEPTANCE_REVIEW](PHASE9_ACCEPTANCE_REVIEW.md). Phase 9.1 resolved A-3,
+A-4 and A-5 and measured an isolated production-mode API (same file).
 
 Local engineering acceptance and production release approval are separate.
 No push, PR, merge, production/staging mutation or deployment was performed.
@@ -17,7 +18,7 @@ verified source checkpoint and exact next external action.
 | Requirements reconciliation | MASTER_SPEC preserved, TRACEABILITY original IDs retained, REQUIREMENTS_COMPLETION records gaps/remediation | Completed local reconciliation |
 | Source security review | PHASE9_SECURITY: fixed findings, source boundaries, dependency reachability and residuals | Locally reviewed; no absolute security guarantee |
 | Automated backend | Codex 1,044/1,044. Independent acceptance: first run 1,043/1,044 (load-induced pool timeout, A-4); final run after corrections 1,046/1,046 (409 s; zero failed, cancelled or skipped) | Passed (see PHASE9_ACCEPTANCE_REVIEW) |
-| Automated frontend | 488/488 in 81 files; lint and production build | Passed |
+| Automated frontend | 488/488 in 81 files; lint and production build. Phase 9.1: 491/491 in 82 files, lint and build | Passed |
 | Registered reports | 109 definitions; complete registry authorization/output regression | Passed automated verification |
 | Browser routes/roles | 125 observations; no page exception, overflow or throttling | Passed Chrome |
 | Responsive layouts | 30 observations at 320/390/768/1280/1440px | Passed representative Chrome layouts |
@@ -30,8 +31,8 @@ verified source checkpoint and exact next external action.
 | Official PDF visual | Five types, all 11 pages raster-inspected; synthetic QR decoded, immutable issuance regression | Passed local visual/automated checks; physical printing unverified |
 | Component independence | 20 implemented/4 planned/5 protected; module gates and lifecycle matrix, pending work/records preserved | Passed local source/regression verification |
 | Concurrency | Real competing-request tests; ledger/quantity/revision invariants, job leases/retries, export admission | Passed bounded correctness regressions |
-| Performance | 100/500/2,000 records; 2,000 enrolled rotation reconciliation, export concurrency and 40 MiB backup | Measured locally; production sizing unverified |
-| Memory | Three exports reached 633 MB RSS (Codex) / 728 MB (acceptance rerun); one at a time 465 MB in the harness; idle API 180 MB. Every API export now shares one bound, configurable with `REPORT_EXPORT_CONCURRENCY` (PHASE9_ACCEPTANCE_REVIEW) | 512 MB unsupported at the default limit of 3; possibly adequate at 1, unverified; budget 1 GiB |
+| Performance | 100/500/2,000 records; 2,000 enrolled rotation reconciliation; Phase 9.1 isolated API mixed load: ordinary p50 15–90 ms except `/actions` (~0.7 s) and `/actions/summary` (~0.45 s) at 8 parallel clients; pool saturated at 10 with queueing, no timeouts | Measured locally; production sizing unverified |
+| Memory | Phase 9.1 isolated production-mode API (separate process, runtime role, verified DB TLS, 2,000 employees): limit 3 peaked 831 MB uncapped / 564 MB with a 384 MB heap cap; limit 1 with a 256 MB heap cap peaked 414 MB; idle 113–155 MB. Backup worker 273 MB (PHASE9_PERFORMANCE) | 1 GiB recommended (limit 3, heap 384). 512 MiB only with limit 1 + heap 256, platform confirmation required; not claimed sufficient |
 | Backup coverage/integrity | Snapshot database + required referenced files, complete-data predicate and encryption negatives | Passed local tests |
 | Expanded actual restore | 113 tables/936 rows/5 files; 23 fingerprints; 56 API/7 download checks | Passed isolated source/restore drill |
 | Clean migrations | Fresh guarded databases apply all 67 migrations; runtime/readiness and privilege tests | Passed |

@@ -51,9 +51,9 @@ below. Phase 10 was not started.
 |---|---|---|---|
 | A-1 | Medium (availability of backups) | 9-07 replaced the backup role's cluster-wide reader with per-table `SELECT` granted at operator provisioning time. Tables added by later migrations (Phase 9 itself added several) are unreadable to `esdms_backup` until the operator re-runs the script, and nothing in `db:release` or the release plan says so. The first backup after such a release fails (closed, with an alert) | **Fixed.** `provision-db-roles.sql` (run by `db:release` as owner) now grants `SELECT` per table and sequence to `esdms_backup` **only if the operator already created it**. It never creates or alters the role. Regression: `db-privilege-boundary.test.js` (new table becomes readable, no write, no sequence use, no CREATE, attributes unchanged); the static test now pins the single dynamic grant |
 | A-2 | Medium (resource exhaustion) | The three-export admission limit covered only the Report Center. The module export endpoints (attendance, leave, rotation, insights, workforce, procurement, bulk document ZIP) built workbooks with no bound, so concurrent authenticated requests could exceed any memory budget | **Fixed.** One shared slot (`acquireExportSlot`, `exportSlot` middleware) now bounds every API export to one per user and `REPORT_EXPORT_CONCURRENCY` per process (1–3, default 3, unchanged behaviour). Regression: `report-center.test.js` (release after response, per-user and process-wide refusal across both paths) |
-| A-3 | Low (UX) | Public `recovery/status` reports a token as valid for a protected (CEO/IT) account without MFA, which `recovery/complete` then refuses (9-12). Safe, but confusing | Not changed; recorded |
-| A-4 | Low (pre-existing robustness) | First full run: one 500 in `module-lifecycle.test.js` when Gate Pass detail loading waited the full 5 s pool connection timeout right after a successful create. It happened while the reviewer ran about 435 syntax-check processes, audits and a frontend build at the same time; it passed 3/3 in isolation and in the final run. Under real load the same pattern would return 500 after a committed create, so a user might retry and create a duplicate draft | Not changed (pre-existing, environmental); recorded |
-| A-5 | Info | The Material Demand List PDF is re-rendered on each download and was never stored, so it follows template changes. IPO and Delivery Challan only re-render when no stored copy exists. Predates Phase 9 | Recorded |
+| A-3 | Low (UX) | Public `recovery/status` reports a token as valid for a protected (CEO/IT) account without MFA, which `recovery/complete` then refuses (9-12). Safe, but confusing | **Resolved in Phase 9.1** (below) |
+| A-4 | Low → resolved | First full run: a Gate Pass create committed, then its detail read waited the full 5 s pool timeout and returned 500, so a user retry could create a duplicate draft | **Resolved in Phase 9.1** (below) |
+| A-5 | Info | The Material Demand List PDF is re-rendered on each download | **Clarified in Phase 9.1**: a working list by design, not an issued document (below) |
 
 No critical or high finding was identified in Codex's changes.
 
@@ -112,3 +112,102 @@ X-03 (company cloud accounts), X-04 (scheduler and worker resources), X-05
 (verified recovery notice channel), X-08 (recovery-key custodians), P-16
 (mandatory privileged MFA rollout), T-02/T-03/T-05/T-06 and company policy
 sign-off.
+
+
+## Phase 9.1 stabilization (2026-12-12)
+
+### A-4: ambiguous successful writes
+
+- **Root cause.**
+  - `getGatePassDetail` fanned four reads out with `Promise.all`, so one
+    request held up to four pool connections.
+  - Under load the detail read after a committed create could wait out the
+    5 s pool timeout and return 500 for a draft that existed.
+  - `getDemandDetail` had already been fixed this way; the Gate Pass path
+    had not.
+- **Fixes.**
+  1. **Gate Pass detail** reads now run on one checked-out connection, like
+     Demand detail.
+  2. **Idempotency keys** (migration `1787457000000_create-idempotency`,
+     level 68): Gate Pass and Material Demand creates accept an
+     `Idempotency-Key` UUID header.
+     - The key is stored on the created row with a unique index per
+       creating user.
+     - A retry returns the existing record (200).
+     - Concurrent identical requests serialize on the index and resolve to
+       one row.
+     - Another user's key never finds someone else's record.
+     - Requests without the header behave as before.
+  3. **Frontend:** both create pages keep one key per submission across
+     retries and drop it after success (`newRequestKey()` in the API
+     client).
+- **Other create endpoints inspected.**
+  - Employee create has the same post-commit read, but its required, unique
+    employee code turns a retry into a conflict, never a duplicate.
+  - Leave submission returns from inside its transaction, with
+    notifications in the outbox.
+  - Fleet, delivery challan, contract, user (unique email), catalog and
+    configuration creates return their insert result without a second read.
+  - No other confirmed instance.
+- **Tests (`create-idempotency.test.js`, 6):**
+  - successful creation;
+  - identical retry;
+  - four concurrent identical requests;
+  - an injected failure right after the commit, then a retry;
+  - a lost response (aborted client), then a retry;
+  - distinct submissions with and without keys;
+  - an invalid key;
+  - another user reusing a key;
+  - and the same set for Material Demand.
+  - Frontend: a retry after an error reuses the key (`DemandFormPage.test.jsx`).
+
+### A-3: recovery status
+
+- **Change:** `recovery/status` now answers `{ valid: false,
+  operatorRequired: true }` when a valid token belongs to an account that
+  became CEO or IT Manager and still has no two-step verification.
+- **Recovery page:** shows "This recovery can't be completed here. Ask your
+  IT administrator to finish it using the documented recovery procedure",
+  with no password form.
+- **Enumeration safety:**
+  - No role, MFA or email is revealed.
+  - Unknown or expired tokens still get exactly `{ valid: false }`.
+  - The flag is only reachable with a valid 256-bit token.
+- **Unchanged:** the rate limits, completion's refusal, and token state
+  (checking status uses nothing up).
+- **Tests:** `privileged-security.test.js` and `security.test.jsx`.
+
+### A-5: Material Demand List PDF
+
+- **Finding:** it is a **dynamic working document, not an issued one**.
+  It was never persisted, is regenerated from live demand data on each
+  download, and carries no pricing.
+- **Already recorded:** the decision has been in `docs/CMS.md` since
+  branding was introduced.
+- **No change to business semantics.** Issued Gate Pass, IPO and Delivery
+  Challan PDFs keep their stored bytes.
+- **Editor note:** the Official PDF templates editor now says so when the
+  Demand List is selected (`DocumentTemplateEditor.test.jsx`).
+
+### Isolated production-mode resource test
+
+Full method, tables and caveats are in PHASE9_PERFORMANCE.md ("Phase 9.1").
+
+- **Limit 3:** about 830 MB uncapped; 564 MB with a 384 MB heap cap.
+- **Limit 1 with a 256 MB heap cap:** 414 MB, about 100 MB under 512 MiB.
+- **Recommended:** a 1 GiB API with `REPORT_EXPORT_CONCURRENCY=3` and
+  `NODE_OPTIONS=--max-old-space-size=384`.
+- **512 MiB:** only with limit 1 and a 256 MB heap cap, after confirming on
+  the platform. It is not claimed to be sufficient.
+- **Backup worker:** a separate service with at least 512 MiB (measured peak
+  273 MB) and temporary disk of at least 2× the package.
+
+### Phase 9.1 results
+
+| Check | Result |
+|---|---|
+| Backend full suite | 1,053/1,053 (415 s; zero failed, cancelled or skipped) |
+| Frontend full suite | 491/491 (82 files) |
+| Frontend lint / production build | Clean / built |
+| Backend syntax check | 437/437 files |
+| Targeted | `create-idempotency` 6/6, `privileged-security` 9/9, `DemandFormPage` 2/2, security UI 5/5, `DocumentTemplateEditor` 1/1 |

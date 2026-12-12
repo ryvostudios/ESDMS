@@ -175,3 +175,108 @@ admission bound, configurable with `REPORT_EXPORT_CONCURRENCY` (1–3, default
 3). Re-measured at 2,000 employees: limit 3 peaked at 728 MB RSS in the
 harness, limit 1 at 465 MB; an idle API process is 180 MB. Sizing guidance
 is in PHASE9_ACCEPTANCE_REVIEW.md.
+
+## Phase 9.1 isolated production-mode measurements (2026-12-12)
+
+**Setup.** The API ran as a **separate process** (`node src/server.js`,
+`NODE_ENV=production`) using the restricted `esdms_runtime` role over
+**verified TLS** (a throwaway CA on the isolated test cluster, reverted
+afterwards), bound to loopback only. Load came over HTTP from the test
+process, so harness memory is excluded. The child reported its own memory
+and pool counts every 50 ms (`test/perf/memory-probe.mjs`).
+
+- **Data:** 2,000 employees, 120,000 attendance rows, 300,150 notifications,
+  3,000 Gate Passes, 2,000 confirmed rotation enrollments.
+- **Machine:** Apple arm64, 8 cores.
+
+Command (from `backend/`, the CA only needed for production-mode TLS):
+
+```
+PERF_DB_CA=<ca.pem> PERF_EXTERNAL_API=1 PERF_EMPLOYEES=2000 [PERF_API_LIMITS=1,3] [PERF_API_HEAP_MB=<n>] \
+  npm test -- test/perf/synthetic-load.perf.js
+PERF_DB_CA=<ca.pem> PERF_EXTERNAL_WORKER=1 PERF_EMPLOYEES=2000 npm test -- test/perf/synthetic-load.perf.js
+```
+
+**Workload per run.**
+1. Idle.
+2. Ordinary traffic: 8 parallel clients × 5 rounds over `/auth/me`,
+   unread count, two dashboards, `/actions`, `/actions/summary`, the
+   employee directory and the 2,000-row attendance sheet (320 requests).
+3. Four users at once: a combined five-report workbook, then the same as a
+   ZIP, then four module exports (employee master, monthly register, leave
+   requests, annual attendance summary). Ordinary traffic continues in the
+   background throughout.
+4. Rotation reconciliation of 2,000 enrollments through the signed job
+   trigger.
+5. 10 s idle.
+
+**Peak RSS / peak heap used, MB** (macOS RSS; see the caveat below):
+
+| Phase | Limit 1 | Limit 3 | Limit 1, heap cap 384 | Limit 3, heap cap 384 | Limit 1, heap cap 256 |
+|---|---|---|---|---|---|
+| Idle | 155 / 55 | 113 / 55 | 155 / 49 | 248 / 49 | 145 / 62 |
+| Ordinary traffic | 408 / 221 | 395 / 231 | 343 / 148 | 337 / 148 | 334 / 135 |
+| Combined workbooks | 479 / 274 | 745 / 531 | 405 / 157 | 544 / 287 | 402 / 156 |
+| ZIP exports | 578 / 294 | 831 / 542 | 495 / 184 | 548 / 243 | 414 / 148 |
+| Module exports | 601 / 311 | 822 / 532 | 501 / 208 | 564 / 176 | 403 / 126 |
+| Rotation reconciliation | 591 / 338 | 755 / 422 | 481 / 191 | 520 / 154 | 386 / 101 |
+| After 10 s idle (RSS / heap) | 384 / 328 | 593 / 247 | 241 / 73 | 393 / 65 | 374 / 93 |
+| Peak heap total + external | 436 | 670 | 338 | 435 | 288 |
+
+**Exports and rejections.**
+- **Limit 1:** one export at a time, about 1.7 s each; 9 of 12 export
+  requests got an immediate 429.
+- **Limit 3:** three at a time, 3.2–3.7 s each; 3 of 12 rejected.
+- **Coverage:** every data-bearing export path takes a slot, including the
+  module endpoints (A-2). The import templates are static header-only files.
+  The CEO-only backup download streams from disk.
+
+**Latency (8 parallel clients, p50 / p95 ms).**
+- **Fast:** `/auth/me` 15 / 40; unread count 15–21 / 40–49; dashboard
+  16–21 / 34–61.
+- **Moderate:** employee directory 65–73 / 98–161; attendance sheet
+  (2,000 rows) 76–89 / 112–147.
+- **Slow:** `/actions/summary` 437–469 / 518–621; **`/actions` 692–782 /
+  771–951**, the slowest endpoint.
+- **During exports:** ordinary requests had p95 0.4–0.9 s, and up to 2.1 s
+  at limit 3.
+
+**Database connections.** The pool reached its maximum of 10 in every run.
+Up to 42–77 requests waited during the ordinary burst and up to 18 during
+exports. None timed out at the default 5 s; queueing is the main source of
+the p95 above.
+
+**Rotation reconciliation (2,000 enrolled).** First run 4.9–5.4 s (4,000
+lots created); idempotent re-run 2.4 s (0 created).
+
+**Backup worker (separate production-mode process).**
+- **Run:** a full backup in 6 s; 70 MB encrypted (30 MB database dump plus
+  40 MiB from 20 synthetic files, none missing).
+- **Memory:** worker peak RSS 273 MB (heap 44 MB, heap total + external
+  170 MB); `pg_dump` child peak 28 MB.
+- **Disk and connections:** temporary disk peak 115 MB (about 1.6× the
+  package); one database connection.
+
+**Caveats.**
+- **macOS RSS:** macOS compresses idle pages out of RSS (RSS fell below the
+  live heap after idling), so peak RSS during activity and heap total +
+  external are the figures to compare against a Linux container limit.
+- **No real memory limit:** the heap cap (`--max-old-space-size`) only
+  stands in for a container limit; it bounds V8, not total RSS, and no
+  cgroup limit was available locally.
+- **Not production:** these are not production-hardware measurements.
+
+**Conclusions.**
+- **Limit 3:** needs about 850 MB uncapped and about 565 MB even with a
+  384 MB heap cap. **512 MiB is not sufficient.**
+- **Limit 1 with a 256 MB heap cap:** peaked at 414 MB RSS (288 MB heap +
+  external), about 100 MB (19 %) under 512 MiB. A 512 MiB API instance is
+  **plausible only with `REPORT_EXPORT_CONCURRENCY=1` and
+  `NODE_OPTIONS=--max-old-space-size=256`**, and it must be confirmed on the
+  actual platform before it is relied on.
+- **Recommended production setting (measured):** a 1 GiB API instance with
+  `REPORT_EXPORT_CONCURRENCY=3`, `NODE_OPTIONS=--max-old-space-size=384` and
+  `DATABASE_POOL_MAX=10`. It peaked at 564 MB RSS, leaving about 45 %
+  headroom.
+- **Backup worker:** run separately with at least 512 MiB of memory and
+  temporary disk of at least 2× the expected package size.

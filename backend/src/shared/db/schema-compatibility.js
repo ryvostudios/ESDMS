@@ -16,8 +16,8 @@ import { USER_PROFILE_QUERY } from "../users/user-profile.query.js";
 // relation in the range table at executor start, before a single row is read.
 const SERVING_PROBE_USER_ID = "00000000-0000-0000-0000-000000000000";
 
-export const EXPECTED_MIGRATION = "1787456000000_rotation-approaching-threshold";
-export const EXPECTED_MIGRATION_COUNT = 67;
+export const EXPECTED_MIGRATION = "1787457000000_create-idempotency";
+export const EXPECTED_MIGRATION_COUNT = 68;
 
 // Readiness answers ONE question: can this instance actually serve traffic
 // right now, as the role it is actually connected as.
@@ -159,6 +159,7 @@ const SCHEMA_STATE_SQL = `
     EXISTS (SELECT 1 FROM cms_settings WHERE key='theme.palette' AND category='branding') AS cms_theme_present,
     EXISTS (SELECT 1 FROM cms_settings WHERE key='document.templates' AND category='branding') AS cms_document_templates_present,
     (SELECT count(*)=2 FROM information_schema.columns WHERE table_schema='public' AND table_name='rotation_policies' AND column_name IN ('approaching_percent','settings_revision')) AS rotation_settings_present,
+    (SELECT count(*)=2 FROM pg_indexes WHERE schemaname='public' AND indexname IN ('gate_passes_client_request_uniq','material_demands_client_request_uniq')) AS create_idempotency_present,
     to_regclass('public.help_article_versions') IS NOT NULL AS cms_help_present,
     to_regclass('public.module_states') IS NOT NULL AS module_states_present,
     to_regclass('public.it_authority_requests') IS NOT NULL AS it_authority_requests_present,
@@ -244,6 +245,7 @@ const REQUIRED_SCHEMA_OBJECTS = [
   ["cms_theme_present", "CMS company palette setting"],
   ["cms_document_templates_present", "CMS official document templates"],
   ["rotation_settings_present", "Rotation approaching-eligibility settings"],
+  ["create_idempotency_present", "Create idempotency keys"],
   ["cms_help_present", "CMS help article versions"],
   ["module_states_present", "table module_states"],
   ["it_authority_requests_present", "table it_authority_requests"],

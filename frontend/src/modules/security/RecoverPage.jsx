@@ -55,7 +55,9 @@ export function RecoverPage() {
         ) : !status ? (
           <p className={styles.text}>Checking your link…</p>
         ) : !status.valid ? (
-          <p className={styles.text}>This link is invalid, expired or already used. Ask your IT administrator for a new one.</p>
+          <p className={styles.text}>{status.operatorRequired
+            ? "This recovery can't be completed here. Ask your IT administrator to finish it using the documented recovery procedure."
+            : "This link is invalid, expired or already used. Ask your IT administrator for a new one."}</p>
         ) : (
           <form onSubmit={submit} className={styles.setup}>
             <FormField label="New password" htmlFor="recover-password" required hint="At least 12 characters.">
