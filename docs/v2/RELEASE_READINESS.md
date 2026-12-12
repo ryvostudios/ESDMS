@@ -48,7 +48,7 @@ verified source checkpoint and exact next external action.
 | Company policy activation | Graphical supported configuration; official decisions not invented | Company signoff pending |
 | Archive service scope | Restricted local implementation; no production selection | T-06 open |
 | Public repository/privacy | Public confirmed; redacted history review; no visibility change | Owner privacy approval pending |
-| GitHub/Render safety | No verified dashboard branch/preview evidence | X-07 blocks push/PR/deploy |
+| GitHub/Render safety | Dashboard verified 2026-12-12: only `esdms-app-staging` uses this repository, branch `main`, Auto-Deploy and PR Previews off, no ESDMS Blueprint or API service. Feature branch pushed without any deploy | X-07 resolved for this configuration; PR, merge and deployment need separate authorization |
 | Production configuration/testing | No production changes or live smoke tests | Not configured/verified by this task |
 | Production deployment | No deployment | Not performed, not authorized |
 

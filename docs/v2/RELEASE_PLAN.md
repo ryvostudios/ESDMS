@@ -1,7 +1,9 @@
 # Controlled V2 release plan — preparation only
 
 No deployment, push, PR, merge, staging/production mutation or infrastructure
-purchase is authorized by this document. X-07 remains open. Local test success
+purchase is authorized by this document. X-07 was resolved for the verified Render
+configuration on 2026-12-12 (OPEN_DECISIONS.md) and the feature branch is pushed;
+re-verify before creating services or enabling deploys. Local test success
 is distinct from live integration and company policy activation.
 
 ## Required approvals and environment
@@ -10,7 +12,11 @@ is distinct from live integration and company policy activation.
    Blueprint: repository identity, branch, auto-deploy scope, PR previews and
    preview environments. Confirm feature-branch pushes and PRs cannot deploy.
    Record screenshots/configuration evidence without credentials. `[skip render]`
-   is insufficient. Clear X-07 and obtain explicit push/PR/release authority.
+   is insufficient. Done for the current configuration on 2026-12-12 (X-07):
+   only `esdms-app-staging` uses this repository, on `main`, with Auto-Deploy
+   and PR Previews off, and there is no ESDMS Blueprint. Repeat this check after
+   creating the ESDMS API service or changing any deploy setting, and obtain
+   explicit PR/release authority.
 2. Confirm repository privacy/collaborators, GitHub Actions and integration
    permissions. Public forks and past public copies are not withdrawn by changing
    visibility. Review history for secrets and revoke any genuine leaked credential

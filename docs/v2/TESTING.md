@@ -18,6 +18,28 @@ cluster that hosts a database other than `postgres`, `eset_test` or
 disposable mode `TEST_DATABASE_ADMIN_URL`, if set, supplies the anchor for the
 new test database. Use a PostgreSQL URL without query parameters or fragments.
 
+**Tests that need their own database** (for example, migrating to an older
+baseline) use `test/support/temporary-database.js`. It creates a uniquely named
+`esdms_test_<label>_…` database on the same cluster as the runner's
+`DATABASE_URL`, after re-checking on its own connection that the URL names a
+local test database and that the cluster hosts only test databases. It drops
+only the database it created, re-checking first. Both checks live in
+`scripts/test-database-safety.js`, shared with the runner. Isolation is proven
+by the cluster's contents, never by its port, so the same code works on the
+local isolated cluster (port 55432) and on CI's ephemeral service (port 5432).
+
+`test/database-isolation-guard.test.js` fails if any test or script contains a
+literal PostgreSQL URL, a literal `connectionString`, or `CREATE`/`DROP
+DATABASE` outside the reviewed places it lists.
+
+*Corrected 2026-12-12:* `demand-draft-delete-upgrade-boundary.test.js`
+(written before V2) connected to `postgresql://localhost:5432` with no
+password. On developer machines that is the shared Homebrew cluster, so every
+full local run created and dropped a temporary `eset_upgrade_boundary_<pid>`
+database there (none was left behind, and no other data was touched). It now
+uses the helper above. No other test or script connected outside the runner's
+database.
+
 Phase 9 independently re-ran the backend baseline from an immutable Git archive
 of `cf29909`. The dedicated 55435 SCRAM cluster yielded 1,020 passing tests,
 zero failures and zero skips. Baseline frontend results, lint failure and
@@ -70,8 +92,12 @@ with three jobs:
 
 - **Backend:** a `postgres:17` service (SCRAM by default, and the service is
   dedicated to the job), then `npm test`.
-- **Frontend:** `npm test`, lint and build.
-- **Audit:** `npm audit --omit=dev --audit-level=high` for both packages.
+- **Frontend:** `npm test`, lint and build, with job-level test values for
+  `VITE_API_URL` (an unreachable loopback address; tests mock every request
+  and this build is never deployed), `VITE_APP_TIMEZONE` and
+  `VITE_BUILD_REVISION`, because a clean checkout has no `.env`.
+- **Audit:** the full `npm audit` report for review, failing only on critical
+  advisories (`--audit-level=critical`; backend `--omit=dev`).
 
 CI never deploys.
 

@@ -6,12 +6,13 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import pg from "pg";
+import { assertDedicatedTestClusterClient } from "../scripts/test-database-safety.js";
 import pool from "../src/config/database.js";
 import { startTestServer, seedUsers } from "./setup.js";
 import { authHeader, apiRequest, withStepUp } from "./gate-pass-helpers.js";
 import { decryptFile, encryptFile, generateRecoveryKeyPair, unwrapDataKey, wrapDataKey } from "../src/modules/backup/backup-crypto.js";
 import { generateRecoveryPackage, verifyPackageDir } from "../src/modules/backup/backup-generator.js";
-import { assertIsolatedTarget, neutralize, openPackage, restoreDatabase, restoreFiles, RestoreError, verifyRestore } from "../src/modules/backup/backup-restore.js";
+import { assertIsolatedTarget, assertRestoreTargetContents, neutralize, openPackage, restoreDatabase, restoreFiles, RestoreError, verifyRestore } from "../src/modules/backup/backup-restore.js";
 import { DestinationError, DropboxDestination, GoogleDriveDestination, LocalDestination, OneDriveDestination, makeHttp, partHashes } from "../src/modules/backup/destinations.js";
 import { work } from "../src/modules/backup/backup-worker.js";
 import { allowedArchivePermissions, archiveActor, ARCHIVE_EMAIL, checkArchiveSelection } from "../src/modules/backup/archive-identity.js";
@@ -131,20 +132,31 @@ test("full backup: one snapshot, every table, referenced files verified; restore
   const leftovers = (await fs.readdir(tmp)).filter((f) => f.startsWith("esdms-backup-"));
   assert.deepEqual(leftovers, [], "plaintext work directory removed");
 
-  // Restore: guard refuses this cluster (it hosts other databases) and the
-  // shared default port; the lower-level steps then restore into a scratch DB.
+  // Restore target guard, one condition at a time. URL rules are refused
+  // before any connection, so they're checked on a URL that is safe in every
+  // other respect; this holds whatever port the test database itself uses
+  // (CI's PostgreSQL service listens on 5432).
+  const safe = "postgresql://restorer@127.0.0.1:55999/esdms_restore_guard";
+  const variant = (change) => { const u = new URL(safe); change(u); return u.toString(); };
+  await assert.rejects(assertIsolatedTarget(variant((u) => { u.port = "5432"; })), /default PostgreSQL port/);
+  await assert.rejects(assertIsolatedTarget(variant((u) => { u.port = ""; })), /default PostgreSQL port/, "an omitted port is the default port");
+  await assert.rejects(assertIsolatedTarget(variant((u) => { u.pathname = "/esdms_production"; })), /must start with esdms_restore/);
+  await assert.rejects(assertIsolatedTarget(variant((u) => { u.hostname = "192.0.2.1"; })), /local isolated cluster/);
+  await assert.rejects(assertIsolatedTarget(variant((u) => { u.searchParams.set("port", "5432"); })), /without query parameters/);
+  await assert.rejects(assertIsolatedTarget(variant((u) => { u.searchParams.set("host", "/tmp"); })), /without query parameters/);
+  await assert.rejects(assertIsolatedTarget(safe.replace("postgresql:", "mysql:")), /PostgreSQL URL without query parameters/, "only PostgreSQL URLs");
+
+  // The connected checks run on the real target, on any port. This cluster
+  // also hosts the runner's test database, so it is refused as shared.
+  await assertDedicatedTestClusterClient(pool);
   const target = new URL(process.env.DATABASE_URL); target.pathname = `/esdms_restore_${run}`;
   await pool.query(`CREATE DATABASE "esdms_restore_${run}"`);
   try {
-    await assert.rejects(assertIsolatedTarget(target.toString()), /other databases|isolated/);
-    const shared = new URL(target); shared.port = "5432";
-    await assert.rejects(assertIsolatedTarget(shared.toString()), /default PostgreSQL port/);
-    const prod = new URL(target); prod.pathname = "/esdms_production";
-    await assert.rejects(assertIsolatedTarget(prod.toString()), /must start with esdms_restore/);
-    const remote = new URL(target); remote.hostname = "192.0.2.1";
-    await assert.rejects(assertIsolatedTarget(remote.toString()), /local isolated cluster/);
-    const redirected = new URL(target); redirected.searchParams.set("port", "5432");
-    await assert.rejects(assertIsolatedTarget(redirected.toString()), /without query parameters/);
+    const probe = new pg.Client({ connectionString: target.toString() });
+    await probe.connect();
+    try {
+      await assert.rejects(assertRestoreTargetContents(probe), /hosts other databases/);
+    } finally { await probe.end(); }
     const work = await fs.mkdtemp(path.join(tmp, "open-"));
     await assert.rejects(openPackage(out, generateRecoveryKeyPair().privateKey, work), RestoreError, "wrong key");
     const { manifest, paths } = await openPackage(out, keys.privateKey, work);
@@ -159,6 +171,11 @@ test("full backup: one snapshot, every table, referenced files verified; restore
     const verified = await verifyRestore(target.toString(), manifest, storageDir);
     assert.deepEqual(verified.mismatches, []);
     assert.equal(verified.tables, Object.keys(manifest.database.tables).length);
+    const nonEmpty = new pg.Client({ connectionString: target.toString() });
+    await nonEmpty.connect();
+    try {
+      await assert.rejects(assertRestoreTargetContents(nonEmpty), /isn't empty/, "a restored database is never a restore target again");
+    } finally { await nonEmpty.end(); }
     const restored = new pg.Client({ connectionString: target.toString() });
     await restored.connect();
     try {

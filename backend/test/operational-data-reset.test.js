@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
 import pg from "pg";
+import { createTemporaryTestDatabase } from "./support/temporary-database.js";
 import argon2 from "argon2";
 import fs from "node:fs";
 import os from "node:os";
@@ -19,15 +20,11 @@ import path from "node:path";
 
 const { Client } = pg;
 
-const adminUrl = process.env.DATABASE_URL;
-const databaseName = `esdms_test_reset_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
-const targetUrl = (() => {
-  const url = new URL(adminUrl);
-  url.pathname = `/${databaseName}`;
-  return url.toString();
-})();
-
-let admin;
+// Created in before() on the isolated test cluster, identity-checked
+// (test/support/temporary-database.js).
+let temporary;
+let databaseName;
+let targetUrl;
 let target;
 let originalCeoBefore;
 const storageRoot=fs.mkdtempSync(path.join(os.tmpdir(),"esdms-reset-storage-"));
@@ -59,9 +56,8 @@ async function count(table) {
 }
 
 before(async () => {
-  admin = new Client({ connectionString: adminUrl });
-  await admin.connect();
-  await admin.query(`CREATE DATABASE "${databaseName}"`);
+  temporary = await createTemporaryTestDatabase("reset");
+  ({ name: databaseName, url: targetUrl } = temporary);
 
   const migrated = spawnSync(
     process.execPath,
@@ -140,10 +136,7 @@ before(async () => {
 after(async () => {
   fs.rmSync(storageRoot,{recursive:true,force:true});
   if (target) await target.end();
-  if (admin) {
-    await admin.query(`DROP DATABASE IF EXISTS "${databaseName}" WITH (FORCE)`);
-    await admin.end();
-  }
+  if (temporary) await temporary.drop();
 });
 
 test("the reset refuses production, an unconfirmed target, and a production-looking database", async () => {

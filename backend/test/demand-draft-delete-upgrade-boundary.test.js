@@ -8,27 +8,27 @@
 // is what closes this, and this suite proves it by actually migrating
 // through the real baseline rather than simulating one.
 //
-// Runs against its own throwaway database so the migrate-down/up sequence
-// cannot disturb the shared test database or any other suite.
+// Runs against its own temporary database on the isolated test cluster (see
+// test/support/temporary-database.js), so the migrate-down/up sequence cannot
+// disturb the runner's database, any other suite, or any shared cluster.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import pg from "pg";
+import { createTemporaryTestDatabase } from "./support/temporary-database.js";
 
 const BASELINE_MIGRATION = "1787423000000"; // the migration immediately before the hotfix
 const HOTFIX_MIGRATION = "1787424000000_demand-draft-delete";
-const DB_NAME = `eset_upgrade_boundary_${process.pid}`;
-const DB_URL = `postgresql://localhost:5432/${DB_NAME}`;
 const backendRoot = path.resolve(import.meta.dirname, "..");
 
-let admin;
+let temporary;
 let db;
 
 function migrate(...args) {
   execFileSync("npx", ["node-pg-migrate", ...args], {
     cwd: backendRoot,
-    env: { ...process.env, DATABASE_URL: DB_URL },
+    env: { ...process.env, DATABASE_URL: temporary.url },
     stdio: "pipe",
   });
 }
@@ -78,25 +78,19 @@ async function createLegacyRolledBackDraft(demandNumber) {
 }
 
 before(async () => {
-  admin = new pg.Client({ connectionString: "postgresql://localhost:5432/postgres" });
-  await admin.connect();
-  await admin.query(`DROP DATABASE IF EXISTS ${DB_NAME}`);
-  await admin.query(`CREATE DATABASE ${DB_NAME}`);
+  temporary = await createTemporaryTestDatabase("upgrade_boundary");
 
   // A — baseline only: every migration up to, but excluding, the hotfix.
   migrate("up", BASELINE_MIGRATION, "--timestamp");
 
-  db = new pg.Client({ connectionString: DB_URL });
+  db = new pg.Client({ connectionString: temporary.url });
   await db.connect();
   await seedIds();
 });
 
 after(async () => {
   if (db) await db.end();
-  if (admin) {
-    await admin.query(`DROP DATABASE IF EXISTS ${DB_NAME}`);
-    await admin.end();
-  }
+  if (temporary) await temporary.drop();
 });
 
 test("the baseline schema really does allow the rollback this hotfix later forbids", async () => {

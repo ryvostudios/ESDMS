@@ -3,31 +3,10 @@ import crypto from "node:crypto";
 import { readdir } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import pg from "pg";
+import { assertDedicatedTestCluster, parseSafeDatabaseUrl } from "./test-database-safety.js";
 
 const { Client } = pg;
 const mode = process.env.ESDMS_TEST_DATABASE_MODE || "disposable";
-
-function parseSafeDatabaseUrl(raw) {
-  if (!raw) throw new Error("A test database URL is required.");
-  let url;
-  let name;
-  try {
-    url = new URL(raw);
-    name = decodeURIComponent(url.pathname.slice(1));
-  } catch {
-    throw new Error("Refusing test database workflow: invalid database URL.");
-  }
-  if (!["postgresql:", "postgres:"].includes(url.protocol) || url.search || url.hash) {
-    throw new Error("Refusing test database workflow: use a PostgreSQL URL without query parameters or fragments.");
-  }
-  if (!new Set(["localhost", "127.0.0.1", "[::1]"]).has(url.hostname)) {
-    throw new Error("Refusing test database workflow: database host must be local.");
-  }
-  if (!/^(?:eset_test|esdms_test_[a-z0-9_]+)$/.test(name)) {
-    throw new Error(`Refusing test database workflow: unsafe database name "${name}".`);
-  }
-  return { url, name };
-}
 
 function run(command, args, env) {
   return new Promise((resolve, reject) => {
@@ -43,29 +22,6 @@ function run(command, args, env) {
 async function testFiles() {
   const entries = await readdir(new URL("../test", import.meta.url));
   return entries.filter((name) => name.endsWith(".test.js")).sort().map((name) => `test/${name}`);
-}
-
-// The suite drops and recreates the cluster-wide esdms_runtime role, so it must
-// own its cluster: any non-test database there could belong to another project.
-async function assertDedicatedTestCluster(url) {
-  const client = new Client({ connectionString: url.toString() });
-  await client.connect();
-  try {
-    const { rows } = await client.query(
-      `SELECT datname FROM pg_database
-        WHERE NOT datistemplate AND datname <> 'postgres'
-          AND datname !~ '^(eset_test|esdms_test_[a-z0-9_]+)$'
-        ORDER BY 1`,
-    );
-    if (rows.length) {
-      throw new Error(
-        `Refusing test database workflow: the cluster also hosts non-test databases (${rows.map((r) => r.datname).join(", ")}). `
-          + "Use a dedicated test cluster (ops/local-postgres/cluster.sh test).",
-      );
-    }
-  } finally {
-    await client.end();
-  }
 }
 
 async function main() {

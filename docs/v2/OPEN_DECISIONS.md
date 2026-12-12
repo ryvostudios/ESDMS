@@ -37,14 +37,14 @@ stays open here until the owner answers.
 
 | ID | Prerequisite | Blocks |
 |---|---|---|
-| X-01 | Push identity: owner authorized the local `ryvostudios` account (2026-12-09). | Resolved, but pushing is still held by X-07 |
+| X-01 | Push identity: owner authorized the local `ryvostudios` account (2026-12-09). | Resolved; used for the 2026-12-12 feature-branch push |
 | X-02 | Repository is **public**. Recommendation and collaborator/integration checklist in EXTERNAL_VERIFICATION.md. | Owner action |
 | X-03 | Company Dropbox / Google Drive / Microsoft OneDrive OAuth apps and company accounts (Phase 8 destinations are built and mock-tested; setup in BACKUP.md §11) | Live backup verification |
 | X-04 | Approve and create the external scheduler (recommended: Render cron job, $1/month minimum, running `scheduler:tick && backup:worker` every 15 minutes; BACKUP.md §12). Built and tested locally; nothing created. | Reliable automatic backups |
 | X-08 | Name at least two recovery-key custodians and where each private key is kept offline (BACKUP.md §5.3); generate production keys with `npm run backup:keygen` | Production backups that someone can actually restore |
 | X-05 | A verified channel (email) for security notices and recovery links. Today: in-app notices to the owner and all CEO/IT accounts; the initiator hands the recovery link over manually. | Fully self-service recovery and out-of-band notice |
 | X-06 | Meta WhatsApp Cloud API credentials and templates | Real WhatsApp delivery (deferred, unchanged) |
-| X-07 | **Blocking push.** Render settings could not be verified: no Render CLI/API credentials on this machine, and dashboard.render.com shows an error page in the automated browser. Needed: confirm (or give read access to confirm) that the ESDMS Render services auto-deploy only from `main`, that PR previews are off for each service, and that the Blueprint has no preview environments. `render.yaml` declares no `previews:` key. | Pushing the feature branch and opening the draft PR |
+| X-07 | **Resolved for the verified configuration (2026-12-12).** Verified 2026-12-12 in the Render dashboard (read-only): `esdms-app-staging` is the only Render service connected to `ryvostudios/ESDMS`; it deploys branch `main`, with Auto-Deploy **off** and Pull Request Previews **off**. No Blueprint is linked to this repository, so no ESDMS preview environments exist. The two `permit-*` services and the only Blueprint belong to a separate repository. No ESDMS API service exists in Render yet. The feature branch `feature/esdms-v2-platform` was then pushed (no deployment was triggered). Re-check these settings before creating the ESDMS API service, enabling auto-deploy or opening a PR with previews. | Push done; PR, merge and deployment still need separate authorization |
 
 ## C. Engineering follow-ups (not company policy)
 

@@ -5,6 +5,19 @@ Handover updated 2026-12-12; verification below was executed 2026-12-11. Branch 
 `6f3a1ae`, are preserved. No push, PR, merge, deployment, production/staging change,
 shared Homebrew cluster mutation or real cloud account connection occurred.
 
+## GitHub push and CI remediation (2026-12-12)
+
+- **X-07 resolved for the verified configuration.** Verified 2026-12-12 in the Render dashboard (read-only): `esdms-app-staging` is the only Render service connected to `ryvostudios/ESDMS`; it deploys branch `main`, with Auto-Deploy **off** and Pull Request Previews **off**. No Blueprint is linked to this repository, so no ESDMS preview environments exist. The two `permit-*` services and the only Blueprint belong to a separate repository. No ESDMS API service exists in Render yet.
+- **Pushed.** `feature/esdms-v2-platform` was pushed to GitHub (commit
+  `328b1f7`, as the authorized `ryvostudios` account). The push triggered no
+  deployment. The repository remains **public**.
+- **CI initially failed** for environment reasons: the frontend job had no
+  `VITE_API_URL`; one backend test connected to `localhost:5432` directly
+  (on developer machines, the shared Homebrew cluster); and a restore-guard
+  test assumed the database wasn't on port 5432. See TESTING.md.
+- **Not authorized yet:** production deployment, the PR and merge, and
+  creating the ESDMS API service in Render.
+
 ## Phase 9.1 stabilization (2026-12-12)
 
 - **A-4 resolved.** Gate Pass detail reads use one connection, and Gate Pass
@@ -121,7 +134,7 @@ modify migrations during a full suite.
 
 ## Remaining external gates and exact next action
 
-X-07 Render/GitHub branch/preview safety, X-08 actual custodians/production keys,
+X-07 is resolved for the verified Render configuration (see above). X-08 actual custodians/production keys,
 X-04 approved scheduler/worker and observed completion, X-03 authorized live cloud
 providers, T-03 actual Web Push/device delivery, T-05 native Excel, T-06 production
 archive scope, verified owner recovery delivery, approved privileged MFA rollout,
@@ -130,8 +143,9 @@ release authorization remain open. Moderate transitive advisories and unmeasured
 production capacity remain documented residual risks. No real production
 configuration or deployment was verified by this audit.
 
-Next recommended action: review RELEASE_READINESS.md and the owner checklist in
-EXTERNAL_VERIFICATION.md, beginning with actual Render dashboard evidence for
-X-07. Obtain separate authorization before any remote write or production action.
+Next recommended action: with green CI on the pushed branch, open a draft PR
+(separate authorization), then review RELEASE_READINESS.md and the owner checklist
+in EXTERNAL_VERIFICATION.md. Obtain separate authorization before any further
+remote write or production action.
 Use RELEASE_PLAN.md only after applicable gates close. Do not automatically push,
 create a PR, merge, deploy, enable schedules/MFA or begin Company Mail.

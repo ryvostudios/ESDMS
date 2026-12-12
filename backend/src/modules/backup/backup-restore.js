@@ -29,16 +29,23 @@ export async function assertIsolatedTarget(targetUrl) {
   const client = new pg.Client({ connectionString: targetUrl });
   await client.connect();
   try {
-    const { rows: [{ n }] } = await client.query("SELECT count(*)::int AS n FROM pg_tables WHERE schemaname = 'public'");
-    if (n > 0) throw new RestoreError("The restore database isn't empty. Restore only into a new, empty database.");
-    const { rows: unexpected } = await client.query(
-      "SELECT 1 FROM pg_namespace WHERE nspname <> 'public' AND nspname <> 'information_schema' AND nspname NOT LIKE 'pg\\_%' LIMIT 1");
-    if (unexpected.length) throw new RestoreError("The restore database contains an existing application schema.");
-    const { rows: others } = await client.query("SELECT datname FROM pg_database WHERE NOT datistemplate AND datname NOT IN ('postgres') AND datname !~ '^esdms_restore'");
-    if (others.length) throw new RestoreError("The target cluster hosts other databases; use the dedicated restore cluster.");
+    await assertRestoreTargetContents(client);
   } finally {
     await client.end();
   }
+}
+
+// The checks that need a connection, on the target's own connection: an empty
+// database (no tables, no other application schema) on a cluster that hosts
+// nothing but restore databases.
+export async function assertRestoreTargetContents(client) {
+  const { rows: [{ n }] } = await client.query("SELECT count(*)::int AS n FROM pg_tables WHERE schemaname = 'public'");
+  if (n > 0) throw new RestoreError("The restore database isn't empty. Restore only into a new, empty database.");
+  const { rows: unexpected } = await client.query(
+    "SELECT 1 FROM pg_namespace WHERE nspname <> 'public' AND nspname <> 'information_schema' AND nspname NOT LIKE 'pg\\_%' LIMIT 1");
+  if (unexpected.length) throw new RestoreError("The restore database contains an existing application schema.");
+  const { rows: others } = await client.query("SELECT datname FROM pg_database WHERE NOT datistemplate AND datname NOT IN ('postgres') AND datname !~ '^esdms_restore'");
+  if (others.length) throw new RestoreError("The target cluster hosts other databases; use the dedicated restore cluster.");
 }
 
 function pgEnv(url) {

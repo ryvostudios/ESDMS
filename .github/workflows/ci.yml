@@ -58,6 +58,12 @@ jobs:
   frontend:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Test/build-only values for a clean checkout (no local .env). Tests mock
+    # every request, and this build is never deployed; nothing listens here.
+    env:
+      VITE_API_URL: http://localhost:3000/api/v1
+      VITE_APP_TIMEZONE: Asia/Karachi
+      VITE_BUILD_REVISION: ci
     defaults:
       run:
         working-directory: frontend
