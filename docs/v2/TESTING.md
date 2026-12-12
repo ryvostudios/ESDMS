@@ -268,3 +268,77 @@ CI never deploys.
 | Database runtime boundary intact | `db-privilege-boundary.test.js`, `readiness-serving-contract.test.js`; dev `db:release` verification after every migration |
 | Migrations on clean and upgraded databases | Clean: every test run migrates from zero. Upgraded: dev DB released after each migration (49→50→51→52→53→54); scratch-DB checks for 49→50 and 50→51 |
 | Desktop and mobile administration | Browser checks above (500px live, 1280px iframe) |
+
+
+## Independent final continuation verification — 2026-12-11
+
+Latest production source includes `8e23221` exact event cursors, `b821e47` large
+attendance batches, `e0eaf01` safe backup report/predicate and earlier security
+and dependency fixes. Test checkpoint `4daea30` adds lifecycle/PDF evidence.
+
+| Executed command / check | Actual result |
+|---|---|
+| `cd backend; npm test` | 1,044/1,044 passed, zero failed/skipped/cancelled, 451.864987 s |
+| `cd frontend; npm test -- --run` | 488/488 in 81 files, 16.57 s |
+| `cd frontend; npm run lint` | Passed |
+| `cd frontend; npm run build` | Passed; generated 27 precache assets, 1,432.62 KiB; existing bundle-size warning remains |
+| Backend/frontend `npm audit --json` | 8/4 moderate findings respectively, zero high/critical; exit 1 reflects documented advisories |
+| Exact timestamp regression | Rotation suite 14/14 passed |
+| Lifecycle + 40 MiB backup diagnostic | 15/15 passed |
+| Fixed 2,000-employee workflow benchmark | 3/3 passed, 32.15 s; detailed sample timings in PHASE9_PERFORMANCE |
+| Latest restored API/download rerun | 56 API checks and 7 SHA-256 downloads passed |
+| Redacted all-history secret scan | Four previously reviewed synthetic fixture findings; no values printed |
+
+The preceding full backend attempt passed 1,042/1,043: its sole failure was a
+stale test expectation of schema 66 after the intentional level-67 migration.
+The assertion was updated to the actual required level, without weakening runtime
+security or bypassing any failed test. The fresh complete run above supersedes it.
+The earlier interrupted workflow diagnostic exposed the exact timestamp defect;
+it is explicitly a failed diagnostic, not counted among successful benchmarks.
+
+Every complete backend invocation creates a guarded disposable database and runs
+all forward migrations. Upgrade evidence includes source 60→66 and later 66→67;
+source identity/database/directory and 67-row ledger were rechecked. The restored
+copy is 67 and passed current restricted-runtime readiness/API checks. Direct
+runtime access to pgmigrations is deliberately denied. No owner privilege was
+added to the application to simplify these checks.
+
+Final browser evidence is recorded separately after resource-intensive suites.
+Native Excel, physical devices/Safari, actual push and live providers remain open
+unless EXTERNAL_VERIFICATION.md records genuine external evidence.
+
+
+Optional confirmed-enrollment benchmark also passed 3/3 in 41.47 s with
+`PERF_WORKFLOWS=1 PERF_ROTATION_EMPLOYEES=2000 PERF_EMPLOYEES=2000` and diagnostic
+GC enabled. Exactly 4,000 earned lots for 2,000 confirmed synthetic enrollments;
+overlap retry created zero. It ran after the complete regression, before browser
+QA, on a new disposable database. Performance-only harness changes do not alter
+production application behavior.
+
+
+The first final browser sweep was rejected: the default frontend `.env` points
+to the ordinary localhost:3000 API, while the isolated QA API is 55439. Successful
+API sign-in in the harness did not establish authenticated frontend navigation.
+No redirected route was counted as acceptance. The QA artifact was rebuilt with
+`VITE_API_URL=http://127.0.0.1:55439/api/v1 npm run build` (passed), without editing
+the user's environment files. The resumed harness also asserts the cookie works
+and refuses unexpected protected-route sign-in redirects. Final browser results
+below supersede that invalid sweep; this was harness configuration, not a relaxed
+application authentication rule.
+
+
+Final configured Chrome results: **125 route/role + 30 responsive observations**,
+320/390/768/1280/1440px, zero page errors, overflow or throttling. The mobile menu
+opened correctly. Three additional control observations cover HR threshold
+(default/invalid/default-draft/history/keyboard at 390/1440) and explicit DENY HR.
+A shared context used the actual CEO Log out button and actual employee sign-in
+form; retained old cookie returned 401, next user self-view 200/directory 403,
+zero cached API responses. Selector timeouts before selecting Policies/using the
+actual login input identifiers are harness failures, not application test passes.
+Final control rerun passed without page exceptions.
+
+Private scripts: `browser-review-final.mjs`, `final-ui-controls.mjs`; final JSON
+artifacts are in the review directory named in CURRENT_STATUS.md. Chrome used
+separate controlled contexts; ordinary browser profiles, Excel documents and
+unrelated applications were untouched. This does not establish Safari, physical
+mobile, native Excel or actual push delivery.
