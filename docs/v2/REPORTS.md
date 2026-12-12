@@ -63,7 +63,7 @@ existing module endpoint ── render + audit ──► file  /api/v1/report-ce
 - **Module endpoints keep working.** Every existing contextual export calls
   the same render function. Disabling the center (`report_center`) stops
   discovery, combined exports, history and saved selections only.
-- **105 reports are registered** across 14 categories (counts in §6).
+- **109 reports are registered** across 14 categories (counts in §6).
 
 ## 3. Registering a report (provider contract)
 
@@ -268,3 +268,12 @@ run each.
 - **Revisit** (durable background exports on the Phase 6 job runner) if
   real data grows beyond tens of thousands of rows per report. These are
   synthetic laptop numbers, not production claims.
+
+
+Phase 9 follow-up adds `backup.activity` to the original 105 plus three
+procurement providers (109 total). This administrative metadata export requires
+both `backup.audit.view` and `backup.view`. It excludes keys, destination/storage
+paths, error payloads and recovery contents, and uses the same complete-data
+recovery-point predicate as status, retention and warnings. It grants no archive
+or employee/business-data entitlement. Registry/workbook authorization tests
+exercise the provider alongside all existing registered reports.

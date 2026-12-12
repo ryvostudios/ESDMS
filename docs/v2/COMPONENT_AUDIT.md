@@ -50,8 +50,8 @@ Registry snapshot generated from current trusted manifests and provider registri
 The expanded module-state/backup-memory command passed 15/15. Other detailed
 accounting cases are in `rotation-entitlements.test.js`, `leave-requests.test.js`,
 `entitlement-lifecycle.test.js`, `attendance.test.js`, `report-center.test.js` and
-purchasing/receiving concurrency tests. The final complete regression must pass
-before these are classified verified for the release revision.
+purchasing/receiving concurrency tests. The final complete backend regression passed 1,044/1,044, including these
+lifecycle, accounting and authorization cases.
 
 Module-owned configuration appears in manifests or existing platform settings;
 zero widgets/actions/reports in the table is appropriate where a component has

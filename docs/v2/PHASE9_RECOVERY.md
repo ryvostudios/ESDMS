@@ -78,8 +78,8 @@ or external delivery worker started in the restored test application.
 Wrong-key, tamper, incomplete-package, unsafe host/default-port/name and URL
 routing-override cases have targeted regression coverage in `backup.test.js`.
 The fresh target passed the normal CLI guard, and existing nonempty restore
-copies are preserved. A subsequent final regression must revalidate these cases
-after the latest source changes.
+copies are preserved. The final complete backend regression passed 1,044/1,044 and revalidated these
+negative cases after the latest source changes.
 
 ## Limitations and production gates
 

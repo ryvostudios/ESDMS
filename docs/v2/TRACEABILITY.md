@@ -1,5 +1,9 @@
 # Requirements traceability matrix
 
+The latest independent classifications, acceptance gaps and remediation are in
+[REQUIREMENTS_COMPLETION.md](REQUIREMENTS_COMPLETION.md). Rows below preserve
+historical phase evidence; see CURRENT_STATUS.md for the latest verified revision.
+
 Requirement IDs are the section numbers in [MASTER_SPEC.md](./MASTER_SPEC.md).
 
 **Status values:**
@@ -68,13 +72,13 @@ commit or doc).
 | R6.3b | IT delegation can't reach protected or confidential authority (incl. proxy accounts); CEO-delegated HR/UM role management | follow-up | Done | V2-ADR-009; `phase2-followup.test.js` |
 | R6.3a | Review hardcoded role checks → capability checks | 2C | Done | Field-visibility checks → `field_audience`; company-wide/CEO-protection checks kept as documented invariants (V2-ADR-006) |
 | R6.4 | Module Management UI | 2B/2F | Done (step-up auth pending 2E) | `ModuleManagementPanel.jsx` (+ test); browser-verified at 500px |
-| R6.5 | Structured CMS extensions | 2F | Partial | Done: maintenance notice (`1787443000000_maintenance-notice`), branding, content, support help, integrations. The open items are tracked separately below |
-| R6.5a | Supported theme colour editing | 9B | Implemented, targeted regression passed | `theme.service.js`, `ThemeEditor.jsx`; controlled palette, contrast, defaults and audit |
-| R6.5b | Navigation order, grouping, labels, optional visibility, preview and audit | 9B | Implemented; API and shared navigation regression verified | `navigation.service.js`, `NavigationEditor.jsx`, `cms.test.js`, `NavList.test.jsx`; browser QA pending |
-| R6.5c | Notification template editor | 9B | Implemented, targeted regression passed | `notification-templates.service.js`; approved variables, append-only revisions, synthetic preview, mandatory wording protected |
-| R6.5d | Supported PDF template editing | 9B | Implemented, visual acceptance in progress | `document-templates.service.js`; 5 current issuers, synthetic previews, canonical fields retained |
-| R6.5e | Help content editor | 9B | Implemented, targeted regression passed | `help.service.js`; audience/module scoped publication, drafts, archival and history |
-| R6.6 | IT dashboard with genuine status values | 2F | Done | System Overview (`overview.service.js`, `OverviewPanel.jsx`): readiness, migration, revision, storage (unverified, said so), job queue, module counts, privileged MFA coverage, security events, warnings; backups reported as not implemented; `cms-overview.test.js` (2), `OverviewPanel.test.jsx` |
+| R6.5 | Structured CMS extensions | 2F/9B | Implemented and independently verified locally | Controlled theme, navigation, notification/PDF templates and versioned Help completed in Phase 9; maintenance notice, content and integrations preserved |
+| R6.5a | Supported theme colour editing | 9B | Implemented and independently verified locally | `theme.service.js`, `ThemeEditor.jsx`; controlled palette, contrast, defaults and audit |
+| R6.5b | Navigation order, grouping, labels, optional visibility, preview and audit | 9B | Implemented and independently verified locally | `navigation.service.js`, `NavigationEditor.jsx`, `cms.test.js`, `NavList.test.jsx`; final Chrome inventory/controls passed; CURRENT_STATUS.md |
+| R6.5c | Notification template editor | 9B | Implemented and independently verified locally | `notification-templates.service.js`; approved variables, append-only revisions, synthetic preview, mandatory wording protected |
+| R6.5d | Supported PDF template editing | 9B | Implemented, all-page raster/QR verification passed; PHASE9_PDF_REVIEW.md | `document-templates.service.js`; 5 current issuers, synthetic previews, canonical fields retained |
+| R6.5e | Help content editor | 9B | Implemented and independently verified locally | `help.service.js`; audience/module scoped publication, drafts, archival and history |
+| R6.6 | IT dashboard with genuine status values | 2F | Done | System Overview (`overview.service.js`, `OverviewPanel.jsx`): readiness, migration, revision, storage (unverified, said so), job queue, module counts, privileged MFA coverage, security events, warnings; backup metadata and complete-data recovery classification; `cms-overview.test.js` (2), `OverviewPanel.test.jsx` |
 
 ## §7 Phase 3 — Attendance
 
@@ -84,7 +88,7 @@ commit or doc).
 | R7.2 | Daily checklist UI (filters, bulk, draft/submit, completion) | 3C | Done | `AttendanceSheetPage.jsx` (search/department/status filters, one-tap statuses, explicit 'mark remaining present', remarks, draft, review & finalize, progress, unsaved-change guard, pagination); `attendance.test.jsx` |
 | R7.3 | Status catalogue linked to leave types; scheduled vs actual; discrepancies flagged | 3A/3C | Done (planned rotation pending Phase 4 data) | `attendance_statuses` categories + leave_type link; planned leave via the Leave read model; flags |
 | R7.4 | Employment dates, site assignment, transfers | 3A | Done | `workforce.read-model.js` (joining, separation from history, temporary + effective-dated assignments); unique (employee, date) |
-| R7.5 | History, registers, calendars, corrections, locking, exports, concurrency | 3D–3G | Done (attachments on corrections deferred) | corrections/amendments, correction window, My Attendance calendar, overview, 7 Excel reports; concurrency tests |
+| R7.5 | History, registers, calendars, corrections, locking, exports, concurrency | 3D–3G | Implemented including private correction evidence (Phase 9) | corrections/amendments, correction window, My Attendance calendar, overview, private correction evidence, 7 Excel reports; concurrency tests |
 
 ## §8 Phase 4 — Rotation & leave
 
@@ -123,13 +127,13 @@ Design: `ENTITLEMENTS.md`, V2-ADR-011. Company figures stay open (P-01–P-06, P
 | R10.1 | Notification events + bell/unread/history/preferences | 6 | Done | `registry.js`, `<module>.notifications.js`, `notification-center.service.js`, `delivery-policy.js`, NotificationBell, `/notifications`, `/settings/notifications` |
 | R10.1a | Web Push / PWA notifications, opt-in, device management | 6 | Done in code; **not verified on real devices or production (no VAPID keys)** | `push.service.js`, `public/push-handler.js`, `modules/notifications/push.js` |
 | R10.1b | Company defaults and mandatory events | 6 | Done | `notification_defaults`, `preferences.service.js` |
-| R10.2 | Action Center with module-registered action types | 6 | Done (17 providers; attention counts = Action Center summary) | `shared/actions/*`, `<module>.actions.js`, `/actions` |
+| R10.2 | Action Center with module-registered action types | 6 | Done (22 providers; attention counts = Action Center summary) | `shared/actions/*`, `<module>.actions.js`, `/actions` |
 | R10.3 | Coverage gaps (gate pass submit/approve/reject/overdue, demand initial decision, document expiry) | 6 | Done | NOTIFICATIONS.md §8 |
 | R10.4 | Durable reminders and job runner; Phase 8 scheduler entry point | 6 | Done (durable schedules and signed tick: Phase 8; production runner not configured, X-04) | `shared/jobs/*`, `npm run jobs:run`, `POST /system/jobs/run` |
 | R10.5 | Announcements (company, technical) | 6 | Done (department/role audience and editing: API only) | `announcements.service.js`, `/announcements`, dashboard widget |
-| R10.6 | Notification Management admin area | 6 | Done (templates deferred, R6.5c) | `notification-admin.service.js`, `/cms/notifications` |
+| R10.6 | Notification Management admin area | 6 | Done (structured templates completed in Phase 9, R6.5c) | `notification-admin.service.js`, `/cms/notifications` |
 | R10.7 | Email channel / digests | 10 | Open (not started; Company Mail is Phase 10) | Provider boundary documented |
-| R11.1 | Reports & Exports Center with module-registered reports | 7 | Done (105 providers, discovery, filters, history, saved selections) | `shared/reports/*`, `<module>.reports.js`, `/reports`, REPORTS.md |
+| R11.1 | Reports & Exports Center with module-registered reports | 7 | Done (109 providers, discovery, filters, history, saved selections) | `shared/reports/*`, `<module>.reports.js`, `/reports`, REPORTS.md |
 | R11.3 | Combined workbook and ZIP with manifest | 7 | Done | `center.service.js` |
 | R11.4 | Self-service My Reports | 7 | Done (11 reports) | `*.reports.js` (`self: true`) |
 | R11.5 | Administration and audit reports without secrets | 7 | Done | `users.reports.js`, `cms.reports.js`, `notifications.reports.js` |
@@ -160,4 +164,16 @@ Design: `ENTITLEMENTS.md`, V2-ADR-011. Company figures stay open (P-01–P-06, P
 | R13.1 | Company Mail: Microsoft Outlook / 365 integration as an independent module | 10 | Open (not started by instruction) | — |
 | R13.3 | Outlook Calendar | 11 | Open (not started by instruction) | — |
 | R13.4 | OneDrive / SharePoint workspace (beyond backups) | 12 | Open (not started by instruction) | Phase 8 OneDrive connection is backup-only |
-| R13.2 | Real-device testing (iPhone, Android, Safari) | 9 | Open | Only Chrome desktop + iframe widths so far |
+| R13.2 | Real-device testing (iPhone, Android, Safari) | 9 | Open | Latest isolated Chrome 320/390/768/1280/1440; actual devices/Safari not tested |
+
+
+## Independent Phase 9 follow-up
+
+P-24 uses the existing HR policy editor (1–100%, historical 25% default), shared
+balance classification and audited revisions, migration 67. Backup activity is
+registered as the 109th report under existing audit/view authority; original 105
+plus three procurement reports are preserved. Exact timestamp cursors and batched
+attendance draft saves fix measured 2,000-employee defects. Security corrections
+and residual moderate advisories are in PHASE9_SECURITY.md; recovery and PDF
+acceptance are in PHASE9_RECOVERY.md and PHASE9_PDF_REVIEW.md. No historical
+requirement ID was removed. Latest test confirmation remains in TESTING.md.

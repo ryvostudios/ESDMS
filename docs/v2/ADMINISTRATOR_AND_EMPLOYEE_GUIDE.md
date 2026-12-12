@@ -104,3 +104,36 @@ administrative metadata. Decryption keys belong to custodians, not the UI.
 Production provider connections, schedules, key generation, mandatory MFA, repository
 privacy and releases require the specific company approvals in RELEASE_PLAN and
 EXTERNAL_VERIFICATION. This guide does not authorize them.
+
+## Privileged MFA production rollout — prepared, not activated
+
+1. Approve the rollout owner/date, verified account-owner notification channel,
+   protected lost-device recovery owner and emergency support coverage. Confirm
+   exact CEO and IT Manager identities through the protected authority registry.
+   Manual recovery-link handover does not satisfy verified notification.
+2. Before enforcement, have each account owner open Security, complete password
+   step-up, enroll a standard RFC 6238 authenticator and confirm a current code.
+   Store the ten one-use recovery codes independently from that authenticator.
+   Never give a setup QR or recovery code to an ordinary administrator.
+3. Confirm System Overview's privileged MFA coverage against the expected account
+   list. Test a fresh authenticator sign-in and privileged step-up. Rehearse
+   replay/rate-limit and protected lost-device recovery using synthetic local
+   identities; do not intentionally lock out a real privileged company account.
+4. After explicit production approval, the authorized deployment operator sets
+   `MFA_REQUIRED_ROLES=CEO,IT_MANAGER` in the approved backend environment. Verify
+   readiness and the enrollment-required path without disabling backend guards.
+   This configuration change was not made by the audit.
+5. Have each privileged owner use **Log out**, confirm it succeeded and sign in
+   again with password plus MFA. Logout increments that user's session version,
+   invalidating their earlier cookies; test a retained test session is refused.
+   Merely setting the policy or enrolling a factor does not universally revoke
+   existing sessions. Do not leave pre-rollout sessions silently trusted.
+6. Confirm both privileged owners can still reach Security/recovery administration
+   and that ordinary users cannot acquire protected recovery authority. Record
+   results without codes/tokens. Monitor failed MFA and owner recovery notices.
+7. For a lost authenticator, the owner uses a one-time recovery code if available;
+   otherwise follow the protected recovery workflow with current-role checks,
+   authorized step-up/MFA, reason and verified owner delivery. Reset/recovery
+   revokes sessions and requires appropriate re-enrollment/password change.
+   If legitimate access fails, stop the rollout and follow the approved incident
+   procedure; never bypass MFA, expose secrets or weaken delegation to regain it.

@@ -32,6 +32,6 @@ is not evidence of an actual gate scan or physical-device verification.
 `cms-branding.test.js`, `gate-pass-pdf.test.js`,
 `gate-pass-completion-pdf.test.js` and `report-center.test.js` passed 32 tests
 in the review checkpoint. Existing issuance immutability tests and the expanded
-recovery checksum downloads cover stored bytes. Final full regression is pending
-for subsequent security/dependency changes. Physical printer quality and all
+recovery checksum downloads cover stored bytes. Final complete backend regression passed 1,044/1,044 after subsequent
+security/dependency changes. Physical printer quality and all
 possible company text/logo combinations have not been visually inspected.

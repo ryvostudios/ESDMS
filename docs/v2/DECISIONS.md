@@ -600,3 +600,28 @@ Full design: `docs/v2/DASHBOARDS.md`. Key decisions:
 | `1787441000000_it-manager-authority` | 2D | `IT_MANAGER` system role + admin-only grants; `it_authority.request` (CEO, HR) and `it_authority.approve` (CEO); `it_authority_requests` (+RLS, runtime SELECT/INSERT/UPDATE via provisioning; cleared by the QA reset); IT_AUTHORITY_* audit actions. |
 | `1787440000000_custom-roles` | 2C | `roles` gains description/is_system/field_audience/site_id/created_by/revision; system-role protection trigger; case-insensitive unique names; `roles.view` (CEO/HR/UM) and `roles.manage` (CEO); ROLE_* audit actions. No provisioning change (roles already runtime DML). Verified clean + upgraded (50 → 51). |
 | `1787439000000_module-registry` | 2A | `module_states` table (+RLS, runtime SELECT/INSERT/UPDATE via provisioning), `modules.view`/`modules.manage` (CEO), audit action `MODULE_STATE_CHANGED` and the scope-snapshot trigger function extended. Verified on a clean DB (test suite) and an upgraded DB (dev cluster `db:release`). |
+
+
+## Phase 9 independent continuation decisions
+
+- Reuse the existing rotation policy for an audited integer approaching threshold
+  (1–100% of eligible cycle remaining); historical 25% is the default, not an
+  invented official policy. This display setting never alters earned balances.
+- Preserve exact PostgreSQL timestamps in append-only event feed cursors. Date
+  conversion must not introduce a non-advancing page on bulk finalization.
+- Keep the attendance API's 1,000-entry ceiling; sequential UI batches checkpoint
+  revision acknowledgements and retain unsaved work after partial failures.
+- Share one complete-data recovery-point predicate across status, retention,
+  notifications, Action Center and backup metadata report. A verified destination
+  with complete data remains usable if another destination failed.
+- Use a reviewed ExcelJS-scoped unzipper 0.12.5 override for the patched API;
+  retain documented moderate trusted-pattern advisories rather than apply
+  incompatible audit-suggested major downgrades.
+- Diagnose export memory using bounded direct-service concurrency and explicit GC
+  only in optional test harnesses. No production forced-GC/caching/queue was added.
+- Restore drills revoke sessions and push, neutralize external jobs/connections
+  and use fresh empty isolated targets. Production custody and switchovers remain
+  separately approved. Local complete-data evidence is not live cloud evidence.
+
+See PHASE9_SECURITY, PHASE9_PERFORMANCE and RELEASE_PLAN for reasoning,
+measurements, compatibility and residual risks. No decision clears X-07.
