@@ -166,3 +166,12 @@ The complete run passed 3/3 in 41.47 s. Seeded read markers: 89,970.
 This extends the feed-only measurement; it does not replace or relabel that
 16 ms sample. The ledger remains authoritative and no competing accrual engine
 was introduced. Raw log: `/tmp/esdms-phase9-enrolled-perf.log`.
+
+
+## Acceptance review follow-up (2026-12-12)
+
+Every API export (Report Center and module endpoints) now shares one
+admission bound, configurable with `REPORT_EXPORT_CONCURRENCY` (1–3, default
+3). Re-measured at 2,000 employees: limit 3 peaked at 728 MB RSS in the
+harness, limit 1 at 465 MB; an idle API process is 180 MB. Sizing guidance
+is in PHASE9_ACCEPTANCE_REVIEW.md.

@@ -1187,6 +1187,21 @@ SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') AS service
   \endif
 \endif
 
+-- Keep the operator-provisioned backup identity (provision-backup-role.sql)
+-- able to read tables added by later migrations; otherwise the first backup
+-- after a table-adding release fails until the operator re-runs that script.
+-- SELECT only, only if the role already exists: this never creates it, and its
+-- attributes and membership checks stay in the operator script.
+DO $backup$ DECLARE object record; BEGIN
+  IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'esdms_backup') THEN
+    FOR object IN SELECT c.relname, c.relkind FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                   WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'S') LOOP
+      EXECUTE format('GRANT SELECT ON %s public.%I TO esdms_backup',
+        CASE object.relkind WHEN 'S' THEN 'SEQUENCE' ELSE 'TABLE' END, object.relname);
+    END LOOP;
+  END IF;
+END $backup$;
+
 COMMIT;
 \unset runtime_password
 

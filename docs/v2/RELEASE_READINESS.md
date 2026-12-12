@@ -1,5 +1,10 @@
 # Final readiness matrix
 
+Independent acceptance review (2026-12-12): **accepted after documented
+corrections** for local completion; production readiness unchanged (blocked).
+Details and the two corrections (A-1, A-2) are in
+[PHASE9_ACCEPTANCE_REVIEW](PHASE9_ACCEPTANCE_REVIEW.md).
+
 Local engineering acceptance and production release approval are separate.
 No push, PR, merge, production/staging mutation or deployment was performed.
 **Phase 9 is locally complete for supported, locally actionable requirements.**
@@ -11,7 +16,7 @@ verified source checkpoint and exact next external action.
 | Local feature implementation | CMS theme/navigation/templates/Help/PDFs; evidence; three procurement reports; P-24; backup activity | Implemented |
 | Requirements reconciliation | MASTER_SPEC preserved, TRACEABILITY original IDs retained, REQUIREMENTS_COMPLETION records gaps/remediation | Completed local reconciliation |
 | Source security review | PHASE9_SECURITY: fixed findings, source boundaries, dependency reachability and residuals | Locally reviewed; no absolute security guarantee |
-| Automated backend | 1,044/1,044; zero failed/skipped/cancelled, 451.86 s | Passed |
+| Automated backend | Codex 1,044/1,044. Independent acceptance: first run 1,043/1,044 (load-induced pool timeout, A-4); final run after corrections 1,046/1,046 (409 s; zero failed, cancelled or skipped) | Passed (see PHASE9_ACCEPTANCE_REVIEW) |
 | Automated frontend | 488/488 in 81 files; lint and production build | Passed |
 | Registered reports | 109 definitions; complete registry authorization/output regression | Passed automated verification |
 | Browser routes/roles | 125 observations; no page exception, overflow or throttling | Passed Chrome |
@@ -26,7 +31,7 @@ verified source checkpoint and exact next external action.
 | Component independence | 20 implemented/4 planned/5 protected; module gates and lifecycle matrix, pending work/records preserved | Passed local source/regression verification |
 | Concurrency | Real competing-request tests; ledger/quantity/revision invariants, job leases/retries, export admission | Passed bounded correctness regressions |
 | Performance | 100/500/2,000 records; 2,000 enrolled rotation reconciliation, export concurrency and 40 MiB backup | Measured locally; production sizing unverified |
-| Memory | Three exports reached 633 MB RSS; after GC live heap returned near baseline | No heap retention demonstrated in bounded diagnostic; 512 MB unsupported |
+| Memory | Three exports reached 633 MB RSS (Codex) / 728 MB (acceptance rerun); one at a time 465 MB in the harness; idle API 180 MB. Every API export now shares one bound, configurable with `REPORT_EXPORT_CONCURRENCY` (PHASE9_ACCEPTANCE_REVIEW) | 512 MB unsupported at the default limit of 3; possibly adequate at 1, unverified; budget 1 GiB |
 | Backup coverage/integrity | Snapshot database + required referenced files, complete-data predicate and encryption negatives | Passed local tests |
 | Expanded actual restore | 113 tables/936 rows/5 files; 23 fingerprints; 56 API/7 download checks | Passed isolated source/restore drill |
 | Clean migrations | Fresh guarded databases apply all 67 migrations; runtime/readiness and privilege tests | Passed |

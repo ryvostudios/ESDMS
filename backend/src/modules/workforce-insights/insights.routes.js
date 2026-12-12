@@ -8,6 +8,7 @@ import { buildInsightReport, INSIGHT_REPORTS } from "./insights-reports.service.
 import { filterOptions, overview, people } from "./overview.service.js";
 import { setupExceptions } from "./setup.service.js";
 import { listThresholds, setThreshold } from "./staffing.service.js";
+import { exportSlot } from "../../shared/reports/center.service.js";
 
 const reply = (fn) => asyncHandler(async (req, res) => {
   res.set("Cache-Control", "no-store");
@@ -24,7 +25,7 @@ router.get("/setup", requirePermission("workforce_insights.setup"), reply((req) 
 router.get("/staffing", requirePermission("workforce_insights.staffing.manage", "workforce_insights.calendar"), reply((req) => listThresholds(req.user, req.query)));
 router.put("/staffing", requirePermission("workforce_insights.staffing.manage"), reply((req) => setThreshold(req.user, req.body)));
 router.get("/reports", requirePermission("workforce_insights.export"), reply(() => INSIGHT_REPORTS));
-router.get("/reports/:key", requirePermission("workforce_insights.export"), asyncHandler(async (req, res) => {
+router.get("/reports/:key", requirePermission("workforce_insights.export"), exportSlot, asyncHandler(async (req, res) => {
   const { buffer, filename } = await buildInsightReport(req.user, req.params.key, req.query);
   res.set({ "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="${filename}"`, "Cache-Control": "private, no-store" });
   res.send(buffer);

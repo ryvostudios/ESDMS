@@ -9,6 +9,7 @@ import { safeExportFilename } from "../../shared/reports/excel-safety.js";
 import { uploadedWorkbook, xlsxUpload } from "../../shared/reports/xlsx-import.js";
 import * as service from "./rotation-entitlements.service.js";
 import { buildRotationReport, ROTATION_REPORTS } from "./rotation-reports.service.js";
+import { exportSlot } from "../../shared/reports/center.service.js";
 
 const reply = (fn, status = 200) => asyncHandler(async (req, res) => {
   res.set("Cache-Control", "no-store");
@@ -60,6 +61,6 @@ workspaceRouter.get("/opening-balances/template", requirePermission("rotation.op
 workspaceRouter.post("/opening-balances/import", requirePermission("rotation.opening_balance.manage"), xlsxUpload,
   reply((req) => service.importOpening(req.user, uploadedWorkbook(req), { apply: req.query.mode === "apply" })));
 workspaceRouter.get("/reports", reply((req) => ROTATION_REPORTS.filter((r) => req.user.permissions.has("rotation.export") || r.self)));
-workspaceRouter.get("/reports/:key", xlsx((req) => buildRotationReport(req.user, req.params.key, req.query)));
+workspaceRouter.get("/reports/:key", exportSlot, xlsx((req) => buildRotationReport(req.user, req.params.key, req.query)));
 
 export { policyRouter, statusRouter, workspaceRouter };

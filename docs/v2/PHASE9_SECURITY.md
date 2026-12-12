@@ -132,3 +132,15 @@ The prose has no secret value or assignment and was inspected as a false positiv
 No scan rule was suppressed and history was preserved. This supersedes the
 pre-documentation count for final handover, without reclassifying test values as
 production credentials.
+
+
+## Independent acceptance review additions (2026-12-12)
+
+| Finding | Severity | Fix and regression |
+|---|---|---|
+| A-1 backup role misses tables added by later migrations | Medium availability | `provision-db-roles.sql` re-grants per-table/sequence `SELECT` to an existing `esdms_backup` on every release; never creates or alters it. `db-privilege-boundary.test.js` |
+| A-2 module export endpoints bypassed export admission | Medium resource exhaustion | Shared `acquireExportSlot`/`exportSlot` across Report Center and module endpoints; `REPORT_EXPORT_CONCURRENCY` (1–3). `report-center.test.js` |
+| A-3 recovery status says valid for a protected account without MFA | Low UX | Recorded only |
+
+Codex's 15 findings were re-read and their fixes judged correct; no
+regression of existing protections was found. See PHASE9_ACCEPTANCE_REVIEW.md.

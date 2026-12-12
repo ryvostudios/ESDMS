@@ -134,7 +134,7 @@ test("T-01 / 7H report export timings", async () => {
 // NODE_OPTIONS=--expose-gc PERF_MEMORY=1 PERF_EMPLOYEES=2000 npm test -- test/perf/synthetic-load.perf.js
 if (process.env.PERF_MEMORY === "1") test("Phase 9 export memory retention and admission under concurrent load", async () => {
   const { default: assert } = await import("node:assert/strict");
-  const { runExport } = await import("../../src/shared/reports/center.service.js");
+  const { LIMITS, runExport } = await import("../../src/shared/reports/center.service.js");
   const { getUserProfileById } = await import("../../src/shared/users/user-profile.repository.js");
   assert.equal(typeof global.gc, "function", "run with NODE_OPTIONS=--expose-gc");
   const extra = (await pool.query(`INSERT INTO users(email,password_hash,full_name,role_id,site_id,department_id)
@@ -172,8 +172,8 @@ if (process.env.PERF_MEMORY === "1") test("Phase 9 export memory retention and a
     return outcomes;
   }
   assert.equal((await sample("single combined direct-service",1))[0].status,200);
-  const concurrent = await sample("four actors competing for three export slots",4);
-  assert.deepEqual(concurrent.map(x => x.status).sort(),[200,200,200,429]);
+  const concurrent = await sample(`four actors competing for ${LIMITS.concurrentGlobal} export slot(s)`,4);
+  assert.deepEqual(concurrent.map(x => x.status).sort(),[...Array(LIMITS.concurrentGlobal).fill(200),...Array(4-LIMITS.concurrentGlobal).fill(429)]);
   assert.equal((await sample("single repeat after concurrency",1))[0].status,200);
 });
 

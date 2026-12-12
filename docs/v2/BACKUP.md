@@ -339,7 +339,11 @@ host checks and ESDMS-only listing). No live provider account was used.
 
 ## 12. Worker and scheduler setup
 
-Worker process (never the API), from a scheduler or a company machine:
+Worker process (never the API), from a scheduler or a company machine.
+The operator creates `esdms_backup` once with
+`scripts/provision-backup-role.sql`; afterwards every `db:release` re-grants
+it `SELECT` on tables and sequences added by new migrations (it never
+creates or alters the role):
 
 ```
 BACKUP_DATABASE_URL=postgresql://esdms_backup:...@host/db   # scripts/provision-backup-role.sql

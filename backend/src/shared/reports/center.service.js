@@ -21,12 +21,31 @@ import { aboutSheet, addRow, addSheet, branding, setReportContext } from "./work
 // enforces its own authorization and scope. The center adds discovery,
 // filter validation, packaging, history, audit and resource limits.
 
-export const LIMITS = Object.freeze({ reportsPerExport: 10, rowsPerReport: 100_000, bytesPerExport: 60 * 1024 * 1024, concurrentGlobal: 3 });
+export const LIMITS = Object.freeze({ reportsPerExport: 10, rowsPerReport: 100_000, bytesPerExport: 60 * 1024 * 1024, concurrentGlobal: config.reportExportConcurrency });
 const UNAVAILABLE = new Set(["DISABLED", "MAINTENANCE"]);
 const running = new Set();
 
 export class TooManyExportsError extends AppError {
   constructor(message) { super(429, "EXPORT_BUSY", message); }
+}
+
+// One admission bound for every workbook/ZIP the API builds: the Report
+// Center and the module export endpoints (exportSlot middleware) share it, so
+// at most `concurrentGlobal` exports, one per user, are generated per process.
+export function acquireExportSlot(userId) {
+  if (running.has(userId)) throw new TooManyExportsError("Your previous export is still being prepared. Try again when it finishes.");
+  if (running.size >= LIMITS.concurrentGlobal) throw new TooManyExportsError("Several exports are being prepared right now. Try again in a moment.");
+  running.add(userId);
+  let released = false;
+  return () => { if (!released) { released = true; running.delete(userId); } };
+}
+
+export function exportSlot(req, res, next) {
+  let release;
+  try { release = acquireExportSlot(req.user.id); } catch (error) { return next(error); }
+  res.once("finish", release);
+  res.once("close", release);
+  return next();
 }
 
 export function canRun(actor, p) {
@@ -240,9 +259,7 @@ export async function runExport(actor, body, { trigger = "USER" } = {}) {
       [actor.id, JSON.stringify(sanitizeRequest(body)), formatOf(body), trigger, String(error.message).slice(0, 300)]).catch(() => {});
     throw error;
   }
-  if (running.has(actor.id)) throw new TooManyExportsError("Your previous export is still being prepared. Try again when it finishes.");
-  if (running.size >= LIMITS.concurrentGlobal) throw new TooManyExportsError("Several exports are being prepared right now. Try again in a moment.");
-  running.add(actor.id);
+  const release = acquireExportSlot(actor.id);
   const requested = planned.items.map((i) => ({ id: i.p.id, filters: stripPeriod(i.filters) }));
   let record;
   try {
@@ -260,7 +277,7 @@ export async function runExport(actor, body, { trigger = "USER" } = {}) {
       [record.id, (error instanceof AppError ? error.message : "The export failed; see the server log.").slice(0, 300)]);
     throw error;
   } finally {
-    running.delete(actor.id);
+    release();
   }
 }
 

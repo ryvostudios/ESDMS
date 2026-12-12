@@ -5,6 +5,18 @@ Handover updated 2026-12-12; verification below was executed 2026-12-11. Branch 
 `6f3a1ae`, are preserved. No push, PR, merge, deployment, production/staging change,
 shared Homebrew cluster mutation or real cloud account connection occurred.
 
+## Independent acceptance review (2026-12-12)
+
+Claude reviewed Codex's Phase 9 (`cf29909..11535c7`): **accepted after
+documented corrections** for local completion; **production readiness
+remains blocked**. Two medium findings were fixed with regression tests:
+the backup role now keeps read access to tables added by later releases
+(A-1), and every API export now shares one admission bound with a
+configurable limit, `REPORT_EXPORT_CONCURRENCY` (A-2). Final results:
+backend 1,046/1,046 (409 s; zero failed, cancelled or skipped), frontend 488/488, lint and build clean. Details,
+memory measurements and hosting guidance:
+[PHASE9_ACCEPTANCE_REVIEW](PHASE9_ACCEPTANCE_REVIEW.md).
+
 ## Final local classification
 
 **Supported, locally actionable Phase 9 is complete and independently verified.**

@@ -8,7 +8,7 @@ import pool from "../src/config/database.js";
 import { startTestServer, seedUsers, TEST_PASSWORD } from "./setup.js";
 import { authHeader, apiRequest } from "./gate-pass-helpers.js";
 import { buildRegistry, PROVIDERS } from "../src/shared/reports/registry.js";
-import { runExport } from "../src/shared/reports/center.service.js";
+import { acquireExportSlot, LIMITS, runExport } from "../src/shared/reports/center.service.js";
 
 // V2 Phase 7: Reports & Exports Center. Synthetic data only. Every file is
 // opened and inspected; an HTTP 200 alone proves nothing.
@@ -362,4 +362,32 @@ test("backup activity exports metadata under backup audit authority without reco
   await pool.query("UPDATE backup_runs SET summary=$2 WHERE id=$1",[run.id,JSON.stringify({complete:false})]);
   const incomplete=await workbookOf((await exportFile(tokens.it,xlsx("backup.activity"))).buffer);
   assert.ok(JSON.stringify(incomplete.model).includes("Not a verified full recovery point"));
+});
+
+// Acceptance review A-2: module export endpoints share the Report Center's
+// per-process admission bound instead of generating workbooks unbounded.
+test("module export endpoints share the export admission bound and release it after each response", async () => {
+  const legacy = () => fetch(`${server.baseUrl}/api/v1/reports/workforce/employee-master.xlsx`, { headers: { Cookie: tokens.hr, Origin: "http://localhost:5173" } });
+  const first = await legacy();
+  assert.equal(first.status, 200);
+  await first.arrayBuffer();
+  const second = await legacy();
+  assert.equal(second.status, 200, "the slot is released once a response finishes");
+  await second.arrayBuffer();
+
+  const own = acquireExportSlot(users.hr);
+  try {
+    const busy = await legacy();
+    assert.equal(busy.status, 429);
+    assert.equal((await busy.json()).error.code, "EXPORT_BUSY");
+    assert.equal((await exportFile(tokens.hr, xlsx("workforce.employee-master"))).status, 429, "the Report Center sees the same slot");
+  } finally { own(); }
+
+  const others = Array.from({ length: LIMITS.concurrentGlobal }, () => acquireExportSlot(crypto.randomUUID()));
+  try {
+    assert.equal((await legacy()).status, 429, "the process-wide bound covers module endpoints");
+  } finally { for (const release of others) release(); }
+  const after = await legacy();
+  assert.equal(after.status, 200);
+  await after.arrayBuffer();
 });

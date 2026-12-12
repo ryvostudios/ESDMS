@@ -11,6 +11,7 @@ import * as config from "./leave-config.service.js";
 import * as requests from "./leave-requests.service.js";
 import { buildLeaveReport, LEAVE_REPORTS } from "./leave-reports.service.js";
 import { bodyOf, extractFiles, leaveFiles } from "./leave.upload.js";
+import { exportSlot } from "../../shared/reports/center.service.js";
 
 const reply = (fn, status = 200) => asyncHandler(async (req, res) => {
   res.set("Cache-Control", "no-store");
@@ -87,6 +88,6 @@ approvalRouter.get("/opening-balances/template", requirePermission("leave.openin
 approvalRouter.post("/opening-balances/import", requirePermission("leave.opening_balance.manage"), xlsxUpload,
   reply((req) => config.importOpening(req.user, uploadedWorkbook(req), { apply: req.query.mode === "apply" })));
 approvalRouter.get("/reports", reply((req) => LEAVE_REPORTS.filter((r) => req.user.permissions.has("leave.export") || r.self)));
-approvalRouter.get("/reports/:key", file((req) => buildLeaveReport(req.user, req.params.key, req.query)));
+approvalRouter.get("/reports/:key", exportSlot, file((req) => buildLeaveReport(req.user, req.params.key, req.query)));
 
 export { typeRouter, requestRouter, approvalRouter };

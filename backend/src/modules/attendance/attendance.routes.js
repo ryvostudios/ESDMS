@@ -13,6 +13,7 @@ import { evidenceUpload } from "./attendance-evidence.upload.js";
 import * as insights from "./attendance-insights.service.js";
 import * as settings from "./attendance-config.service.js";
 import { buildReport } from "./attendance-reports.service.js";
+import { exportSlot } from "../../shared/reports/center.service.js";
 
 const router = Router();
 const reply = (fn) => asyncHandler(async (req, res) => {
@@ -83,7 +84,7 @@ router.post("/eligibility/enroll", requirePermission("attendance.eligibility.man
 router.post("/eligibility/end", requirePermission("attendance.eligibility.manage"), reply((req) => settings.endEligibility(req.user, req.body)));
 
 // Excel reports (attendance.export, or an employee's own report).
-router.get("/reports/:key", requirePermission("attendance.export", "attendance.self.view"), asyncHandler(async (req, res) => {
+router.get("/reports/:key", requirePermission("attendance.export", "attendance.self.view"), exportSlot, asyncHandler(async (req, res) => {
   const { buffer, filename } = await buildReport(req.user, req.params.key, req.query);
   res.set({
     "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
