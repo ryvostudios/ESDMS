@@ -88,7 +88,7 @@ No unrelated refactor, service/infrastructure purchase or future module was adde
 | Export memory | Three admitted concurrent workbooks: 633 MB RSS; heap returned near baseline |
 | Backup memory | 40 MiB synthetic objects; about 0.49 s, peak Node RSS around 350 MB |
 | DB compatibility | Clean level 67, source 60→66→67, latest restored readiness/authorized downloads |
-| Secrets/history | Redacted scan: four known synthetic fixtures, no values printed |
+| Secrets/history | Final redacted scan: four synthetic fixtures plus one ordinary-prose false positive; no values printed |
 
 Additional executed commands include targeted `npm test -- test/...`, optional
 `NODE_OPTIONS=--expose-gc PERF_MEMORY=1 ...`,

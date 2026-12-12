@@ -342,3 +342,10 @@ artifacts are in the review directory named in CURRENT_STATUS.md. Chrome used
 separate controlled contexts; ordinary browser profiles, Excel documents and
 unrelated applications were untouched. This does not establish Safari, physical
 mobile, native Excel or actual push delivery.
+
+
+Post-final-documentation redacted history scan returned five findings: the same
+four synthetic fixtures and one generic-key false positive in ordinary provider
+checklist prose (EXTERNAL_VERIFICATION.md, `c73bd0c`:53–54). Inspected without
+printing any secret; no actual credential value is present there, no rule was
+suppressed and no history was rewritten.

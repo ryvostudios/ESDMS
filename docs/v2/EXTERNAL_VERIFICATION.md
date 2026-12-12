@@ -119,3 +119,11 @@ content never appeared in old public copies. If a real secret is found, revoke
 and replace it through the owner, identify the affected commit/path without
 printing its value, and separately approve any history remediation. Do not rewrite
 history or change visibility as part of this local audit.
+
+
+Final post-documentation history scan returned five findings: the four synthetic
+fixture entries above plus `generic-api-key` on this document's ordinary provider
+verification prose (lines 53–54 in commit `c73bd0c`). That prose lists credential
+refresh and temporary-failure checks; it contains no credential value or assignment.
+The fifth finding was independently inspected as a false positive. No history
+rewrite, scan-rule suppression or discovered-secret exposure was performed.

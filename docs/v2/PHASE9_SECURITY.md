@@ -123,3 +123,12 @@ low finding remediated and one residual moderate advisory group (12 affected
 package findings across both audits). No identified unremediated exploitable
 high/critical finding remains in this review. This is bounded review evidence,
 not a guarantee of security or production release approval.
+
+
+Final post-documentation all-history scan: five findings. Four are the known
+synthetic test fixtures; the fifth is `generic-api-key` matching ordinary provider
+verification prose in EXTERNAL_VERIFICATION.md (commit `c73bd0c`, lines 53–54).
+The prose has no secret value or assignment and was inspected as a false positive.
+No scan rule was suppressed and history was preserved. This supersedes the
+pre-documentation count for final handover, without reclassifying test values as
+production credentials.
