@@ -28,10 +28,9 @@ async function startServer() {
 
     process.on("SIGTERM", () => shutdown("SIGTERM"));
     process.on("SIGINT", () => shutdown("SIGINT"));
-  } catch (error) {
-    // Never log error.message here: a pg connection failure's message can
-    // echo back connection details (host, user) from a misconfigured URL.
-    console.error("Failed to connect to PostgreSQL:", error.name || "unknown error");
+  } catch {
+    // No driver fields or attached client objects belong in startup logs.
+    console.error("Failed to connect to PostgreSQL.");
     process.exit(1);
   }
 }

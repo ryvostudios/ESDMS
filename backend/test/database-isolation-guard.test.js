@@ -29,6 +29,7 @@ const URL_LITERALS_REVIEWED = new Map([
   ["test/disposable-db-guard.test.js", "runner refusal cases rejected before any connection"],
   ["test/browser/cms-foundation.test.mjs", "a string the page must NOT display"],
   ["test/backup.test.js", "restore-guard refusal URLs, each rejected before any connection"],
+  ["test/database-pool-recovery.test.js", "synthetic URLs never connected: database.invalid, a mocked port-9 query, and log-redaction strings"],
   ["test/database-isolation-guard.test.js", "this guard's own patterns"],
 ]);
 // Places allowed to create or drop databases, each after identity checks.
