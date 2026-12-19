@@ -158,3 +158,21 @@ test("every DATE column in the schema is served as a calendar date", async () =>
     assert.match(sample.rows[0].value, /^\d{4}-\d{2}-\d{2}$/, `${table}.${column}`);
   }
 });
+
+test("regression: 00:00–05:00 Pakistan time, app and database agree on today even though UTC is still yesterday", async () => {
+  const { currentDateInAppTimezone } = await import("../src/shared/time/app-timezone.js");
+  const cases = [
+    ["2026-12-19T19:00:00Z", "2026-12-20"], // 00:00 PKT
+    ["2026-12-19T21:30:00Z", "2026-12-20"], // 02:30 PKT
+    ["2026-12-19T23:59:59Z", "2026-12-20"], // 04:59:59 PKT
+    ["2026-12-20T00:00:00Z", "2026-12-20"], // 05:00 PKT, UTC has caught up
+    ["2026-12-19T18:59:59Z", "2026-12-19"], // 23:59:59 PKT the day before
+    ["2026-12-31T20:00:00Z", "2027-01-01"], // year boundary, 01:00 PKT
+  ];
+  for (const [instant, expected] of cases) {
+    assert.equal(currentDateInAppTimezone(new Date(instant)), expected, `app date at ${instant}`);
+    // CURRENT_DATE is now() cast in the session TimeZone, which the pool pins to the app timezone.
+    const { rows } = await pool.query("SELECT ($1::timestamptz)::date::text AS d, current_setting('TimeZone') AS tz", [instant]);
+    assert.equal(rows[0].d, expected, `database date at ${instant} (session TimeZone ${rows[0].tz})`);
+  }
+});
