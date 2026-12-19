@@ -16,8 +16,8 @@ import { USER_PROFILE_QUERY } from "../users/user-profile.query.js";
 // relation in the range table at executor start, before a single row is read.
 const SERVING_PROBE_USER_ID = "00000000-0000-0000-0000-000000000000";
 
-export const EXPECTED_MIGRATION = "1787460000000_administration-phase-c";
-export const EXPECTED_MIGRATION_COUNT = 71;
+export const EXPECTED_MIGRATION = "1787461000000_administration-phase-d";
+export const EXPECTED_MIGRATION_COUNT = 72;
 
 // Readiness answers ONE question: can this instance actually serve traffic
 // right now, as the role it is actually connected as.
@@ -171,6 +171,7 @@ const SCHEMA_STATE_SQL = `
       AND (SELECT count(*)=2 FROM permission_bundles WHERE code IN ('ADMIN_ACCESS','ADMIN_CONFIGURATION'))) AS administration_phase_b_present,
     ((SELECT count(*)=8 FROM pg_constraint WHERE contype='f' AND conname LIKE '%\_option\_fk')
       AND to_regclass('public.separation_reasons') IS NOT NULL AND to_regclass('public.contract_types') IS NOT NULL) AS administration_phase_c_present,
+    (SELECT count(*)=1 FROM information_schema.columns WHERE table_schema='public' AND table_name='users' AND column_name='last_sign_in_at') AS administration_phase_d_present,
     to_regclass('public.help_article_versions') IS NOT NULL AS cms_help_present,
     to_regclass('public.module_states') IS NOT NULL AS module_states_present,
     to_regclass('public.it_authority_requests') IS NOT NULL AS it_authority_requests_present,
@@ -260,6 +261,7 @@ const REQUIRED_SCHEMA_OBJECTS = [
   ["administration_phase_a_present", "Administration Phase A (Employee ID, recycle bin, last-CEO invariant)"],
   ["administration_phase_b_present", "Administration Phase B (time-limited delegation, administrative bundles)"],
   ["administration_phase_c_present", "Administration Phase C (option lists, sites, units of measure)"],
+  ["administration_phase_d_present", "Administration Phase D (corrections, account administration)"],
   ["cms_help_present", "CMS help article versions"],
   ["module_states_present", "table module_states"],
   ["it_authority_requests_present", "table it_authority_requests"],

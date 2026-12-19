@@ -17,6 +17,7 @@ export const AREAS = [
   { id: 'help', group: 'Branding & content', label: 'Help Content', permissions: ['cms.content.manage'] },
   { id: 'integrations', group: 'Data & records', label: 'Integrations', permissions: ['cms.integrations.view','cms.integrations.manage'] },
   { id: 'audit', group: 'Overview & system', label: 'Audit Center', permissions: ['cms.audit.view'] },
+  { id: 'security-monitoring', group: 'Overview & system', label: 'Security Monitoring', permissions: ['cms.audit.view'] },
   { id: 'modules', group: 'Overview & system', label: 'Module Management', permissions: ['modules.view', 'modules.manage'] },
   { id: 'system', group: 'Overview & system', label: 'System', permissions: ['cms.system.view'] },
   { id: 'dashboards', group: 'Organization & configuration', label: 'Dashboards', permissions: ['dashboard.configure'] },

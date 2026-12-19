@@ -15,6 +15,7 @@ import { Dialog } from "../../../shared/components/Dialog.jsx";
 import dialogStyles from "../../../shared/components/Dialog.module.css";
 import styles from "./GovernancePage.module.css";
 import * as api from "../api.js";
+import { CreateAccountDialog, EditDetailsDialog } from "./AccountDialogs.jsx";
 
 export function GovernancePage() {
   const { user: actor, hasPermission } = useAuth();
@@ -112,7 +113,7 @@ export function GovernancePage() {
     (selected.role !== "UPPER_MANAGEMENT" || hasPermission("users.manage_um"));
   const canToggleSelected = canTargetSelected && hasPermission(selected.isActive ? "users.deactivate" : "users.activate");
   const canRevokeSelected = canTargetSelected && hasPermission("users.sessions.revoke");
-  const accountPermissions = ["users.email.change", "users.require_password_change", "users.password.reset"];
+  const accountPermissions = ["users.update", "users.email.change", "users.require_password_change", "users.password.reset"];
   const canAccountSelected = (code) => canTargetSelected && hasPermission(code);
   // users.update is independently delegable from permission_overrides.view.
   // Keep role changes usable when the permission overview is unavailable;
@@ -129,6 +130,10 @@ export function GovernancePage() {
   return (
     <div>
       <PageHeader title="User Governance" description="Account authority, roles, and individual permission overrides." />
+      {hasPermission("users.create") && (
+        <p><Button onClick={() => setAccountAction("create")}>Create account</Button></p>
+      )}
+      <CreateAccountDialog open={accountAction === "create"} roleOptions={roleOptions} onClose={() => setAccountAction(null)} onCreated={load} />
       {error && <p role="alert">{error}</p>}
 
       <div className={styles.kpiGrid}>
@@ -375,6 +380,9 @@ export function GovernancePage() {
                           Activate
                         </Button>
                       ))}
+                    {canAccountSelected("users.update") && (
+                      <Button variant="secondary" onClick={() => setAccountAction("details")}>Edit details</Button>
+                    )}
                     {canAccountSelected("users.email.change") && (
                       <Button variant="secondary" onClick={() => setAccountAction("email")}>Change email</Button>
                     )}
@@ -406,6 +414,13 @@ export function GovernancePage() {
                     onConfirm={regenerateTempPassword}
                   />
                   {revokeNotice?.userId === selected.id && <p role="status">{revokeNotice.text}</p>}
+                  <EditDetailsDialog
+                    key={`${selected.id}-${accountAction === "details"}`}
+                    open={accountAction === "details"}
+                    user={selected}
+                    onClose={() => setAccountAction(null)}
+                    onSaved={async () => { setAccountAction(null); await load(); setRevokeNotice({ userId: selected.id, text: "Account details saved." }); }}
+                  />
                   <ChangeEmailDialog
                     open={accountAction === "email"}
                     user={selected}

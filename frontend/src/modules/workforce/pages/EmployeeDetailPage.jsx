@@ -49,6 +49,7 @@ export function EmployeeDetailPage() {
   const [tab, setTab] = useState("Overview");
   const [sites, setSites] = useState([]);
   const [changeIdOpen, setChangeIdOpen] = useState(false);
+  const [correctNameOpen, setCorrectNameOpen] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -99,7 +100,20 @@ export function EmployeeDetailPage() {
               </Button>
             </>
           )}
+          {hasPermission("employees.update") && (
+            <>
+              {" "}
+              <Button variant="secondary" onClick={() => setCorrectNameOpen(true)}>Correct name</Button>
+            </>
+          )}
         </p>
+        <CorrectNameDialog
+          key={`${employee.id}-${correctNameOpen}`}
+          open={correctNameOpen}
+          employee={employee}
+          onClose={() => setCorrectNameOpen(false)}
+          onChanged={load}
+        />
         <ChangeEmployeeIdDialog
           open={changeIdOpen}
           employee={employee}
@@ -751,6 +765,8 @@ function DocumentsTab({ employeeId, hasPermission }) {
   const [openVersionsFor, setOpenVersionsFor] = useState(null);
   const [versions, setVersions] = useState([]);
   const [withdrawTarget, setWithdrawTarget] = useState(null);
+  const [requests, setRequests] = useState([]);
+  const [cancelRequestTarget, setCancelRequestTarget] = useState(null);
 
   // Loaded on demand rather than with the list: most viewers only ever need
   // the current version, and a request per document type on every open would
@@ -770,6 +786,8 @@ function DocumentsTab({ employeeId, hasPermission }) {
     const response = await api.listEmployeeDocuments(employeeId);
     setDocuments(response.data);
     if (hasPermission("employee_documents.manage")) {
+      const requestResponse = await api.listDocumentRequests(employeeId).catch(() => ({ data: [] }));
+      setRequests(requestResponse.data);
       const typeResponse = await api.listDocumentTypesManage(); setTypes(typeResponse.data.filter((type) => type.hr_can_upload ?? type.can_upload)); if (!documentTypeId && typeResponse.data[0]) setDocumentTypeId(typeResponse.data[0].id);
     }
   }, [employeeId, hasPermission, documentTypeId]);
@@ -799,6 +817,26 @@ function DocumentsTab({ employeeId, hasPermission }) {
         onConfirm={async (reason) => { await api.withdrawDocument(employeeId, withdrawTarget.id, { reason }); setWithdrawTarget(null); load(); }}
       />
       {hasPermission("employee_documents.manage") && <form onSubmit={upload}><FormField label="Document type" htmlFor="employeeDocumentType"><Select id="employeeDocumentType" value={documentTypeId} onChange={(e) => setDocumentTypeId(e.target.value)}>{types.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}</Select></FormField><FormField label="File" htmlFor="employeeDocumentFile"><input id="employeeDocumentFile" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files?.[0] || null)} required /></FormField><Button type="submit" disabled={!file}>Upload new version</Button></form>}
+      {requests.length > 0 && (
+        <section>
+          <h3>Pending document requests</h3>
+          {requests.map((request) => (
+            <p key={request.id}>
+              {request.document_type_name ?? "Document"} — requested {request.created_at ? formatDateTime(request.created_at) : ""}{request.note ? ` · ${request.note}` : ""}{" "}
+              <Button variant="secondary" onClick={() => setCancelRequestTarget(request)}>Cancel request</Button>
+            </p>
+          ))}
+          <ConfirmActionDialog
+            open={Boolean(cancelRequestTarget)}
+            onClose={() => setCancelRequestTarget(null)}
+            title="Cancel document request"
+            message="Cancel this request? The employee will no longer be asked to upload this document."
+            confirmLabel="Cancel request"
+            variant="danger"
+            onConfirm={async () => { await api.cancelDocumentRequest(employeeId, cancelRequestTarget.id); setCancelRequestTarget(null); load(); }}
+          />
+        </section>
+      )}
       {documents.map((d) => (
         <p key={d.id}>
           {d.document_type_name} — v{d.version} — {d.verification_status}
@@ -810,7 +848,7 @@ function DocumentsTab({ employeeId, hasPermission }) {
           <Button variant="secondary" onClick={() => toggleVersions(d.document_type_id)}>
             {openVersionsFor === d.document_type_id ? "Hide versions" : "Version history"}
           </Button>
-          {hasPermission("employee_documents.manage") && <Button variant="secondary" onClick={async () => { await api.requestDocument(employeeId, { documentTypeId: d.document_type_id, note: "Replacement requested" }); }}>Request replacement</Button>}
+          {hasPermission("employee_documents.manage") && <Button variant="secondary" onClick={async () => { await api.requestDocument(employeeId, { documentTypeId: d.document_type_id, note: "Replacement requested" }); load(); }}>Request replacement</Button>}
           {hasPermission("employee_documents.verify") && d.verification_status === "UPLOADED" && (
             <>
               {" "}
@@ -1044,6 +1082,43 @@ function ChangeEmployeeIdDialog({ open, employee, onClose, onChanged }) {
         <div className={dialogStyles.actions}>
           <Button variant="secondary" type="button" onClick={close} disabled={submitting}>Cancel</Button>
           <Button type="submit" loading={submitting}>Change Employee ID</Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+// V2.1 Phase D: correct a misspelled legal name (employees.update). Linked
+// records keep their internal identity; the change is recorded in History.
+function CorrectNameDialog({ open, employee, onClose, onChanged }) {
+  const [name, setName] = useState(employee.fullLegalName ?? "");
+  const [error, setError] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+  async function submit(event) {
+    event.preventDefault();
+    if (submitting || !name.trim()) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      await api.correctEmployeeName(employee.id, name.trim());
+      onClose();
+      onChanged();
+    } catch (err) {
+      setError(err.message || "Unable to correct the name.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+  return (
+    <Dialog open={open} onClose={onClose} title="Correct legal name" labelledBy="correct-name-title">
+      <form onSubmit={submit}>
+        <FormField label="Full legal name" htmlFor="correct-legal-name" required>
+          <Input id="correct-legal-name" value={name} maxLength={150} onChange={(e) => setName(e.target.value)} disabled={submitting} />
+        </FormField>
+        {error && <p className={dialogStyles.errorMessage} role="alert">{error}</p>}
+        <div className={dialogStyles.actions}>
+          <Button variant="secondary" type="button" onClick={onClose} disabled={submitting}>Cancel</Button>
+          <Button type="submit" loading={submitting} disabled={!name.trim() || name.trim() === employee.fullLegalName}>Save name</Button>
         </div>
       </form>
     </Dialog>

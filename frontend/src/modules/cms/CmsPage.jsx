@@ -3,6 +3,7 @@ import { NotificationAdminPanel } from './NotificationAdminPanel.jsx';
 import { BackupPanel } from './BackupPanel.jsx';
 import { RecycleBinPanel } from './RecycleBinPanel.jsx';
 import { SitesPanel, OptionListsPanel, UnitsPanel } from './OrganizationAdminPanels.jsx';
+import { SecurityMonitoringPanel } from './SecurityMonitoringPanel.jsx';
 import { CloudStoragePanel } from './CloudStoragePanel.jsx';
 import { ModuleManagementPanel } from './ModuleManagementPanel.jsx';
 import { RolesPanel } from './RolesPanel.jsx';
@@ -62,6 +63,7 @@ export function CmsPage() {
     {area==='sites' && <SitesPanel/>}
     {area==='option-lists' && <OptionListsPanel/>}
     {area==='units' && <UnitsPanel/>}
+    {area==='security-monitoring' && <SecurityMonitoringPanel/>}
     {area==='security' && <RecoveryAdminPanel/>}
     {area==='system' && <ReadOnly path="system" render={data=><section className={styles.panel}><h2>Serving status</h2><p>{data.ready?'Ready':'Not ready — release verification required'}</p><dl className={styles.details}>{Object.entries(data).map(([key,value])=><div key={key}><dt>{key.replace(/([A-Z])/g,' $1')}</dt><dd>{String(value??'Not available')}</dd></div>)}</dl><p>Frontend revision: {import.meta.env.VITE_BUILD_REVISION || 'development'}</p></section>}/>}
   </div>;

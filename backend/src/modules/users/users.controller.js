@@ -1,7 +1,7 @@
 import { asyncHandler } from "../../shared/http/async-handler.js";
 import { ValidationError } from "../../shared/errors/app-error.js";
 import * as service from "./users.service.js";
-import { createUserSchema, changeRoleSchema, permissionOverrideSchema, capabilityBundleCodeSchema, revokeSessionsSchema, bundleAssignmentSchema, accountActionReasonSchema, changeEmailSchema } from "./users.validation.js";
+import { createUserSchema, changeRoleSchema, permissionOverrideSchema, capabilityBundleCodeSchema, revokeSessionsSchema, bundleAssignmentSchema, accountActionReasonSchema, changeEmailSchema, accountDetailsSchema } from "./users.validation.js";
 
 function parseBody(schema, body) {
   const parsed = schema.safeParse(body);
@@ -57,6 +57,13 @@ export const changeRole = asyncHandler(async (req, res) => {
 export const activate = asyncHandler(async (req, res) => {
   const result = await service.activateUser(req.user, req.params.id);
   res.status(200).json({ success: true, data: result });
+});
+
+export const changeDetails = asyncHandler(async (req, res) => {
+  res.status(200).json({ success: true, data: await service.changeUserDetails(req.user, req.params.id, parseBody(accountDetailsSchema, req.body)) });
+});
+export const assignmentOptions = asyncHandler(async (req, res) => {
+  res.status(200).json({ success: true, data: await service.assignmentOptions(req.user) });
 });
 
 export const changeEmail = asyncHandler(async (req, res) => {

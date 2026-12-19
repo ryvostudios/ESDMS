@@ -12,11 +12,13 @@ router.param("id", validateUuidParam("id"));
 
 router.get("/", requirePermission("users.view"), controller.list);
 router.post("/", requirePermission("users.create"), controller.create);
+router.get("/assignment-options", requirePermission("users.create", "users.update"), controller.assignmentOptions);
 router.get("/:id", requirePermission("users.view"), controller.getOne);
 router.patch("/:id/role", requirePermission("users.update"), controller.changeRole);
 router.post("/:id/activate", requirePermission("users.activate"), controller.activate);
 router.post("/:id/deactivate", requirePermission("users.deactivate"), controller.deactivate);
 router.post("/:id/sessions/revoke", requirePermission("users.sessions.revoke"), requireStepUp(), controller.revokeSessions);
+router.patch("/:id/details", requirePermission("users.update"), requireStepUp(), controller.changeDetails);
 router.post("/:id/email", requirePermission("users.email.change"), requireStepUp(), controller.changeEmail);
 router.post("/:id/require-password-change", requirePermission("users.require_password_change"), requireStepUp(), controller.requirePasswordChange);
 router.post("/:id/password/reset", requirePermission("users.password.reset"), requireStepUp(), controller.resetPassword);

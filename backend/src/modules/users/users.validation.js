@@ -34,6 +34,13 @@ export const permissionOverrideSchema = z.object({
 
 export const bundleAssignmentSchema = z.object(delegationWindow);
 
+export const accountDetailsSchema = z.object({
+  fullName: z.string().trim().min(2).max(150).optional(),
+  departmentId: z.string().uuid().nullable().optional(),
+  siteId: z.string().uuid().optional(),
+  reason: z.string().trim().min(5).max(500),
+}).strict().refine((v) => v.fullName !== undefined || v.departmentId !== undefined || v.siteId !== undefined, { message: "Nothing to change." });
+
 export const accountActionReasonSchema = z.object({ reason: z.string().trim().min(5).max(500) });
 export const changeEmailSchema = z.object({
   email: z.string().trim().toLowerCase().email().max(255),

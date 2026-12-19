@@ -20,6 +20,7 @@ import { validateUuidParam } from '../../shared/http/validate-uuid-param.js';
 import { saveDocumentTemplate, templateSettings } from './document-templates.service.js';
 import { previewDocumentTemplate } from './document-template-preview.js';
 import { organizationAdminRouter } from './organization-admin.js';
+import { securityOverview } from './security-monitoring.js';
 const router = Router();
 const reply = fn => asyncHandler(async(req,res)=>{res.set('Cache-Control','no-store');res.json({success:true,data:await fn(req)});});
 // Only explicitly public plain-text content is returned, never configuration credentials.
@@ -81,6 +82,7 @@ router.delete('/branding/logo',requirePermission('cms.branding.manage'),reply(re
 router.put('/branding/app-icon',requirePermission('cms.branding.manage'),logoUpload,reply(async req=>service.replaceAppIcon(req.user,req.body,await extractAppIcon(req))));
 router.delete('/branding/app-icon',requirePermission('cms.branding.manage'),reply(req=>service.resetAppIcon(req.user,req.body)));
 router.get('/integrations',requirePermission('cms.integrations.view','cms.integrations.manage'),reply(()=>service.integrations()));
+router.get('/security-monitoring',requirePermission('cms.audit.view'),reply(req=>securityOverview(req.user)));
 router.get('/audit',requirePermission('cms.audit.view'),reply(req=>service.audit(req.user,service.parse(auditQuerySchema,req.query))));
 router.get('/system',requirePermission('cms.system.view'),reply(()=>service.systemInfo()));
 router.get('/overview',requirePermission('cms.system.view'),reply(req=>overview(req.user)));

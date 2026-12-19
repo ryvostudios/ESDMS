@@ -49,9 +49,22 @@ export async function retry(actor, id) {
   if (!row) throw new NotFoundError("Delivery not found.");
   if (row.status === "UNCERTAIN") throw new ConflictError("This delivery may already have been received, so it can't be resent automatically.");
   if (row.status !== "FAILED" || row.channel === "IN_APP") throw new ConflictError("Only a failed external or background delivery can be retried.");
-  await pool.query("UPDATE notification_outbox SET status = 'PENDING', attempts = 0, last_error = NULL, locked_at = NULL WHERE id = $1 AND status = 'FAILED'", [id]);
+  const updated = await pool.query("UPDATE notification_outbox SET status = 'PENDING', attempts = 0, last_error = NULL, locked_at = NULL WHERE id = $1 AND status = 'FAILED'", [id]);
+  if (!updated.rowCount) throw new ConflictError("This delivery was already retried or changed. Refresh the list.");
   await recordGovernanceAudit(pool, { actorUserId: actor.id, action: "NOTIFICATION_RETRIED", metadata: { outboxId: id, channel: row.channel, eventType: row.event_type } });
   return { retried: true };
+}
+
+// V2.1 Phase D: give up on a failed or uncertain delivery. VOID is final: the
+// dispatcher never picks it up again, so it can never be sent twice.
+export async function voidDelivery(actor, id, reason) {
+  const { rows: [row] } = await pool.query(
+    "UPDATE notification_outbox SET status = 'VOID', locked_at = NULL WHERE id = $1 AND status IN ('FAILED','UNCERTAIN') RETURNING id, channel, event_type",
+    [id],
+  );
+  if (!row) throw new ConflictError("Only a failed or uncertain delivery can be voided.");
+  await recordGovernanceAudit(pool, { actorUserId: actor.id, action: "NOTIFICATION_VOIDED", metadata: { outboxId: id, channel: row.channel, eventType: row.event_type, reason } });
+  return { voided: true };
 }
 
 export async function jobRuns() {

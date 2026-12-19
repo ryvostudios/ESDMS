@@ -1,3 +1,4 @@
+import pool from "../../config/database.js";
 import argon2 from "argon2";
 import { hasCompanyWideAdministration } from "../../shared/authorization/platform-authority.js";
 import crypto from "node:crypto";
@@ -280,6 +281,41 @@ export const changeUserEmail = (actor, targetUserId, { email, reason }) =>
     if (error?.code === "23505") throw new ConflictError("This email address is already in use.");
     throw error;
   });
+
+// V2.1 Phase D: correct an account's name, department or site. A site move
+// is company-wide authority, and an account linked to an employee follows
+// that employee's assignment instead (Workforce transfer).
+export const changeUserDetails = (actor, targetUserId, input) =>
+  governAccount(actor, targetUserId, "USER_DETAILS_CHANGED", async (client, locked) => {
+    const current = (await client.query(
+      "SELECT u.full_name, u.site_id, u.department_id, EXISTS (SELECT 1 FROM employees e WHERE e.user_id = u.id) AS linked FROM users u WHERE u.id = $1",
+      [targetUserId])).rows[0];
+    const siteId = input.siteId ?? current.site_id;
+    if (siteId !== current.site_id) {
+      if (!hasCompanyWideAdministration(actor)) throw new ForbiddenError("Moving an account to another site requires company-wide administration.");
+      if (current.linked) throw new ValidationError("This account follows its employee record; transfer the employee instead.");
+      const site = await client.query("SELECT 1 FROM sites WHERE id = $1 AND is_active", [siteId]);
+      if (!site.rowCount) throw new ValidationError("Choose an active site.");
+    }
+    const departmentId = input.departmentId !== undefined ? input.departmentId : (siteId === current.site_id ? current.department_id : null);
+    await assertDepartmentUsable(departmentId, siteId);
+    const next = { fullName: input.fullName ?? current.full_name, siteId, departmentId };
+    await client.query("UPDATE users SET full_name = $2, site_id = $3, department_id = $4, updated_at = CURRENT_TIMESTAMP WHERE id = $1",
+      [targetUserId, next.fullName, next.siteId, next.departmentId]);
+    await recordGovernanceAudit(client, {
+      actorUserId: actor.id, targetUserId, action: "USER_DETAILS_CHANGED",
+      metadata: { reason: input.reason, previous: { fullName: current.full_name, siteId: current.site_id, departmentId: current.department_id }, next },
+    });
+    return { id: targetUserId, ...next };
+  });
+
+// Sites and departments the actor may put an account in.
+export async function assignmentOptions(actor) {
+  const scope = hasCompanyWideAdministration(actor) ? null : actor.siteId;
+  const sites = await pool.query("SELECT id, code, name FROM sites WHERE is_active AND ($1::uuid IS NULL OR id = $1) ORDER BY name", [scope]);
+  const departments = await pool.query("SELECT id, name, site_id FROM departments WHERE is_active AND ($1::uuid IS NULL OR site_id = $1) ORDER BY name", [scope]);
+  return { sites: sites.rows, departments: departments.rows };
+}
 
 export const requirePasswordChange = (actor, targetUserId, { reason }) =>
   governAccount(actor, targetUserId, "PASSWORD_CHANGE_REQUIRED", async (client) => {

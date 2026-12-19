@@ -7,7 +7,7 @@ import { LoadingState } from "../../../shared/components/StatePanel.jsx";
 import { RecordErrorState } from "../../../shared/components/RecordErrorState.jsx";
 import { ConfirmActionDialog } from "../../../shared/components/ConfirmActionDialog.jsx";
 import { Dialog } from "../../../shared/components/Dialog.jsx";
-import { FormField, Select, Textarea } from "../../../shared/components/FormField.jsx";
+import { FormField, Input, Select, Textarea } from "../../../shared/components/FormField.jsx";
 import dialogStyles from "../../../shared/components/Dialog.module.css";
 import { formatDateTime } from "../../../shared/utilities/datetime.js";
 import { downloadBlob } from "../../../shared/utilities/download.js";
@@ -51,7 +51,7 @@ export function IpoDetailPage() {
   if (status === "loading") return <LoadingState message="Loading IPO…" />;
   if (status === "error") return <RecordErrorState error={error} onRetry={reload} fallback="Unable to load this IPO." />;
 
-  const { ipo, lines, auditLog, deliveryChallans, receipts, includesCommercialData } = result;
+  const { ipo, lines, auditLog, deliveryChallans, receipts, includesCommercialData, purchaseEvents = [] } = result;
   const canPurchase = hasPermission("procurement.purchase");
   const canManageChallans = hasPermission("dc.manage");
   const canCancel = hasPermission("ipo.cancel");
@@ -217,6 +217,21 @@ export function IpoDetailPage() {
             }}
           />
         </section>
+      )}
+
+      {includesCommercialData && purchaseEvents.length > 0 && (
+        <PurchaseHistory
+          events={purchaseEvents}
+          lines={lines}
+          canReverse={canPurchase && !isClosed && !purchasingClosed}
+          onReverse={async (event, quantity, reason) => {
+            await recordPurchase(id, {
+              operationId: crypto.randomUUID(),
+              lines: [{ ipoLineId: event.ipo_line_id, quantity: (-Math.abs(Number(quantity))).toFixed(2), reversesPurchaseEventId: event.id, reason }],
+            });
+            await reload();
+          }}
+        />
       )}
 
       <section className={styles.section}>
@@ -427,5 +442,59 @@ function CancelIpoDialog({ onClose, onConfirm }) {
         </Button>
       </div>
     </Dialog>
+  );
+}
+
+// V2.1 Phase D: purchase history with reversal. A reversal withdraws part or
+// all of one earlier purchase at that purchase's own price (the server reads
+// the price; the client never supplies it) and requires a reason.
+export function PurchaseHistory({ events, lines, canReverse, onReverse }) {
+  const [target, setTarget] = useState(null);
+  const [quantity, setQuantity] = useState("");
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const itemOf = (lineId) => lines.find((line) => line.id === lineId)?.item_name_snapshot ?? lines.find((line) => line.id === lineId)?.item_name ?? "Line";
+  function open(event) { setTarget(event); setQuantity(String(event.remaining_quantity)); setReason(""); setError(null); }
+  async function submit(e) {
+    e.preventDefault();
+    const q = Number(quantity);
+    if (!(q > 0) || q > Number(target.remaining_quantity)) { setError(`Enter a quantity between 0.01 and ${target.remaining_quantity}.`); return; }
+    if (!reason.trim()) { setError("A reason is required."); return; }
+    setBusy(true);
+    try { await onReverse(target, q, reason.trim()); setTarget(null); } catch (err) { setError(err.message || "Unable to record the reversal."); } finally { setBusy(false); }
+  }
+  return (
+    <section className={styles.section}>
+      <h2>Purchase history</h2>
+      <ul>
+        {events.map((event) => (
+          <li key={event.id}>
+            {itemOf(event.ipo_line_id)}: {Number(event.quantity) > 0 ? "bought" : "reversed"} {Math.abs(Number(event.quantity))} at {event.actual_unit_price}
+            {" "}by {event.purchased_by_name} · {formatDateTime(event.purchased_at)}
+            {event.procurement_note ? ` · ${event.procurement_note}` : ""}
+            {canReverse && Number(event.quantity) > 0 && Number(event.remaining_quantity) > 0 && (
+              <>{" "}<Button variant="secondary" onClick={() => open(event)}>Reverse</Button></>
+            )}
+          </li>
+        ))}
+      </ul>
+      <Dialog open={Boolean(target)} onClose={() => setTarget(null)} title="Reverse purchase" labelledBy="reverse-purchase-title">
+        {target && (
+          <form onSubmit={submit}>
+            <p>Undo part or all of this purchase of {itemOf(target.ipo_line_id)} at its original price. Up to {target.remaining_quantity} can still be reversed.</p>
+            <FormField label="Quantity to reverse" htmlFor="reverse-quantity" required>
+              <Input id="reverse-quantity" type="number" step="0.01" min="0.01" max={target.remaining_quantity} value={quantity} onChange={(e) => setQuantity(e.target.value)} />
+            </FormField>
+            <FormField label="Reason" htmlFor="reverse-reason" required>
+              <Textarea id="reverse-reason" rows={2} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
+            </FormField>
+            {error && <p role="alert">{error}</p>}
+            <Button variant="secondary" type="button" onClick={() => setTarget(null)} disabled={busy}>Cancel</Button>{" "}
+            <Button variant="danger" type="submit" loading={busy}>Record reversal</Button>
+          </form>
+        )}
+      </Dialog>
+    </section>
   );
 }

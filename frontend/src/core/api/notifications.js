@@ -21,6 +21,7 @@ export const notificationsApi = {
     catalog: () => apiClient.get("/notifications/admin/catalog"),
     failures: () => apiClient.get("/notifications/admin/failures"),
     retry: (id) => apiClient.post(`/notifications/admin/failures/${id}/retry`),
+    voidDelivery: (id, reason) => apiClient.post(`/notifications/admin/failures/${id}/void`, { reason }),
     defaults: () => apiClient.get("/notifications/admin/defaults"),
     saveDefaults: (items) => apiClient.put("/notifications/admin/defaults", { items }),
     jobs: () => apiClient.get("/notifications/admin/jobs"),

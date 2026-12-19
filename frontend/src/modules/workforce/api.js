@@ -172,3 +172,10 @@ export const transitionContract = (id, contractId, body) =>
 export const deleteDepartment = (id) => apiClient.del(`/departments/${id}`);
 export const deletePosition = (id) => apiClient.del(`/positions/${id}`);
 export const deleteEmploymentType = (id) => apiClient.del(`/employment-types/${id}`);
+// V2.1 Phase D account administration.
+export const createUser = (body) => apiClient.post("/users", body);
+export const changeUserDetails = (id, body) => apiClient.patch(`/users/${id}/details`, body);
+export const userAssignmentOptions = () => apiClient.get("/users/assignment-options");
+export const listDocumentRequests = (id) => apiClient.get(`/employees/${id}/documents/requests`);
+export const cancelDocumentRequest = (id, requestId) => apiClient.del(`/employees/${id}/documents/requests/${requestId}`);
+export const correctEmployeeName = (id, fullLegalName) => apiClient.patch(`/employees/${id}`, { fullLegalName });

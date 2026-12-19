@@ -75,6 +75,8 @@ export async function completeMfaLogin(challenge, code) {
 }
 
 function issueSession(profile, rememberMe) {
+  // V2.1: dormant-account monitoring. Best effort; never blocks a sign-in.
+  pool.query("UPDATE users SET last_sign_in_at = now() WHERE id = $1", [profile.id]).catch(() => {});
   const token = jwt.sign(
     {
       sub: profile.id,
