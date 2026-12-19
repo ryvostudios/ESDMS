@@ -27,7 +27,7 @@ const CURRENT_ASSIGNMENT_LATERAL = `
 `;
 
 const EMPLOYEE_LIST_COLUMNS = `
-  e.id, e.employee_code, e.full_legal_name, e.primary_site_id, e.status, e.joining_date, e.user_id,
+  e.id, e.employee_code, e.revision, e.full_legal_name, e.primary_site_id, e.status, e.joining_date, e.user_id,
   cur.department_id, cur.position_id, cur.employment_type_id, cur.reporting_manager_employee_id,
   cur.rotation_policy_id,
   d.name AS department_name, p.name AS position_name, et.name AS employment_type_name
@@ -123,9 +123,23 @@ export async function findEmployeeByUserId(userId) {
   return result.rows[0] || null;
 }
 
-export async function employeeCodeExists(code) {
-  const result = await pool.query("SELECT 1 FROM employees WHERE employee_code = $1", [code]);
+// Employee IDs are unique ignoring letter case (index employees_employee_code_ci_uniq).
+export async function employeeCodeExists(code, { excludeEmployeeId = null, client = pool } = {}) {
+  const result = await client.query(
+    "SELECT 1 FROM employees WHERE lower(employee_code) = lower($1) AND ($2::uuid IS NULL OR id <> $2)",
+    [code, excludeEmployeeId],
+  );
   return result.rowCount > 0;
+}
+
+export async function changeEmployeeCode(client, employeeId, newCode, expectedRevision) {
+  const result = await client.query(
+    `UPDATE employees SET employee_code = $2, revision = revision + 1, updated_at = now()
+      WHERE id = $1 AND revision = $3
+      RETURNING id, employee_code, revision`,
+    [employeeId, newCode, expectedRevision],
+  );
+  return result.rows[0] || null;
 }
 
 // Duplicate-warning support: exact CNIC match (via personal_details, which
@@ -172,7 +186,7 @@ export async function insertEmployee(client, { employeeCode, fullLegalName, prim
 // not a value read before the transaction began (ESDMS-004/033/006).
 export async function lockEmployeeById(client, id) {
   const result = await client.query(
-    `SELECT id, employee_code, full_legal_name, primary_site_id, status, user_id
+    `SELECT id, employee_code, revision, full_legal_name, primary_site_id, status, user_id
      FROM employees WHERE id = $1 FOR UPDATE`,
     [id],
   );

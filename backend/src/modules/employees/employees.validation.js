@@ -30,7 +30,15 @@ export const createEmployeeSchema = z.object({
 
 export const updateEmployeeSchema = z.object({
   fullLegalName: z.string().trim().min(1).max(150).optional(),
-  employeeCode: EMPLOYEE_CODE.optional(),
+  // V2.1: Employee IDs change only through the audited Change Employee ID
+  // operation (reason, revision check, step-up), never as a profile edit.
+  employeeCode: z.any().refine((value) => value === undefined, "Use Change Employee ID to change an Employee ID.").optional(),
+});
+
+export const changeEmployeeIdSchema = z.object({
+  newEmployeeId: EMPLOYEE_CODE,
+  reason: z.string().trim().min(5).max(500),
+  revision: z.number().int().positive(),
 });
 
 const PERMANENT_OFFBOARDING_STATUSES = ["RESIGNED", "TERMINATED"];

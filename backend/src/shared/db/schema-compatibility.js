@@ -16,8 +16,8 @@ import { USER_PROFILE_QUERY } from "../users/user-profile.query.js";
 // relation in the range table at executor start, before a single row is read.
 const SERVING_PROBE_USER_ID = "00000000-0000-0000-0000-000000000000";
 
-export const EXPECTED_MIGRATION = "1787457000000_create-idempotency";
-export const EXPECTED_MIGRATION_COUNT = 68;
+export const EXPECTED_MIGRATION = "1787458000000_administration-phase-a";
+export const EXPECTED_MIGRATION_COUNT = 69;
 
 // Readiness answers ONE question: can this instance actually serve traffic
 // right now, as the role it is actually connected as.
@@ -160,6 +160,12 @@ const SCHEMA_STATE_SQL = `
     EXISTS (SELECT 1 FROM cms_settings WHERE key='document.templates' AND category='branding') AS cms_document_templates_present,
     (SELECT count(*)=2 FROM information_schema.columns WHERE table_schema='public' AND table_name='rotation_policies' AND column_name IN ('approaching_percent','settings_revision')) AS rotation_settings_present,
     (SELECT count(*)=2 FROM pg_indexes WHERE schemaname='public' AND indexname IN ('gate_passes_client_request_uniq','material_demands_client_request_uniq')) AS create_idempotency_present,
+    (to_regclass('public.recycle_bin_items') IS NOT NULL AND to_regclass('public.platform_invariants') IS NOT NULL
+      AND to_regclass('public.employees_employee_code_ci_uniq') IS NOT NULL
+      AND EXISTS (SELECT 1 FROM pg_trigger WHERE tgname='users_track_active_ceo' AND tgrelid='public.users'::regclass)
+      AND (SELECT count(*)=4 FROM information_schema.columns WHERE table_schema='public'
+           AND ((table_name='employee_documents' AND column_name IN ('withdrawn_at','withdrawn_by_user_id','withdrawal_reason'))
+             OR (table_name='employees' AND column_name='revision')))) AS administration_phase_a_present,
     to_regclass('public.help_article_versions') IS NOT NULL AS cms_help_present,
     to_regclass('public.module_states') IS NOT NULL AS module_states_present,
     to_regclass('public.it_authority_requests') IS NOT NULL AS it_authority_requests_present,
@@ -246,6 +252,7 @@ const REQUIRED_SCHEMA_OBJECTS = [
   ["cms_document_templates_present", "CMS official document templates"],
   ["rotation_settings_present", "Rotation approaching-eligibility settings"],
   ["create_idempotency_present", "Create idempotency keys"],
+  ["administration_phase_a_present", "Administration Phase A (Employee ID, recycle bin, last-CEO invariant)"],
   ["cms_help_present", "CMS help article versions"],
   ["module_states_present", "table module_states"],
   ["it_authority_requests_present", "table it_authority_requests"],

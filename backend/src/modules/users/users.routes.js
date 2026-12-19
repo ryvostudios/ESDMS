@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { authenticate } from "../../middleware/authenticate.js";
 import { requirePermission } from "../../shared/authorization/require-permission.js";
+import { requireStepUp } from "../../shared/authorization/require-step-up.js";
 import { validateUuidParam } from "../../shared/http/validate-uuid-param.js";
 import * as controller from "./users.controller.js";
 
@@ -15,6 +16,7 @@ router.get("/:id", requirePermission("users.view"), controller.getOne);
 router.patch("/:id/role", requirePermission("users.update"), controller.changeRole);
 router.post("/:id/activate", requirePermission("users.activate"), controller.activate);
 router.post("/:id/deactivate", requirePermission("users.deactivate"), controller.deactivate);
+router.post("/:id/sessions/revoke", requirePermission("users.sessions.revoke"), requireStepUp(), controller.revokeSessions);
 
 router.get("/:id/permissions", requirePermission("permission_overrides.view"), controller.getPermissions);
 router.put("/:id/permissions/:code", requirePermission("permission_overrides.manage"), controller.setPermission);

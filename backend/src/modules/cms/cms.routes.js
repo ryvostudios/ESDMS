@@ -67,7 +67,7 @@ router.get('/navigation', requirePasswordChanged, reply(getNavigation));
 router.get('/navigation/editor', requirePasswordChanged, requirePermission('cms.content.manage'), reply(getNavigationEditor));
 router.put('/navigation/editor', requirePasswordChanged, requirePermission('cms.content.manage'), requireStepUp(), reply(req=>saveNavigation(req.user,req.body)));
 router.use('/cloud-storage',cloudStorageRoutes);
-router.get('/',requirePermission(...AREAS.flatMap(a=>a.permissions)),reply(req=>AREAS.filter(a=>a.permissions.some(p=>req.user.permissions.has(p))).map(({id,label})=>({id,label}))));
+router.get('/',requirePermission(...AREAS.flatMap(a=>a.permissions)),reply(req=>AREAS.filter(a=>a.permissions.some(p=>req.user.permissions.has(p))).map(({id,label,group})=>({id,label,group}))));
 router.get('/sites',requirePermission('departments.manage','positions.manage'),reply(req=>repo.sites(employeeSiteFilter(req.user))));
 router.get('/permissions',requirePermission('cms.permissions.view','cms.permissions.manage'),reply(()=>repo.permissions()));
 router.patch('/permissions/:code',requirePermission('cms.permissions.manage'),reply(req=>service.updatePermission(req.user,req.params.code,service.parse(metadataSchema,req.body))));

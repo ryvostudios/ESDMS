@@ -4,7 +4,7 @@ import { Button } from "./Button.jsx";
 import { FormField, Textarea } from "./FormField.jsx";
 import styles from "./Dialog.module.css";
 
-export function ReasonActionDialog({ open, onClose, title, message, confirmLabel, onConfirm }) {
+export function ReasonActionDialog({ open, onClose, title, message, confirmLabel, onConfirm, minLength = 1 }) {
   const [reason, setReason] = useState("");
   const [fieldError, setFieldError] = useState(null);
   const [submitError, setSubmitError] = useState(null);
@@ -22,6 +22,10 @@ export function ReasonActionDialog({ open, onClose, title, message, confirmLabel
 
     if (!reason.trim()) {
       setFieldError("A reason is required.");
+      return;
+    }
+    if (reason.trim().length < minLength) {
+      setFieldError(`Please give at least ${minLength} characters.`);
       return;
     }
 

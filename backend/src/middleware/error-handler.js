@@ -25,6 +25,13 @@ export function notFoundHandler(req, res) {
 // Must be registered last, with 4 args, for Express to treat it as an
 // error handler.
 export function errorHandler(error, req, res, next) {
+  // Database invariant (migration 1787458000000): one place for every caller.
+  if (error?.code === "23514" && error?.constraint === "platform_invariants_last_active_ceo") {
+    return res.status(409).json({
+      success: false,
+      error: { code: "CONFLICT", message: "D-set must always keep at least one active CEO account." },
+    });
+  }
   if (error instanceof AppError) {
     if (error.statusCode >= 500 && !error.expected) {
       const requestId = logServerError(error, req);

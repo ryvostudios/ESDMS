@@ -5,6 +5,7 @@ import { Button } from "../../../shared/components/Button.jsx";
 import { FormField, Input, Select } from "../../../shared/components/FormField.jsx";
 import { ErrorState, LoadingState } from "../../../shared/components/StatePanel.jsx";
 import { ConfirmActionDialog } from "../../../shared/components/ConfirmActionDialog.jsx";
+import { ReasonActionDialog } from "../../../shared/components/ReasonActionDialog.jsx";
 import { StatusBadge } from "../../../shared/components/StatusBadge.jsx";
 import { KpiCard } from "../../../shared/components/KpiCard.jsx";
 import { UsersIcon } from "../../../shared/icons.jsx";
@@ -24,6 +25,8 @@ export function GovernancePage() {
   const [regenOpen, setRegenOpen] = useState(false);
   const [tempPassword, setTempPassword] = useState(null);
   const [deactivateOpen, setDeactivateOpen] = useState(false);
+  const [revokeOpen, setRevokeOpen] = useState(false);
+  const [revokeNotice, setRevokeNotice] = useState(null);
   const [pendingBundleAction, setPendingBundleAction] = useState(null);
 
   const load = () =>
@@ -98,9 +101,11 @@ export function GovernancePage() {
     selected &&
     overview?.canManage !== false &&
     selected.role !== "CEO" &&
+    selected.role !== "ARCHIVE_SERVICE" &&
     selected.id !== actor.id &&
     (selected.role !== "UPPER_MANAGEMENT" || hasPermission("users.manage_um"));
   const canToggleSelected = canTargetSelected && hasPermission(selected.isActive ? "users.deactivate" : "users.activate");
+  const canRevokeSelected = canTargetSelected && hasPermission("users.sessions.revoke");
   // users.update is independently delegable from permission_overrides.view.
   // Keep role changes usable when the permission overview is unavailable;
   // the API enforces the delegation ceiling for every submitted role.
@@ -328,7 +333,7 @@ export function GovernancePage() {
                 onConfirm={applyBundleAction}
               />
 
-              {(canToggleSelected || (canTargetSelected && hasPermission("users.regenerate_temp_password"))) && (
+              {(canToggleSelected || canRevokeSelected || (canTargetSelected && hasPermission("users.regenerate_temp_password"))) && (
                 <div className={styles.actionGroup}>
                   <h3 className={styles.actionGroupTitle}>Credential &amp; security-sensitive</h3>
 
@@ -356,6 +361,11 @@ export function GovernancePage() {
                           Activate
                         </Button>
                       ))}
+                    {canRevokeSelected && (
+                      <Button variant="danger" onClick={() => setRevokeOpen(true)}>
+                        Sign out everywhere
+                      </Button>
+                    )}
                     {canTargetSelected && hasPermission("users.regenerate_temp_password") && (
                       <Button variant="danger" onClick={() => setRegenOpen(true)}>
                         Regenerate temporary password
@@ -371,6 +381,20 @@ export function GovernancePage() {
                     confirmLabel="Generate"
                     variant="danger"
                     onConfirm={regenerateTempPassword}
+                  />
+                  {revokeNotice?.userId === selected.id && <p role="status">{revokeNotice.text}</p>}
+                  <ReasonActionDialog
+                    open={revokeOpen}
+                    onClose={() => setRevokeOpen(false)}
+                    title="Sign out everywhere"
+                    message={`End every current sign-in of ${selected.fullName} on all devices now. Their account stays active and they can sign in again with their password.`}
+                    confirmLabel="Sign out everywhere"
+                    minLength={5}
+                    onConfirm={async (reason) => {
+                      await api.revokeUserSessions(selected.id, reason);
+                      setRevokeOpen(false);
+                      setRevokeNotice({ userId: selected.id, text: `${selected.fullName} has been signed out of every device.` });
+                    }}
                   />
                   <ConfirmActionDialog
                     open={deactivateOpen}

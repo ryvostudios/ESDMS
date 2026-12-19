@@ -81,6 +81,11 @@ export const getContractBlob = (id, contractId) => apiClient.getBlob(`/employees
 export const listEmployeeDocuments = (id) => apiClient.get(`/employees/${id}/documents`);
 export const uploadEmployeeDocument = (id, formData) => apiClient.post(`/employees/${id}/documents`, formData, { isForm: true });
 export const verifyDocument = (id, documentId, body) => apiClient.post(`/employees/${id}/documents/${documentId}/verify`, body);
+export const withdrawDocument = (id, documentId, body) => apiClient.post(`/employees/${id}/documents/${documentId}/withdraw`, body);
+export const listRecycleBin = () => apiClient.get("/recycle-bin");
+export const restoreRecycleBinItem = (itemId) => apiClient.post(`/recycle-bin/${itemId}/restore`, {});
+export const changeEmployeeId = (id, body) => apiClient.post(`/employees/${id}/employee-id`, body);
+export const deleteContractDraft = (id, contractId) => apiClient.del(`/employees/${id}/contracts/${contractId}`);
 export const requestDocument = (id, body) => apiClient.post(`/employees/${id}/documents/requests`, body);
 export const getDocumentBlob = (id, documentId) => apiClient.getBlob(`/employees/${id}/documents/${documentId}/download`);
 
@@ -133,6 +138,7 @@ export const removeUserBundle = (id, code) => apiClient.del(`/users/${id}/bundle
 export const changeUserRole = (id, role) => apiClient.patch(`/users/${id}/role`, { role });
 export const activateUser = (id) => apiClient.post(`/users/${id}/activate`, {});
 export const deactivateUser = (id) => apiClient.post(`/users/${id}/deactivate`, {});
+export const revokeUserSessions = (id, reason) => apiClient.post(`/users/${id}/sessions/revoke`, { reason });
 export const regenerateTempPassword = (id) => apiClient.post(`/users/${id}/regenerate-temp-password`, {});
 
 // Business history: an append-only record of what happened to an Employee.

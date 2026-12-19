@@ -1,4 +1,7 @@
+import pool from "../../config/database.js";
 import { withTransaction } from "../../shared/db/with-transaction.js";
+import { recordGovernanceAudit } from "../../shared/audit/governance-audit.repository.js";
+import { assertEmployeeManageable, employeeSiteFilter } from "../workforce/workforce.authorization.js";
 import { storageService } from "../../shared/storage/storage-service.js";
 import { ValidationError, ForbiddenError, NotFoundError, ConflictError, ServiceUnavailableError } from "../../shared/errors/app-error.js";
 import { getEmployee } from "../employees/employees.service.js";
@@ -107,9 +110,16 @@ export async function uploadDocument(actor, employeeId, documentTypeId, file, { 
   }
 }
 
-export async function downloadDocument(actor, documentId) {
+// Withdrawn versions (recycle bin) are invisible to every ordinary read,
+// download and verification path; only restore brings them back.
+async function findActiveDocument(documentId) {
   const document = await findDocumentById(documentId);
-  if (!document) throw new NotFoundError("Document not found.");
+  if (!document || document.withdrawn_at) throw new NotFoundError("Document not found.");
+  return document;
+}
+
+export async function downloadDocument(actor, documentId) {
+  const document = await findActiveDocument(documentId);
 
   const employee = await getEmployee(actor, document.employee_id);
   const self = isSelfActor(actor, employee.id);
@@ -126,8 +136,7 @@ export async function downloadDocument(actor, documentId) {
 }
 
 export async function verifyDocument(actor, documentId, { status, remark }) {
-  const document = await findDocumentById(documentId);
-  if (!document) throw new NotFoundError("Document not found.");
+  const document = await findActiveDocument(documentId);
   const employee = await getEmployee(actor, document.employee_id);
 
   return withTransaction(async (client) => {
@@ -200,4 +209,91 @@ export async function listExpiringDocuments(actor, withinDays = 30) {
   const scope = actor.role === "CEO" || actor.permissions.has("workforce.all_sites") ? null : actor.siteId;
   const rows = await repoListExpiring(scope, withinDays);
   return rows.filter((row) => actor.role === "CEO" || row.hr_can_view).map(documentMetadata);
+}
+
+// --- V2.1 Phase A: withdrawal and the recycle bin ------------------------------
+// HR-confidential document types (hr_can_view = false) stay CEO-only here,
+// matching the reports and bulk-export rule.
+function canAdministerDocumentType(actor, hrCanView) {
+  return hrCanView || actor.role === "CEO";
+}
+
+export async function withdrawDocument(actor, documentId, { reason }) {
+  const document = await findActiveDocument(documentId);
+  const employee = await getEmployee(actor, document.employee_id);
+  assertEmployeeManageable(actor, employee, "employee_documents.withdraw");
+  if (!canAdministerDocumentType(actor, document.hr_can_view)) throw new ForbiddenError();
+
+  return withTransaction(async (client) => {
+    const withdrawn = await client.query(
+      `UPDATE employee_documents SET withdrawn_at = now(), withdrawn_by_user_id = $2, withdrawal_reason = $3
+        WHERE id = $1 AND withdrawn_at IS NULL RETURNING id`,
+      [document.id, actor.id, reason],
+    );
+    if (!withdrawn.rowCount) throw new ConflictError("This document has already been withdrawn.");
+    const summary = {
+      documentTypeName: document.document_type_name, version: document.version,
+      originalFilename: document.original_filename, uploadedAt: document.uploaded_at,
+    };
+    const item = await client.query(
+      `INSERT INTO recycle_bin_items (entity_type, entity_id, employee_id, site_id, summary, reason, deleted_by_user_id)
+       VALUES ('EMPLOYEE_DOCUMENT', $1, $2, $3, $4, $5, $6) RETURNING id, deleted_at`,
+      [document.id, employee.id, employee.primary_site_id, summary, reason, actor.id],
+    );
+    const audit = { documentId: document.id, recycleBinItemId: item.rows[0].id, reason, ...summary };
+    await recordHistory(client, { employeeId: employee.id, eventType: "DOCUMENT_WITHDRAWN", summary: audit, actorUserId: actor.id });
+    await recordGovernanceAudit(client, { actorUserId: actor.id, targetEmployeeId: employee.id, action: "DOCUMENT_WITHDRAWN", metadata: audit });
+    return { id: document.id, recycleBinItemId: item.rows[0].id, withdrawnAt: item.rows[0].deleted_at };
+  });
+}
+
+export async function listRecycleBin(actor) {
+  if (!actor.permissions.has("employee_documents.withdraw")) throw new ForbiddenError();
+  const result = await pool.query(
+    `SELECT r.id, r.entity_type, r.entity_id, r.summary, r.reason, r.deleted_at,
+            u.full_name AS deleted_by_name, e.id AS employee_id, e.employee_code, e.full_legal_name
+       FROM recycle_bin_items r
+       JOIN employees e ON e.id = r.employee_id
+       JOIN employee_documents d ON d.id = r.entity_id
+       JOIN employee_document_types dt ON dt.id = d.document_type_id
+       JOIN users u ON u.id = r.deleted_by_user_id
+      WHERE r.restored_at IS NULL AND r.entity_type = 'EMPLOYEE_DOCUMENT'
+        AND ($1::uuid IS NULL OR e.primary_site_id = $1)
+        AND ($2::boolean OR dt.hr_can_view)
+      ORDER BY r.deleted_at DESC
+      LIMIT 500`,
+    [employeeSiteFilter(actor), actor.role === "CEO"],
+  );
+  return result.rows;
+}
+
+export async function restoreRecycleBinItem(actor, itemId) {
+  const found = await pool.query("SELECT employee_id FROM recycle_bin_items WHERE id = $1 AND entity_type = 'EMPLOYEE_DOCUMENT'", [itemId]);
+  if (!found.rowCount) throw new NotFoundError("Recycle bin item not found.");
+  const employee = await getEmployee(actor, found.rows[0].employee_id);
+  assertEmployeeManageable(actor, employee, "employee_documents.withdraw");
+
+  return withTransaction(async (client) => {
+    const locked = await client.query(
+      `SELECT r.id, r.entity_id, r.restored_at, dt.hr_can_view, dt.name AS document_type_name, d.version
+         FROM recycle_bin_items r
+         JOIN employee_documents d ON d.id = r.entity_id
+         JOIN employee_document_types dt ON dt.id = d.document_type_id
+        WHERE r.id = $1 FOR UPDATE OF r, d`,
+      [itemId],
+    );
+    const item = locked.rows[0];
+    if (!item) throw new NotFoundError("Recycle bin item not found.");
+    if (!canAdministerDocumentType(actor, item.hr_can_view)) throw new ForbiddenError();
+    if (item.restored_at) throw new ConflictError("This item has already been restored.");
+    await client.query(
+      "UPDATE employee_documents SET withdrawn_at = NULL, withdrawn_by_user_id = NULL, withdrawal_reason = NULL WHERE id = $1",
+      [item.entity_id],
+    );
+    await client.query("UPDATE recycle_bin_items SET restored_at = now(), restored_by_user_id = $2 WHERE id = $1", [item.id, actor.id]);
+    const audit = { documentId: item.entity_id, recycleBinItemId: item.id, documentTypeName: item.document_type_name, version: item.version };
+    await recordHistory(client, { employeeId: employee.id, eventType: "DOCUMENT_RESTORED", summary: audit, actorUserId: actor.id });
+    await recordGovernanceAudit(client, { actorUserId: actor.id, targetEmployeeId: employee.id, action: "DOCUMENT_RESTORED", metadata: audit });
+    return { id: item.entity_id, restored: true };
+  });
 }
