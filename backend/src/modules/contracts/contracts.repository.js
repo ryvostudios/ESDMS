@@ -3,7 +3,7 @@ import pool from "../../config/database.js";
 const CONTRACT_COLUMNS = `
   id, employee_id, contract_number, kind, amends_contract_id, status,
   effective_start_date, effective_end_date, terms_summary, storage_key, mime_type, size_bytes,
-  checksum_sha256, finalized_at, finalized_by_user_id, created_by_user_id, created_at, updated_at
+  checksum_sha256, finalized_at, finalized_by_user_id, created_by_user_id, created_at, updated_at, contract_type
 `;
 
 export async function listForEmployee(employeeId, { includeDrafts = true } = {}) {
@@ -34,13 +34,13 @@ export async function nextContractNumber(client, kind) {
   return `${prefix}-${year}-${String(result.rows[0].last_value).padStart(6, "0")}`;
 }
 
-export async function insertDraft(client, { employeeId, contractNumber, kind, amendsContractId, effectiveStartDate, termsSummary, createdByUserId }) {
+export async function insertDraft(client, { employeeId, contractNumber, kind, amendsContractId, effectiveStartDate, termsSummary, contractType, createdByUserId }) {
   const result = await client.query(
     `INSERT INTO employee_contracts
-       (employee_id, contract_number, kind, amends_contract_id, effective_start_date, terms_summary, created_by_user_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)
+       (employee_id, contract_number, kind, amends_contract_id, effective_start_date, terms_summary, created_by_user_id, contract_type)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
      RETURNING ${CONTRACT_COLUMNS}`,
-    [employeeId, contractNumber, kind, amendsContractId || null, effectiveStartDate || null, termsSummary || null, createdByUserId],
+    [employeeId, contractNumber, kind, amendsContractId || null, effectiveStartDate || null, termsSummary || null, createdByUserId, contractType || null],
   );
   return result.rows[0];
 }
@@ -59,15 +59,16 @@ export async function replaceDraftFile(client, id, { storageKey, mimeType, sizeB
   return result.rows[0] || null;
 }
 
-export async function updateDraftMetadata(client, id, { effectiveStartDate, termsSummary }) {
+export async function updateDraftMetadata(client, id, { effectiveStartDate, termsSummary, contractType }) {
   const result = await client.query(
     `UPDATE employee_contracts
      SET effective_start_date = COALESCE($2, effective_start_date),
          terms_summary = COALESCE($3, terms_summary),
+         contract_type = COALESCE($4, contract_type),
          updated_at = CURRENT_TIMESTAMP
      WHERE id = $1 AND status = 'DRAFT'
      RETURNING ${CONTRACT_COLUMNS}`,
-    [id, effectiveStartDate || null, termsSummary || null],
+    [id, effectiveStartDate || null, termsSummary || null, contractType || null],
   );
   return result.rows[0] || null;
 }

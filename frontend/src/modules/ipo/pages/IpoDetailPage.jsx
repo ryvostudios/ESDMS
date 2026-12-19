@@ -27,6 +27,7 @@ import {
   RECEIPT_STATUS_TONE,
 } from "../constants.js";
 import styles from "./IpoDetailPage.module.css";
+import { useOptionList } from "../../../shared/options/useOptionList.js";
 
 const CLOSED_STATUSES = ["COMPLETED", "CANCELLED"];
 
@@ -355,6 +356,7 @@ export function IpoDetailPage() {
 // free-text reason (for the audit trail). The category is optional in the API
 // contract, so a deployment that never captured one stays valid.
 function CancelIpoDialog({ onClose, onConfirm }) {
+  const cancellationCategories = useOptionList("ipo_cancellation_category", CANCELLATION_CATEGORIES);
   const [category, setCategory] = useState(CANCELLATION_CATEGORIES[0][0]);
   const [reason, setReason] = useState("");
   const [fieldError, setFieldError] = useState(null);
@@ -392,8 +394,8 @@ function CancelIpoDialog({ onClose, onConfirm }) {
           onChange={(event) => setCategory(event.target.value)}
           disabled={submitting}
         >
-          {CANCELLATION_CATEGORIES.map(([value, label]) => (
-            <option key={value} value={value}>
+          {cancellationCategories.options.map(({ code, label }) => (
+            <option key={code} value={code}>
               {label}
             </option>
           ))}

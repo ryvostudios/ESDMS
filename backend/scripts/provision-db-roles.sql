@@ -103,6 +103,14 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public
 -- DML access; public.pgmigrations is deliberately excluded.
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
   public.company_items,
+  public.gate_pass_purposes,
+  public.vehicle_types,
+  public.driver_types,
+  public.ipo_cancellation_categories,
+  public.receipt_discrepancy_types,
+  public.demand_exclusion_categories,
+  public.contract_types,
+  public.separation_reasons,
   public.department_material_catalog,
   public.carry_forward_allocations,
   public.delivery_challan_lines,
@@ -325,6 +333,14 @@ ALTER TABLE public.attendance_records ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.attendance_correction_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.attendance_correction_attachments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.recycle_bin_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.gate_pass_purposes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.vehicle_types ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.driver_types ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.ipo_cancellation_categories ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.receipt_discrepancy_types ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.demand_exclusion_categories ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.contract_types ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.separation_reasons ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.platform_invariants ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.attendance_amendments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.attendance_events ENABLE ROW LEVEL SECURITY;
@@ -445,6 +461,14 @@ BEGIN
     'attendance_correction_requests',
     'attendance_correction_attachments',
     'recycle_bin_items',
+    'gate_pass_purposes',
+    'vehicle_types',
+    'driver_types',
+    'ipo_cancellation_categories',
+    'receipt_discrepancy_types',
+    'demand_exclusion_categories',
+    'contract_types',
+    'separation_reasons',
     'attendance_amendments',
     'attendance_events',
     'rotation_policy_versions',
@@ -694,6 +718,14 @@ expected_privileges(table_name, privilege_type) AS (
     ('attendance_correction_requests', 'SELECT'), ('attendance_correction_requests', 'INSERT'), ('attendance_correction_requests', 'UPDATE'),
     ('attendance_correction_attachments', 'SELECT'), ('attendance_correction_attachments', 'INSERT'), ('attendance_correction_attachments', 'UPDATE'),
     ('recycle_bin_items', 'SELECT'), ('recycle_bin_items', 'INSERT'), ('recycle_bin_items', 'UPDATE'),
+    ('gate_pass_purposes', 'SELECT'), ('gate_pass_purposes', 'INSERT'), ('gate_pass_purposes', 'UPDATE'), ('gate_pass_purposes', 'DELETE'),
+    ('vehicle_types', 'SELECT'), ('vehicle_types', 'INSERT'), ('vehicle_types', 'UPDATE'), ('vehicle_types', 'DELETE'),
+    ('driver_types', 'SELECT'), ('driver_types', 'INSERT'), ('driver_types', 'UPDATE'), ('driver_types', 'DELETE'),
+    ('ipo_cancellation_categories', 'SELECT'), ('ipo_cancellation_categories', 'INSERT'), ('ipo_cancellation_categories', 'UPDATE'), ('ipo_cancellation_categories', 'DELETE'),
+    ('receipt_discrepancy_types', 'SELECT'), ('receipt_discrepancy_types', 'INSERT'), ('receipt_discrepancy_types', 'UPDATE'), ('receipt_discrepancy_types', 'DELETE'),
+    ('demand_exclusion_categories', 'SELECT'), ('demand_exclusion_categories', 'INSERT'), ('demand_exclusion_categories', 'UPDATE'), ('demand_exclusion_categories', 'DELETE'),
+    ('contract_types', 'SELECT'), ('contract_types', 'INSERT'), ('contract_types', 'UPDATE'), ('contract_types', 'DELETE'),
+    ('separation_reasons', 'SELECT'), ('separation_reasons', 'INSERT'), ('separation_reasons', 'UPDATE'), ('separation_reasons', 'DELETE'),
     ('attendance_amendments', 'SELECT'), ('attendance_amendments', 'INSERT'), ('attendance_amendments', 'UPDATE'),
     ('attendance_events', 'SELECT'), ('attendance_events', 'INSERT'), ('attendance_events', 'UPDATE'),
     ('rotation_policy_versions', 'SELECT'), ('rotation_policy_versions', 'INSERT'), ('rotation_policy_versions', 'UPDATE'),

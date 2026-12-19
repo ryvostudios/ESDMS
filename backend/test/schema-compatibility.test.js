@@ -10,8 +10,8 @@ import { inspectSchemaCompatibility } from "../src/shared/db/schema-compatibilit
 // produce against a live server.
 
 const HEALTHY_SCHEMA = {
-  applied_count: 70,
-  latest_applied: "1787459000000_administration-phase-b",
+  applied_count: 71,
+  latest_applied: "1787460000000_administration-phase-c",
   expected_applied: true,
   cloud_storage_columns_present: true,
   cms_columns_present: true,
@@ -24,6 +24,7 @@ const HEALTHY_SCHEMA = {
   create_idempotency_present: true,
   administration_phase_a_present: true,
   administration_phase_b_present: true,
+  administration_phase_c_present: true,
   module_states_present: true,
   it_authority_requests_present: true,
   privileged_security_present: true,

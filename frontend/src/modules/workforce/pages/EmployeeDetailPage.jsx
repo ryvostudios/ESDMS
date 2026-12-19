@@ -17,6 +17,7 @@ import { EMPLOYEE_STATUS_TONE } from "../constants.js";
 import * as api from "../api.js";
 import { ProfilePhoto } from "../components/ProfilePhoto.jsx";
 import styles from "./EmployeeDetailPage.module.css";
+import { useOptionList } from "../../../shared/options/useOptionList.js";
 
 // Mirrors employees.service.js's ALLOWED_STATUS_TRANSITIONS exactly — the
 // backend remains authoritative; this only keeps the UI from offering a
@@ -293,6 +294,7 @@ function AssignmentsTab({ employee, hasPermission, onChanged }) {
 }
 
 function OverviewTab({ employee, onChanged, hasPermission }) {
+  const separationReasons = useOptionList("separation_reason", [["RESIGNATION", "Resignation"], ["END_OF_CONTRACT", "End of contract"], ["RETIREMENT", "Retirement"], ["TERMINATION_FOR_CAUSE", "Termination for cause"], ["REDUNDANCY", "Redundancy"], ["MUTUAL_AGREEMENT", "Mutual agreement"], ["OTHER", "Other"]]);
   const [message, setMessage] = useState(null);
   const [email, setEmail] = useState("");
   const [linkableUsers, setLinkableUsers] = useState(null);
@@ -359,8 +361,8 @@ function OverviewTab({ employee, onChanged, hasPermission }) {
   // linked User is still active) are shown INSIDE the dialog by
   // ConfirmActionDialog/ReasonActionDialog itself, which also keeps the
   // dialog open on failure — nothing to catch here.
-  async function submitStatusChange(status, reason) {
-    await api.changeEmployeeStatus(employee.id, reason ? { status, reason } : { status });
+  async function submitStatusChange(status, reason, separationReason) {
+    await api.changeEmployeeStatus(employee.id, { status, ...(reason ? { reason } : {}), ...(separationReason ? { separationReason } : {}) });
     onChanged();
   }
 
@@ -477,7 +479,8 @@ function OverviewTab({ employee, onChanged, hasPermission }) {
             title={`Change status to ${pendingStatus}`}
             message={`This permanently changes the employee's status to ${pendingStatus}. A reason is required.`}
             confirmLabel="Confirm"
-            onConfirm={(reason) => submitStatusChange(pendingStatus, reason)}
+            choice={{ label: "Separation reason", options: separationReasons.options }}
+            onConfirm={(reason, separationReason) => submitStatusChange(pendingStatus, reason, separationReason)}
           />
         ) : (
           <ConfirmActionDialog
@@ -700,6 +703,8 @@ function ContractsTab({ employeeId, hasPermission }) {
 // incomplete finalization regardless of what this form does — these controls
 // exist so a legitimate user can satisfy that rule, not to enforce it.
 function ContractDraftFields({ contract, onSave }) {
+  const contractTypes = useOptionList("contract_type", [], contract.contract_type);
+  const [contractType, setContractType] = useState(contract.contract_type ?? "");
   const [effectiveStartDate, setEffectiveStartDate] = useState(contract.effective_start_date?.slice(0, 10) ?? "");
   const [termsSummary, setTermsSummary] = useState(contract.terms_summary ?? "");
 
@@ -707,9 +712,15 @@ function ContractDraftFields({ contract, onSave }) {
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        onSave(contract.id, { effectiveStartDate, termsSummary });
+        onSave(contract.id, { effectiveStartDate, termsSummary, ...(contractType ? { contractType } : {}) });
       }}
     >
+      <FormField label="Contract type" htmlFor={`contractType-${contract.id}`}>
+        <Select id={`contractType-${contract.id}`} value={contractType} onChange={(e) => setContractType(e.target.value)}>
+          <option value="">Not specified</option>
+          {contractTypes.options.map((option) => <option key={option.code} value={option.code}>{option.label}</option>)}
+        </Select>
+      </FormField>
       <FormField label="Effective start date" htmlFor={`contractStart-${contract.id}`}>
         <Input
           id={`contractStart-${contract.id}`}

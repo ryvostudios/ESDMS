@@ -29,6 +29,7 @@ function toEmployeeDto(row) {
     fullLegalName: row.full_legal_name,
     primarySiteId: row.primary_site_id,
     status: row.status,
+    separationReason: row.separation_reason ?? null,
     joiningDate: row.joining_date,
     hasLogin: Boolean(row.user_id),
     departmentId: row.department_id,

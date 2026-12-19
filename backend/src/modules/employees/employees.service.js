@@ -454,12 +454,12 @@ export async function changeEmployeeStatus(actor, employeeId, input) {
       );
     }
 
-    const updated = await updateEmployeeStatus(client, locked.id, { status: input.status, statusReason: input.reason });
+    const updated = await updateEmployeeStatus(client, locked.id, { status: input.status, statusReason: input.reason, separationReason: input.separationReason });
 
     await recordHistory(client, {
       employeeId: locked.id,
       eventType: "STATUS_CHANGED",
-      summary: { previousStatus: locked.status, status: input.status, reason: input.reason || null },
+      summary: { previousStatus: locked.status, status: input.status, reason: input.reason || null, separationReason: input.separationReason || null },
       actorUserId: actor.id,
     });
 

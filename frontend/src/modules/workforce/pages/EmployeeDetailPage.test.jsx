@@ -100,6 +100,7 @@ describe("EmployeeDetailPage status transitions (PASS1-R02)", () => {
   test("RESIGNED requires a non-empty reason before submitting", async () => {
     await renderWithStatus("ACTIVE");
     fireEvent.click(within(statusSection()).getByRole("button", { name: "RESIGNED" }));
+    fireEvent.change(screen.getByLabelText(/separation reason/i), { target: { value: "RESIGNATION" } });
 
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
 
@@ -110,6 +111,7 @@ describe("EmployeeDetailPage status transitions (PASS1-R02)", () => {
   test("TERMINATED requires a non-empty reason before submitting", async () => {
     await renderWithStatus("ACTIVE");
     fireEvent.click(within(statusSection()).getByRole("button", { name: "TERMINATED" }));
+    fireEvent.change(screen.getByLabelText(/separation reason/i), { target: { value: "RESIGNATION" } });
 
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
 
@@ -121,13 +123,14 @@ describe("EmployeeDetailPage status transitions (PASS1-R02)", () => {
     mockChangeEmployeeStatus.mockResolvedValue({ data: {} });
     await renderWithStatus("ACTIVE");
     fireEvent.click(within(statusSection()).getByRole("button", { name: "RESIGNED" }));
+    fireEvent.change(screen.getByLabelText(/separation reason/i), { target: { value: "RESIGNATION" } });
 
-    fireEvent.change(screen.getByLabelText(/reason/i), { target: { value: "Resigned voluntarily" } });
+    fireEvent.change(screen.getByLabelText(/^Reason/), { target: { value: "Resigned voluntarily" } });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
     });
 
-    expect(mockChangeEmployeeStatus).toHaveBeenCalledWith("e1", { status: "RESIGNED", reason: "Resigned voluntarily" });
+    expect(mockChangeEmployeeStatus).toHaveBeenCalledWith("e1", { status: "RESIGNED", reason: "Resigned voluntarily", separationReason: "RESIGNATION" });
   });
 
   test("a Governance-instruction backend error stays visible and the dialog stays open", async () => {
@@ -136,14 +139,15 @@ describe("EmployeeDetailPage status transitions (PASS1-R02)", () => {
     );
     await renderWithStatus("ACTIVE");
     fireEvent.click(within(statusSection()).getByRole("button", { name: "TERMINATED" }));
-    fireEvent.change(screen.getByLabelText(/reason/i), { target: { value: "Contract ended" } });
+    fireEvent.change(screen.getByLabelText(/separation reason/i), { target: { value: "RESIGNATION" } });
+    fireEvent.change(screen.getByLabelText(/^Reason/), { target: { value: "Contract ended" } });
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
     });
 
     expect(screen.getByRole("alert").textContent).toMatch(/deactivate it through governance/i);
-    expect(screen.getByLabelText(/reason/i)).toBeTruthy(); // dialog is still open
+    expect(screen.getByLabelText(/^Reason/)).toBeTruthy(); // dialog is still open
   });
 
   test("success refreshes the Employee record", async () => {
@@ -152,7 +156,8 @@ describe("EmployeeDetailPage status transitions (PASS1-R02)", () => {
     expect(mockGetEmployee).toHaveBeenCalledTimes(1);
 
     fireEvent.click(within(statusSection()).getByRole("button", { name: "RESIGNED" }));
-    fireEvent.change(screen.getByLabelText(/reason/i), { target: { value: "Resigned voluntarily" } });
+    fireEvent.change(screen.getByLabelText(/separation reason/i), { target: { value: "RESIGNATION" } });
+    fireEvent.change(screen.getByLabelText(/^Reason/), { target: { value: "Resigned voluntarily" } });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
     });

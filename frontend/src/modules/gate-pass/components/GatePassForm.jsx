@@ -8,6 +8,7 @@ import { FormField, Input, Textarea, Select } from "../../../shared/components/F
 import { Button } from "../../../shared/components/Button.jsx";
 import { PlusIcon, TrashIcon } from "../../../shared/icons.jsx";
 import styles from "./GatePassForm.module.css";
+import { useOptionList } from "../../../shared/options/useOptionList.js";
 
 const EMPTY_ITEM = { description: "", partNumber: "", quantity: "1", unit: "" };
 
@@ -61,6 +62,7 @@ function validate(values, items) {
 }
 
 export function GatePassForm({ initialValues, initialItems, submitLabel, onSubmit }) {
+  const purposeList = useOptionList("gate_pass_purpose", GATE_PASS_PURPOSES.map((purpose) => [purpose, formatEnumLabel(purpose)]), initialValues?.purpose);
   const { drivers, vehicles } = useFleetOptions(true);
   const { user, hasPermission } = useAuth();
   const { departments, status: departmentsStatus } = useDepartments();
@@ -200,9 +202,9 @@ export function GatePassForm({ initialValues, initialItems, submitLabel, onSubmi
               disabled={submitting}
             >
               <option value="">Select purpose</option>
-              {GATE_PASS_PURPOSES.map((purpose) => (
-                <option key={purpose} value={purpose}>
-                  {formatEnumLabel(purpose)}
+              {purposeList.options.map((purpose) => (
+                <option key={purpose.code} value={purpose.code}>
+                  {purpose.label}
                 </option>
               ))}
             </Select>

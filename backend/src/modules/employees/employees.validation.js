@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { optionalQueryValue } from "../../shared/http/query-validation.js";
+import { optionCode } from "../../shared/http/option-code.js";
 
 const EMPLOYEE_CODE = z.string().trim().regex(/^[A-Za-z0-9_-]{2,30}$/, "Invalid employee ID format.");
 const EMPLOYMENT_STATUSES = ["ACTIVE", "INACTIVE", "RESIGNED", "TERMINATED"];
@@ -47,6 +48,11 @@ export const changeStatusSchema = z
   .object({
     status: z.enum(EMPLOYMENT_STATUSES),
     reason: z.string().trim().max(500).optional(),
+    // V2.1 Phase C: configurable separation reason, only for a separation.
+    separationReason: optionCode().optional(),
+  })
+  .refine((data) => !data.separationReason || PERMANENT_OFFBOARDING_STATUSES.includes(data.status), {
+    message: "A separation reason applies only to a resignation or termination.", path: ["separationReason"],
   })
   .refine(
     (data) => !PERMANENT_OFFBOARDING_STATUSES.includes(data.status) || (data.reason && data.reason.trim().length >= 3),

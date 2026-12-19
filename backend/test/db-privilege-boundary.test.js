@@ -147,6 +147,7 @@ const RUNTIME_APPLICATION_TABLES = [
   "attendance_sessions",
   "attendance_records",
   "attendance_correction_attachments", "attendance_correction_requests", "recycle_bin_items",
+  "gate_pass_purposes", "vehicle_types", "driver_types", "ipo_cancellation_categories", "receipt_discrepancy_types", "demand_exclusion_categories", "contract_types", "separation_reasons",
   "attendance_amendments",
   "attendance_events",
   "rotation_policy_versions",

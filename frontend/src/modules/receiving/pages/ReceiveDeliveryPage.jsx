@@ -13,6 +13,7 @@ import { getDeliveryChallanPdf } from "../../delivery-challan/api.js";
 import { getDeliveryForReceiving, recordReceipt } from "../api.js";
 import { RECEIPT_STATUS_LABEL, RECEIPT_STATUS_TONE } from "../../ipo/constants.js";
 import styles from "./ReceiveDeliveryPage.module.css";
+import { useOptionList } from "../../../shared/options/useOptionList.js";
 
 const DISCREPANCY_TYPES = [
   ["SHORT", "Short quantity"],
@@ -22,6 +23,7 @@ const DISCREPANCY_TYPES = [
 ];
 
 export function ReceiveDeliveryPage() {
+  const discrepancyTypes = useOptionList("receipt_discrepancy_type", DISCREPANCY_TYPES);
   const { id } = useParams();
   const navigate = useNavigate();
   const { hasPermission } = useAuth();
@@ -235,8 +237,8 @@ export function ReceiveDeliveryPage() {
                         onChange={(event) => update(line.id, "discrepancyType", event.target.value)}
                       >
                         <option value="">Select…</option>
-                        {DISCREPANCY_TYPES.map(([value, label]) => (
-                          <option key={value} value={value}>
+                        {discrepancyTypes.options.map(({ code, label }) => (
+                          <option key={code} value={code}>
                             {label}
                           </option>
                         ))}

@@ -126,6 +126,9 @@ export const PRESERVED_TABLES = [
   "rotation_policy_versions", "leave_type_versions", "entitlement_settings",
   "dashboard_settings", "staffing_thresholds", "notification_defaults", "notification_template_versions", "help_article_versions",
   "cloud_storage_active", "cloud_storage_connections",
+  // V2.1 Phase C configurable option lists (reference configuration).
+  "gate_pass_purposes", "vehicle_types", "driver_types", "ipo_cancellation_categories",
+  "receipt_discrepancy_types", "demand_exclusion_categories", "contract_types", "separation_reasons",
 ];
 
 // Tables whose triggers refuse DELETE (or UPDATE) by design. Disabled only

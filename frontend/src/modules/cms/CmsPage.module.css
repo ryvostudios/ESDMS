@@ -21,3 +21,7 @@
 /* V2.1 Administration Center groups */
 .groupHeading { margin: 24px 0 0; font-size: 1rem; color: var(--color-text-muted, #56616e); text-transform: uppercase; letter-spacing: .04em; }
 .card h3 { margin: 0 0 6px; font-size: 1.05rem; }
+
+/* V2.1 Phase C inline rename */
+.inlineForm { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin: 8px 0; }
+.inlineForm > *:first-child { flex: 1 1 200px; }

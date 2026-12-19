@@ -167,3 +167,8 @@ export const getMyDocumentVersions = (documentTypeId) => apiClient.get(`/me/docu
 // never rewritten; this records what became of it.
 export const transitionContract = (id, contractId, body) =>
   apiClient.post(`/employees/${id}/contracts/${contractId}/transition`, body);
+
+// V2.1 Phase C: delete only if never used (the server refuses otherwise).
+export const deleteDepartment = (id) => apiClient.del(`/departments/${id}`);
+export const deletePosition = (id) => apiClient.del(`/positions/${id}`);
+export const deleteEmploymentType = (id) => apiClient.del(`/employment-types/${id}`);

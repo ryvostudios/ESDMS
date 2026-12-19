@@ -70,6 +70,7 @@ export async function createDraft(actor, employeeId, input) {
       amendsContractId: amendsContract?.id,
       effectiveStartDate: input.effectiveStartDate,
       termsSummary: input.termsSummary,
+      contractType: input.contractType,
       createdByUserId: actor.id,
     });
     return contractMetadata(draft);

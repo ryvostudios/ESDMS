@@ -107,6 +107,15 @@ export const RUNTIME_TABLE_PRIVILEGES = Object.freeze({
   attendance_correction_attachments: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
   // Recycle-bin index: rows are closed by restore, never deleted.
   recycle_bin_items: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
+  // V2.1 Phase C option lists: unused options may be deleted (FK RESTRICT protects used ones).
+  gate_pass_purposes: DML,
+  vehicle_types: DML,
+  driver_types: DML,
+  ipo_cancellation_categories: DML,
+  receipt_discrepancy_types: DML,
+  demand_exclusion_categories: DML,
+  contract_types: DML,
+  separation_reasons: DML,
   attendance_correction_requests: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
   attendance_amendments: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
   attendance_events: Object.freeze(["SELECT", "INSERT", "UPDATE"]),

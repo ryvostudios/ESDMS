@@ -26,6 +26,13 @@ export function notFoundHandler(req, res) {
 // error handler.
 export function errorHandler(error, req, res, next) {
   // Database invariant (migration 1787458000000): one place for every caller.
+  // V2.1 Phase C option lists (database-enforced): unknown or archived choices.
+  if (error?.code === "23514" && error?.constraint === "business_option_active") {
+    return res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "That option has been archived. Choose an active option." } });
+  }
+  if (error?.code === "23503" && /_option_fk$/.test(error?.constraint ?? "")) {
+    return res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Choose an option from the list." } });
+  }
   if (error?.code === "23514" && error?.constraint === "platform_invariants_last_active_ceo") {
     return res.status(409).json({
       success: false,

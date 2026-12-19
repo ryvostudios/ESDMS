@@ -74,6 +74,25 @@ function LifecycleActionButton({ entityName, isActive, onConfirm }) {
   );
 }
 
+// V2.1 Phase C: permanent deletion of reference data that was never used.
+function DeleteIfUnusedButton({ entityName, onConfirm }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button variant="danger" onClick={() => setOpen(true)}>Delete</Button>
+      <ConfirmActionDialog
+        open={open}
+        onClose={() => setOpen(false)}
+        title={`Delete ${entityName}?`}
+        message={`Permanently delete ${entityName}? This is only possible if it was never used. Anything with history must be archived instead.`}
+        confirmLabel="Delete"
+        variant="danger"
+        onConfirm={onConfirm}
+      />
+    </>
+  );
+}
+
 function DepartmentRow({ department, load }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(department.name);
@@ -93,7 +112,8 @@ function DepartmentRow({ department, load }) {
             entityName={`department “${department.name}”`}
             isActive={department.is_active}
             onConfirm={async () => { await api.archiveDepartment(department.id, !department.is_active); load(); }}
-          />
+          />{" "}
+          <DeleteIfUnusedButton entityName={`department “${department.name}”`} onConfirm={async () => { await api.deleteDepartment(department.id); load(); }} />
         </>
       )}
     </p>
@@ -119,7 +139,8 @@ function PositionRow({ position, load }) {
             entityName={`position “${position.name}”`}
             isActive={position.is_active}
             onConfirm={async () => { await api.updatePosition(position.id, { isActive: !position.is_active }); load(); }}
-          />
+          />{" "}
+          <DeleteIfUnusedButton entityName={`position “${position.name}”`} onConfirm={async () => { await api.deletePosition(position.id); load(); }} />
         </>
       )}
     </p>
@@ -199,7 +220,7 @@ function EmploymentTypesSection() {
       {rows.map((t) => (
         <p key={t.id}>
           {t.code} — {t.name} {t.is_active ? "" : "(archived)"}{" "}
-          <LifecycleActionButton entityName={`employment type “${t.name}”`} isActive={t.is_active} onConfirm={async () => { await api.updateEmploymentType(t.id, { isActive: !t.is_active }); load(); }} />
+          <LifecycleActionButton entityName={`employment type “${t.name}”`} isActive={t.is_active} onConfirm={async () => { await api.updateEmploymentType(t.id, { isActive: !t.is_active }); load(); }} />{" "}<DeleteIfUnusedButton entityName={`employment type “${t.name}”`} onConfirm={async () => { await api.deleteEmploymentType(t.id); load(); }} />
         </p>
       ))}
       <FormField label="Code" htmlFor="etCode">

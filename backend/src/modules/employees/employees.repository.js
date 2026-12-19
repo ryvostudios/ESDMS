@@ -27,7 +27,7 @@ const CURRENT_ASSIGNMENT_LATERAL = `
 `;
 
 const EMPLOYEE_LIST_COLUMNS = `
-  e.id, e.employee_code, e.revision, e.full_legal_name, e.primary_site_id, e.status, e.joining_date, e.user_id,
+  e.id, e.employee_code, e.revision, e.full_legal_name, e.primary_site_id, e.status, e.separation_reason, e.joining_date, e.user_id,
   cur.department_id, cur.position_id, cur.employment_type_id, cur.reporting_manager_employee_id,
   cur.rotation_policy_id,
   d.name AS department_name, p.name AS position_name, et.name AS employment_type_name
@@ -224,11 +224,11 @@ export async function linkUserAccount(client, employeeId, userId) {
   return result.rows[0] || null;
 }
 
-export async function updateEmployeeStatus(client, employeeId, { status, statusReason }) {
+export async function updateEmployeeStatus(client, employeeId, { status, statusReason, separationReason }) {
   const result = await client.query(
-    `UPDATE employees SET status = $2, status_reason = $3, updated_at = CURRENT_TIMESTAMP
-     WHERE id = $1 RETURNING id, status`,
-    [employeeId, status, statusReason || null],
+    `UPDATE employees SET status = $2, status_reason = $3, separation_reason = $4, updated_at = CURRENT_TIMESTAMP
+     WHERE id = $1 RETURNING id, status, separation_reason`,
+    [employeeId, status, statusReason || null, separationReason || null],
   );
   return result.rows[0];
 }

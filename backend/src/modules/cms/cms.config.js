@@ -2,6 +2,10 @@
 export const AREAS = [
   { id: 'overview', group: 'Overview & system', label: 'System Overview', permissions: ['cms.system.view'] },
   { id: 'organization', group: 'Organization & configuration', label: 'Organization', permissions: ['departments.manage', 'positions.manage'] },
+  // V2.1 Phase C.
+  { id: 'sites', group: 'Organization & configuration', label: 'Sites', permissions: ['sites.manage'] },
+  { id: 'option-lists', group: 'Organization & configuration', label: 'Option Lists', permissions: ['business_options.manage'] },
+  { id: 'units', group: 'Organization & configuration', label: 'Units of Measure', permissions: ['units_of_measure.manage'] },
   { id: 'users', group: 'People & access', label: 'Users & Access', permissions: ['users.view'] },
   { id: 'roles', group: 'People & access', label: 'Roles & Permissions', permissions: ['roles.view', 'roles.manage'] },
   { id: 'it-authority', group: 'People & access', label: 'IT Manager Authority', permissions: ['it_authority.request', 'it_authority.approve'] },
