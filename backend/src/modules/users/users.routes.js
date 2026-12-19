@@ -12,6 +12,7 @@ router.param("id", validateUuidParam("id"));
 
 router.get("/", requirePermission("users.view"), controller.list);
 router.post("/", requirePermission("users.create"), controller.create);
+router.post("/bulk/deactivate", requirePermission("users.deactivate"), requireStepUp(), controller.bulkDeactivate);
 router.get("/delegations", requirePermission("permission_overrides.view"), controller.delegations);
 router.get("/assignment-options", requirePermission("users.create", "users.update"), controller.assignmentOptions);
 router.get("/:id", requirePermission("users.view"), controller.getOne);

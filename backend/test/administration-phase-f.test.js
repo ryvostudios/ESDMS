@@ -126,3 +126,17 @@ test("every seeded capability bundle, including the Phase E ones, can be assigne
   assert.equal((await call(ceo, "PUT", `/users/${target}/bundles/NOT_A_BUNDLE`, {})).status, 400);
   assert.equal((await call(ceo, "DELETE", `/users/${target}/bundles/ADMIN_RECORDS`)).status, 200);
 });
+
+test("bulk deactivation applies the single-account rules to each account", async () => {
+  const mk = async (k) => (await pool.query("INSERT INTO users (email, password_hash, full_name, role_id, site_id) VALUES ($1,'x',$2,(SELECT id FROM roles WHERE name='EMPLOYEE'),$3) RETURNING id", [`pf-${k}-${run}@test.eset.local`, `PF ${k}`, users.mainSite])).rows[0].id;
+  const a = await mk("a"), b = await mk("b");
+  const ceoId = (await pool.query("SELECT id FROM users WHERE email = 'ceo@test.eset.local'")).rows[0].id;
+  assert.equal((await call(ceoPlain, "POST", "/users/bulk/deactivate", { userIds: [a] })).status, 403, "step-up");
+  assert.equal((await call(employee, "POST", "/users/bulk/deactivate", { userIds: [a] })).status, 403);
+  const r = await call(ceo, "POST", "/users/bulk/deactivate", { userIds: [a, b, ceoId] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.data.succeeded, 2);
+  assert.equal(r.body.data.results.find((x) => x.userId === ceoId).ok, false, "protected/last CEO refused");
+  assert.deepEqual((await pool.query("SELECT bool_and(NOT is_active) AS off FROM users WHERE id = ANY($1::uuid[])", [[a, b]])).rows[0], { off: true });
+  assert.equal((await pool.query("SELECT is_active FROM users WHERE id = $1", [ceoId])).rows[0].is_active, true);
+});

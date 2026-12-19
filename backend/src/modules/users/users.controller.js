@@ -87,6 +87,12 @@ export const revokeSessions = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, data: result });
 });
 
+export const bulkDeactivate = asyncHandler(async (req, res) => {
+  const ids = Array.isArray(req.body?.userIds) ? req.body.userIds : [];
+  if (!ids.length || ids.length > 200 || !ids.every((id) => typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id))) throw new ValidationError("Choose between 1 and 200 accounts.");
+  res.status(200).json({ success: true, data: await service.bulkDeactivate(req.user, ids) });
+});
+
 export const deactivate = asyncHandler(async (req, res) => {
   const result = await service.deactivateUser(req.user, req.params.id);
   res.status(200).json({ success: true, data: result });

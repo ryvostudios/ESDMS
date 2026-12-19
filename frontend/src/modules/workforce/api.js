@@ -182,3 +182,4 @@ export const correctEmployeeName = (id, fullLegalName) => apiClient.patch(`/empl
 export const correctAssignment = (id, assignmentId, body) => apiClient.post(`/employees/${id}/assignments/${assignmentId}/correct`, body);
 export const reverseTransfer = (id, assignmentId, reason) => apiClient.post(`/employees/${id}/assignments/${assignmentId}/reverse`, { reason });
 export const bulkEmployees = (body) => apiClient.post("/employees/bulk", body);
+export const bulkDeactivateUsers = (userIds) => apiClient.post("/users/bulk/deactivate", { userIds });

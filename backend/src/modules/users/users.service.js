@@ -658,3 +658,15 @@ export async function listDelegations(actor) {
      ORDER BY expires_at NULLS LAST, full_name`, [siteId]);
   return rows.map((r) => ({ ...r, status: r.starts_at && new Date(r.starts_at) > new Date() ? "SCHEDULED" : "ACTIVE" }));
 }
+
+// V2.1 Phase F: deactivate several accounts. Each runs the normal single-user
+// deactivation (takeover protection, last-CEO and protected-identity rules)
+// and reports its own result.
+export async function bulkDeactivate(actor, userIds) {
+  const results = [];
+  for (const id of [...new Set(userIds)]) {
+    try { await deactivateUser(actor, id); results.push({ userId: id, ok: true }); }
+    catch (error) { results.push({ userId: id, ok: false, error: error.message }); }
+  }
+  return { succeeded: results.filter((r) => r.ok).length, failed: results.filter((r) => !r.ok).length, results };
+}

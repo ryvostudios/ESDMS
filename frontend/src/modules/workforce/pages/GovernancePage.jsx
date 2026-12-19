@@ -37,6 +37,19 @@ export function GovernancePage() {
   const [pendingBundleAction, setPendingBundleAction] = useState(null);
   // V2.1 Phase F: assign several bundles in one confirmation.
   const [pickedBundles, setPickedBundles] = useState(new Set());
+  // V2.1 Phase F: deactivate several accounts (each with the single-account rules).
+  const canBulkDeactivate = hasPermission("users.deactivate");
+  const [pickedUsers, setPickedUsers] = useState(new Set());
+  const [confirmBulkDeactivate, setConfirmBulkDeactivate] = useState(false);
+  const [bulkMessage, setBulkMessage] = useState(null);
+  async function bulkDeactivate() {
+    const r = await api.bulkDeactivateUsers([...pickedUsers]);
+    const failed = r.data.results.filter((x) => !x.ok).map((x) => `${users.find((u) => u.id === x.userId)?.fullName ?? x.userId}: ${x.error}`);
+    setBulkMessage(`${r.data.succeeded} deactivated${failed.length ? `; not deactivated: ${failed.join("; ")}` : ""}.`);
+    setPickedUsers(new Set());
+    setConfirmBulkDeactivate(false);
+    await load();
+  }
 
   const load = () =>
     api
@@ -155,10 +168,26 @@ export function GovernancePage() {
       <div className={styles.layout}>
         <section className={styles.section}>
           <h2 className={styles.sectionTitle}>Users</h2>
+          {canBulkDeactivate && (
+            <p>
+              <Button variant="secondary" disabled={!pickedUsers.size} onClick={() => setConfirmBulkDeactivate(true)}>Deactivate selected ({pickedUsers.size})</Button>
+            </p>
+          )}
+          {bulkMessage && <p role="status">{bulkMessage}</p>}
+          <ConfirmActionDialog
+            open={confirmBulkDeactivate}
+            onClose={() => setConfirmBulkDeactivate(false)}
+            title={`Deactivate ${pickedUsers.size} account(s)?`}
+            message="Each account is signed out and can no longer sign in. Protected accounts and the last active CEO are refused. Accounts can be reactivated later."
+            confirmLabel="Deactivate accounts"
+            variant="danger"
+            onConfirm={bulkDeactivate}
+          />
 
           <table className={styles.table}>
             <thead>
               <tr>
+                {canBulkDeactivate && <th><span className={styles.userEmail}>Select</span></th>}
                 <th>User</th>
                 <th>Role</th>
                 <th>Status</th>
@@ -170,6 +199,12 @@ export function GovernancePage() {
                   key={user.id}
                   className={[styles.userRow, selected?.id === user.id ? styles.userRowSelected : ""].filter(Boolean).join(" ")}
                 >
+                  {canBulkDeactivate && (
+                    <td>{user.isActive && (
+                      <input type="checkbox" aria-label={`Select ${user.fullName}`} checked={pickedUsers.has(user.id)}
+                        onChange={() => setPickedUsers((prev) => { const next = new Set(prev); if (next.has(user.id)) next.delete(user.id); else next.add(user.id); return next; })} />
+                    )}</td>
+                  )}
                   <td>
                     {/* A native <button> — not the <tr> — is the selection
                         control: focusable by keyboard, activates on
