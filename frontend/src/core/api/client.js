@@ -30,7 +30,9 @@ export function configureStepUp(handler) {
 }
 
 async function request(method, path, options = {}) {
-  const { body, isForm, suppressUnauthorizedHandling, noStepUpRetry } = options;
+  const { body, suppressUnauthorizedHandling, noStepUpRetry } = options;
+  // A FormData body is always sent as multipart (never JSON-encoded to "{}").
+  const isForm = options.isForm ?? body instanceof FormData;
   const headers = { ...options.headers };
 
   if (body && !isForm) {
