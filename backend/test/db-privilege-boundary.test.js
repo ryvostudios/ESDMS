@@ -137,6 +137,48 @@ const CAPABILITY_BUNDLE_TABLES = [
 const RUNTIME_APPLICATION_TABLES = [
   ...APPLICATION_TABLES,
   "cms_settings",
+  "module_states",
+  "it_authority_requests",
+  "password_recovery_tokens",
+  "attendance_policies",
+  "attendance_statuses",
+  "attendance_eligibility",
+  "public_holidays",
+  "attendance_sessions",
+  "attendance_records",
+  "attendance_correction_attachments", "attendance_correction_requests",
+  "attendance_amendments",
+  "attendance_events",
+  "rotation_policy_versions",
+  "rotation_enrollments",
+  "leave_type_versions",
+  "entitlement_adjustments",
+  "entitlement_lots",
+  "entitlement_allocations",
+  "leave_request_messages",
+  "leave_request_attachments",
+  "module_event_cursors",
+  "entitlement_settings",
+  "dashboard_preferences",
+  "dashboard_settings",
+  "staffing_thresholds",
+  "notification_reads",
+  "notification_preferences",
+  "notification_defaults",
+  "notification_template_versions",
+  "help_article_versions",
+  "push_subscriptions",
+  "job_runs",
+  "report_exports",
+  "report_saved_configs",
+  "job_schedules",
+  "scheduler_nonces",
+  "backup_settings",
+  "backup_destinations",
+  "backup_runs",
+  "backup_uploads",
+  "announcements",
+  "user_mfa",
   "cloud_storage_connections",
   "cloud_storage_active",
   "cloud_storage_oauth_states",
@@ -499,7 +541,7 @@ test("runtime provisioning SQL is secret-safe, explicit, and contains no legacy 
 
   const explicitGrant = sql.match(/GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE([\s\S]*?)TO esdms_runtime;/i)?.[1];
   assert.ok(explicitGrant, "expected one explicit runtime table grant");
-  for (const table of RUNTIME_APPLICATION_TABLES.filter((name) => !["cms_settings", "cloud_storage_connections", "cloud_storage_active", "cloud_storage_oauth_states", "cloud_storage_objects"].includes(name) && !CAPABILITY_BUNDLE_TABLES.includes(name))) {
+  for (const table of RUNTIME_APPLICATION_TABLES.filter((name) => !["cms_settings", "cloud_storage_connections", "cloud_storage_active", "cloud_storage_oauth_states", "cloud_storage_objects", "module_states", "it_authority_requests", "password_recovery_tokens", "attendance_policies", "attendance_statuses", "attendance_eligibility", "public_holidays", "attendance_sessions", "attendance_records", "attendance_correction_attachments", "attendance_correction_requests", "attendance_amendments", "attendance_events", "rotation_policy_versions", "rotation_enrollments", "leave_type_versions", "entitlement_adjustments", "entitlement_lots", "entitlement_allocations", "leave_request_messages", "leave_request_attachments", "module_event_cursors", "entitlement_settings", "dashboard_preferences", "dashboard_settings", "staffing_thresholds", "notification_reads", "notification_preferences", "notification_defaults", "notification_template_versions", "help_article_versions", "push_subscriptions", "job_runs", "announcements", "report_exports", "report_saved_configs", "job_schedules", "scheduler_nonces", "backup_settings", "backup_destinations", "backup_runs", "backup_uploads"].includes(name) && !CAPABILITY_BUNDLE_TABLES.includes(name))) {
     assert.match(explicitGrant, new RegExp(`public\\.${table}\\b`));
   }
   assert.match(sql, /GRANT SELECT ON TABLE\s+public\.permission_bundles,\s+public\.permission_bundle_permissions\s+TO esdms_runtime/is);
@@ -512,6 +554,10 @@ test("runtime provisioning SQL is secret-safe, explicit, and contains no legacy 
   assert.match(sql, /DROP POLICY IF EXISTS esdms_runtime_access ON public\.pgmigrations/);
   assert.doesNotMatch(sql, /CREATE POLICY[^;]+pgmigrations/is);
   assert.doesNotMatch(sql, /BYPASSRLS\s*;/i);
+  // A-1: the only dynamic grant is SELECT to the operator-created backup role.
+  const dynamicGrants = [...executableSql.matchAll(/format\('GRANT([^']*)'/g)].map((m) => m[1]);
+  assert.deepEqual(dynamicGrants, [" SELECT ON %s public.%I TO esdms_backup"]);
+  assert.doesNotMatch(executableSql, /CREATE\s+ROLE\s+esdms_backup|ALTER\s+ROLE\s+esdms_backup/i);
 });
 
 test("psql provisioning suppresses echo and converges twice to the verified least-privilege boundary", async (t) => {
@@ -572,7 +618,9 @@ test("psql provisioning suppresses echo and converges twice to the verified leas
     for (const row of directTablePrivileges.rows) {
       const expected = ["cms_settings", "cloud_storage_connections", "cloud_storage_active"].includes(row.table_name)
         ? ["SELECT", "UPDATE"]
-        : row.table_name === "cloud_storage_objects"
+        : ["notification_template_versions", "help_article_versions"].includes(row.table_name)
+        ? ["INSERT", "SELECT"]
+        : ["cloud_storage_objects", "module_states", "it_authority_requests", "password_recovery_tokens", "attendance_policies", "attendance_statuses", "attendance_eligibility", "public_holidays", "attendance_sessions", "attendance_records", "attendance_correction_attachments", "attendance_correction_requests", "attendance_amendments", "attendance_events", "rotation_policy_versions", "rotation_enrollments", "leave_type_versions", "entitlement_adjustments", "entitlement_lots", "entitlement_allocations", "leave_request_messages", "leave_request_attachments", "module_event_cursors", "entitlement_settings", "dashboard_preferences", "dashboard_settings", "staffing_thresholds", "notification_reads", "notification_preferences", "notification_defaults", "notification_template_versions", "help_article_versions", "push_subscriptions", "job_runs", "announcements", "report_exports", "report_saved_configs", "job_schedules", "scheduler_nonces", "backup_settings", "backup_destinations", "backup_runs", "backup_uploads"].includes(row.table_name)
         ? ["INSERT", "SELECT", "UPDATE"]
         : ["user_permission_bundle_assignments", "cloud_storage_oauth_states"].includes(row.table_name)
         ? ["DELETE", "INSERT", "SELECT"]
@@ -758,6 +806,35 @@ test("missing runtime password fails closed before creating or granting the role
   assert.notEqual(result.status, 0);
   assert.match(`${result.stdout}\n${result.stderr}`, /ESDMS_RUNTIME_PASSWORD is required/);
   await assertRuntimeRoleAbsentAndRlsIntact();
+});
+
+// Acceptance review A-1: a release that adds a table must not silently stop
+// the operator-provisioned backup identity from dumping it.
+test("release provisioning keeps an existing backup identity able to read new tables, read-only", async (t) => {
+  const databaseUrl = assertIsDisposableTestDatabase();
+  if (!assertPsqlAvailable(t)) {
+    return;
+  }
+  await pool.query(`DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'esdms_backup') THEN
+    CREATE ROLE esdms_backup NOLOGIN; END IF; END $$`);
+  await pool.query("CREATE TABLE public.acceptance_backup_probe (id bigserial PRIMARY KEY, note text)");
+  try {
+    const before = await pool.query("SELECT has_table_privilege('esdms_backup', 'public.acceptance_backup_probe', 'SELECT') AS can_read");
+    assert.equal(before.rows[0].can_read, false, "a newly migrated table starts unreadable to the backup identity");
+    await cleanupRuntimeRole();
+    assertProvisioningSucceeded(runProvisioning(databaseUrl, { runtimePassword: crypto.randomBytes(24).toString("base64url") }), "release provisioning");
+    const { rows: [after] } = await pool.query(`SELECT
+        has_table_privilege('esdms_backup', 'public.acceptance_backup_probe', 'SELECT') AS can_read,
+        has_table_privilege('esdms_backup', 'public.acceptance_backup_probe', 'INSERT, UPDATE, DELETE, TRUNCATE') AS can_write,
+        has_sequence_privilege('esdms_backup', 'public.acceptance_backup_probe_id_seq', 'SELECT') AS can_read_sequence,
+        has_sequence_privilege('esdms_backup', 'public.acceptance_backup_probe_id_seq', 'USAGE, UPDATE') AS can_use_sequence,
+        has_schema_privilege('esdms_backup', 'public', 'CREATE') AS can_create`);
+    assert.deepEqual(after, { can_read: true, can_write: false, can_read_sequence: true, can_use_sequence: false, can_create: false });
+    const { rows: [role] } = await pool.query("SELECT rolbypassrls, rolsuper, rolcreaterole FROM pg_roles WHERE rolname = 'esdms_backup'");
+    assert.equal(role.rolsuper || role.rolcreaterole, false, "release provisioning never widens the role's attributes");
+  } finally {
+    await pool.query("DROP TABLE IF EXISTS public.acceptance_backup_probe");
+  }
 });
 
 test("short runtime password fails closed before creating or granting the role", async (t) => {

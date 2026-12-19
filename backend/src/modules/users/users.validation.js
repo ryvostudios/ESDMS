@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { ASSIGNABLE_ROLES } from "./users.authorization.js";
+import { PROTECTED_ROLES } from "./users.authorization.js";
+
+// Protected roles (CEO) are not even a valid value here: they are created only
+// through their dedicated bootstrap/approval paths.
+const assignableRole = z.string().trim().min(2).max(60).refine((role) => !PROTECTED_ROLES.has(role), "Role is not assignable.");
 
 // No `password` field: governance-created accounts always get a
 // server-generated temporary password (ESDMS-001) — the creator never
@@ -7,13 +11,13 @@ import { ASSIGNABLE_ROLES } from "./users.authorization.js";
 export const createUserSchema = z.object({
   email: z.string().trim().toLowerCase().email(),
   fullName: z.string().trim().min(2).max(150),
-  role: z.enum(ASSIGNABLE_ROLES),
+  role: assignableRole,
   siteId: z.string().uuid().optional(),
   departmentId: z.string().uuid().optional().nullable(),
 });
 
 export const changeRoleSchema = z.object({
-  role: z.enum(ASSIGNABLE_ROLES),
+  role: assignableRole,
 });
 
 export const permissionOverrideSchema = z.object({

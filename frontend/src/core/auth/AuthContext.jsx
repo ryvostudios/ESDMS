@@ -1,3 +1,4 @@
+import { releaseThisDevice } from "../../modules/notifications/push.js";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { apiClient, configureApiClient } from "../api/client.js";
 
@@ -37,6 +38,15 @@ export function AuthProvider({ children }) {
       { email, password, rememberMe },
       { suppressUnauthorizedHandling: true },
     );
+    // Two-step verification: no session yet; the caller completes it.
+    if (response.data.mfaRequired) return { mfaRequired: true, challenge: response.data.challenge };
+    setUser(response.data.user);
+    setStatus("authenticated");
+    return { mfaRequired: false };
+  }, []);
+
+  const completeMfaLogin = useCallback(async (challenge, code) => {
+    const response = await apiClient.post("/auth/login/mfa", { challenge, code }, { suppressUnauthorizedHandling: true });
     setUser(response.data.user);
     setStatus("authenticated");
   }, []);
@@ -48,6 +58,8 @@ export function AuthProvider({ children }) {
   // still be live server-side. Callers should catch and surface the
   // rejection (see TopBar.jsx) rather than treating this as fire-and-forget.
   const logout = useCallback(async () => {
+    // A shared device must stop receiving the previous user's push.
+    await releaseThisDevice();
     await apiClient.post("/auth/logout", undefined, { suppressUnauthorizedHandling: true });
     clearSession();
   }, [clearSession]);
@@ -73,8 +85,8 @@ export function AuthProvider({ children }) {
   // refreshUser() (which would call /auth/me and surface its 401 as if it
   // were a real error).
   const value = useMemo(
-    () => ({ user, status, login, logout, hasPermission, refreshUser, clearSession }),
-    [user, status, login, logout, hasPermission, refreshUser, clearSession],
+    () => ({ user, status, login, completeMfaLogin, logout, hasPermission, refreshUser, clearSession }),
+    [user, status, login, completeMfaLogin, logout, hasPermission, refreshUser, clearSession],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

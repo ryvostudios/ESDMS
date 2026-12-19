@@ -101,3 +101,16 @@ export function buildFakePhotoForm(fields) {
 
   return form;
 }
+
+// Re-verifies (POST /security/step-up) and returns a Cookie header carrying
+// both the session and the short-lived step-up claim.
+export async function withStepUp(baseUrl, cookie, password = TEST_PASSWORD, code) {
+  const response = await fetch(`${baseUrl}/api/v1/security/step-up`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: "http://localhost:5173", Cookie: cookie },
+    body: JSON.stringify(code ? { password, code } : { password }),
+  });
+  const setCookie = response.headers.get("set-cookie");
+  if (!response.ok || !setCookie) throw new Error(`Step-up failed (${response.status}).`);
+  return `${cookie}; ${setCookie.split(";")[0]}`;
+}

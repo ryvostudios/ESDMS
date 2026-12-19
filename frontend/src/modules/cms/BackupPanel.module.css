@@ -1,0 +1,11 @@
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--space-3); }
+.tile { display: flex; flex-direction: column; gap: 2px; padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); min-width: 0; }
+.tileLabel { font-size: var(--text-xs); color: var(--color-text-muted); }
+.tileValue { font-weight: 600; overflow-wrap: anywhere; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-3); align-items: end; }
+.inline { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin-top: var(--space-2); }
+.inline > * { width: auto; }
+.toggle { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); min-height: 40px; overflow-wrap: anywhere; }
+.checks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 0 var(--space-3); }
+.wrap { flex-wrap: wrap; }
+.wrap > :first-child { flex: 1 1 240px; }

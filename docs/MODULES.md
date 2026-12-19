@@ -55,8 +55,11 @@ Current status:
 Authentication (cookie session + revocation), users/roles/departments/sites,
 authorization, audit logging, notification outbox (in-app + WhatsApp,
 site-scoped), file/evidence storage (legacy local/Supabase plus connected Dropbox/Google Drive), and security
-middleware are implemented and used by Gate Pass. Reporting/export remains
-unstarted.
+middleware are implemented and used by Gate Pass. Reporting/export exists
+per module (Workforce XLSX report catalog and bounded ZIP export in
+`backend/src/modules/reports/reports.service.js`; permission-aware procurement
+Excel exports in `procurement-reports.service.js`); the cross-module Reports & Exports Center now discovers module-owned
+providers. See the current [component audit](v2/COMPONENT_AUDIT.md).
 
 ---
 
@@ -70,7 +73,9 @@ Challan, Demand List) are in place; see "Document branding" in
 [CMS.md](./CMS.md). Cloud storage Phase 1 has automated and simulated browser
 verification plus disposable local Dropbox OAuth/upload/download verification.
 Google Drive live OAuth remains deferred; see [CLOUD_STORAGE.md](./CLOUD_STORAGE.md).
-Attendance remains deferred.
+Attendance, Rotation/Leave and Workforce Insights are implemented locally.
+Current V2 acceptance and external gates are tracked in
+[v2/CURRENT_STATUS.md](v2/CURRENT_STATUS.md).
 
 ---
 
@@ -292,8 +297,10 @@ as universal receivers.
 
 Current status:
 
-**Planned — not implemented** (part of Procurement & Material Receiving
-V1's checkpoint 7; see §5's status).
+**Implemented** as Procurement & Material Receiving V1 Checkpoint 7 —
+backend `backend/src/modules/receiving/`, frontend
+`frontend/src/modules/receiving/`, migration `1787419000000_material-receiving.js`
+(see §5's status).
 
 ---
 
@@ -348,6 +355,9 @@ Current status:
 Gate Pass is now a stable, protected existing module. Workforce/Employee
 Management is the current active development target, per explicit
 instruction, with Inventory deferred until after it.
+
+Attendance (V2 Phase 3) is implemented as its own module — see
+`docs/v2/ATTENDANCE.md`.
 
 Planned governance model: CEO (highest application authority, terminal-only
 bootstrap, no self-promotion by anyone else) → Upper Management (broad

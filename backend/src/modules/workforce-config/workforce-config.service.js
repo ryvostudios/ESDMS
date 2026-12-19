@@ -85,7 +85,7 @@ export async function listFieldsForActor(actor, context) {
   if (context === "management") {
     if (managesConfiguration(actor)) return rows;
     return rows
-      .filter((row) => (actor.role === "UPPER_MANAGEMENT" ? row.management_can_view : row.hr_can_view))
+      .filter((row) => (actor.fieldAudience === "MANAGEMENT" ? row.management_can_view : row.hr_can_view))
       .map((row) => ({
         id: row.id,
         section_id: row.section_id,

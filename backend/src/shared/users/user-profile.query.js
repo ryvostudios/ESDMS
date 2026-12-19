@@ -70,7 +70,8 @@ export const USER_PROFILE_QUERY = `SELECT
   u.id, u.email, u.full_name, u.is_active, u.site_id, u.session_version,
   u.must_change_password,
   ${DEPARTMENT_EXPRESSION} AS department_id,
-  r.name AS role, r.is_active AS role_is_active,
+  r.name AS role, r.is_active AS role_is_active, r.field_audience,
+  EXISTS (SELECT 1 FROM user_mfa m WHERE m.user_id = u.id AND m.enabled_at IS NOT NULL) AS mfa_enabled,
   s.is_active AS site_is_active,
   e.id AS employee_id,
   COALESCE(perm.codes, '{}') AS permissions

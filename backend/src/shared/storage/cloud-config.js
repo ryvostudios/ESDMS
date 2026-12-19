@@ -1,6 +1,9 @@
 import { ServiceUnavailableError } from '../errors/app-error.js';
 
-export const PROVIDERS = ['dropbox', 'google_drive'];
+export const PROVIDERS = ['dropbox', 'google_drive', 'onedrive'];
+// OneDrive is connected for backups only (V2 Phase 8); it can't become the
+// operational document store (cloud-storage.service activate()).
+export const OPERATIONAL_PROVIDERS = ['dropbox', 'google_drive'];
 export function cloudConfig(env = process.env) {
   const key = env.CLOUD_STORAGE_MASTER_KEY;
   if (key && (!/^[A-Za-z0-9+/]{43}=$/.test(key) || Buffer.from(key, 'base64').length !== 32)) {
@@ -9,6 +12,7 @@ export function cloudConfig(env = process.env) {
   const providers = {
     dropbox: { clientId: env.DROPBOX_CLIENT_ID, clientSecret: env.DROPBOX_CLIENT_SECRET },
     google_drive: { clientId: env.GOOGLE_DRIVE_CLIENT_ID, clientSecret: env.GOOGLE_DRIVE_CLIENT_SECRET },
+    onedrive: { clientId: env.ONEDRIVE_CLIENT_ID, clientSecret: env.ONEDRIVE_CLIENT_SECRET, tenant: env.ONEDRIVE_TENANT || 'organizations' },
   };
   if (!key && Object.values(providers).some(p => p.clientId || p.clientSecret)) {
     throw new Error('Cloud storage encryption must be configured before provider application credentials.');

@@ -9,8 +9,9 @@ export function getDemand(id) {
   return apiClient.get(`/demands/${id}`);
 }
 
-export function createDemand(input) {
-  return apiClient.post("/demands", input);
+// `requestKey`: the Idempotency-Key of this submission (repeat it on retry).
+export function createDemand(input, requestKey) {
+  return apiClient.post("/demands", input, requestKey ? { headers: { "Idempotency-Key": requestKey } } : undefined);
 }
 
 export function updateDemandDraft(id, input) {

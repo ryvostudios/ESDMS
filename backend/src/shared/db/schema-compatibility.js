@@ -16,8 +16,8 @@ import { USER_PROFILE_QUERY } from "../users/user-profile.query.js";
 // relation in the range table at executor start, before a single row is read.
 const SERVING_PROBE_USER_ID = "00000000-0000-0000-0000-000000000000";
 
-export const EXPECTED_MIGRATION = "1787437000000_cms-web-pwa-branding";
-export const EXPECTED_MIGRATION_COUNT = 48;
+export const EXPECTED_MIGRATION = "1787457000000_create-idempotency";
+export const EXPECTED_MIGRATION_COUNT = 68;
 
 // Readiness answers ONE question: can this instance actually serve traffic
 // right now, as the role it is actually connected as.
@@ -155,6 +155,24 @@ const SCHEMA_STATE_SQL = `
       ((table_name='permissions' AND column_name IN ('display_name','category','help_text')) OR
        (table_name='governance_audit_log' AND column_name='scope_site_id'))) AS cms_columns_present,
     EXISTS (SELECT 1 FROM cms_settings WHERE key='company.app_icon' AND category='branding') AS cms_app_icon_present,
+    EXISTS (SELECT 1 FROM cms_settings WHERE key='navigation.primary' AND category='content') AS cms_navigation_present,
+    EXISTS (SELECT 1 FROM cms_settings WHERE key='theme.palette' AND category='branding') AS cms_theme_present,
+    EXISTS (SELECT 1 FROM cms_settings WHERE key='document.templates' AND category='branding') AS cms_document_templates_present,
+    (SELECT count(*)=2 FROM information_schema.columns WHERE table_schema='public' AND table_name='rotation_policies' AND column_name IN ('approaching_percent','settings_revision')) AS rotation_settings_present,
+    (SELECT count(*)=2 FROM pg_indexes WHERE schemaname='public' AND indexname IN ('gate_passes_client_request_uniq','material_demands_client_request_uniq')) AS create_idempotency_present,
+    to_regclass('public.help_article_versions') IS NOT NULL AS cms_help_present,
+    to_regclass('public.module_states') IS NOT NULL AS module_states_present,
+    to_regclass('public.it_authority_requests') IS NOT NULL AS it_authority_requests_present,
+    (to_regclass('public.user_mfa') IS NOT NULL AND to_regclass('public.password_recovery_tokens') IS NOT NULL) AS privileged_security_present,
+    (to_regclass('public.attendance_records') IS NOT NULL AND to_regclass('public.attendance_events') IS NOT NULL
+      AND to_regclass('public.attendance_correction_attachments') IS NOT NULL) AS attendance_present,
+    (to_regclass('public.entitlement_lots') IS NOT NULL AND to_regclass('public.entitlement_allocations') IS NOT NULL AND to_regclass('public.leave_request_messages') IS NOT NULL) AS entitlements_present,
+    (to_regclass('public.dashboard_preferences') IS NOT NULL AND to_regclass('public.staffing_thresholds') IS NOT NULL) AS dashboards_present,
+    (to_regclass('public.notification_reads') IS NOT NULL AND to_regclass('public.push_subscriptions') IS NOT NULL AND to_regclass('public.announcements') IS NOT NULL
+      AND to_regclass('public.notification_template_versions') IS NOT NULL) AS notification_center_present,
+    (to_regclass('public.report_exports') IS NOT NULL AND to_regclass('public.report_saved_configs') IS NOT NULL) AS report_center_present,
+    (to_regclass('public.backup_runs') IS NOT NULL AND to_regclass('public.job_schedules') IS NOT NULL AND to_regclass('public.backup_destinations') IS NOT NULL) AS backup_present,
+    EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='roles' AND column_name='field_audience') AS role_field_audience_present,
     EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='public.governance_audit_log'::regclass
       AND tgname='governance_audit_scope_snapshot' AND tgenabled='O' AND NOT tgisinternal) AS cms_audit_scope_trigger_present,
     EXISTS (
@@ -223,6 +241,22 @@ const REQUIRED_SCHEMA_OBJECTS = [
   ["cloud_storage_columns_present", "cloud storage connection, OAuth and object-reference columns"],
   ["cms_columns_present", "CMS permission metadata and audit scope columns"],
   ["cms_app_icon_present", "CMS application icon setting"],
+  ["cms_navigation_present", "CMS navigation setting"],
+  ["cms_theme_present", "CMS company palette setting"],
+  ["cms_document_templates_present", "CMS official document templates"],
+  ["rotation_settings_present", "Rotation approaching-eligibility settings"],
+  ["create_idempotency_present", "Create idempotency keys"],
+  ["cms_help_present", "CMS help article versions"],
+  ["module_states_present", "table module_states"],
+  ["it_authority_requests_present", "table it_authority_requests"],
+  ["privileged_security_present", "tables user_mfa and password_recovery_tokens"],
+  ["attendance_present", "attendance tables"],
+  ["entitlements_present", "entitlement tables"],
+  ["dashboards_present", "dashboard tables"],
+  ["notification_center_present", "notification center tables"],
+  ["report_center_present", "report center tables"],
+  ["backup_present", "backup and scheduling tables"],
+  ["role_field_audience_present", "column roles.field_audience"],
   ["cms_audit_scope_trigger_present", "trigger governance_audit_scope_snapshot"],
   ["required_column_present", "material_demands.draft_delete_eligible"],
   ["rollback_trigger_present", "trigger material_demands_forbid_draft_rollback"],

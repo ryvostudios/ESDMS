@@ -48,14 +48,14 @@ export async function nextGatePassNumber(client) {
   return `ESD-${year}-${String(result.rows[0].last_value).padStart(6, "0")}`;
 }
 
-export async function insertDraft(client, gatePassNumber, actorId, siteId, departmentId, input) {
+export async function insertDraft(client, gatePassNumber, actorId, siteId, departmentId, input, clientRequestId = null) {
   const result = await client.query(
     `INSERT INTO gate_passes
        (gate_pass_number, issuing_department_id, requested_by, destination,
         driver_name, driver_phone, vehicle_registration, job_order_id, purpose,
         expected_return_date, remarks, created_by_user_id, site_id,
-        driver_id, vehicle_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+        driver_id, vehicle_id, client_request_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
      RETURNING id`,
     [
       gatePassNumber,
@@ -73,6 +73,7 @@ export async function insertDraft(client, gatePassNumber, actorId, siteId, depar
       siteId,
       input.driverId || null,
       input.vehicleId || null,
+      clientRequestId,
     ],
   );
 
@@ -148,13 +149,13 @@ export async function lockDetailById(client, id) {
   return result.rows[0] || null;
 }
 
-export async function findById(id) {
-  const result = await pool.query(`SELECT ${DETAIL_COLUMNS} ${DETAIL_FROM} WHERE gp.id = $1`, [id]);
+export async function findById(id, executor = pool) {
+  const result = await executor.query(`SELECT ${DETAIL_COLUMNS} ${DETAIL_FROM} WHERE gp.id = $1`, [id]);
   return result.rows[0] || null;
 }
 
-export async function findItemsByGatePassId(gatePassId) {
-  const result = await pool.query(
+export async function findItemsByGatePassId(gatePassId, executor = pool) {
+  const result = await executor.query(
     `SELECT id, line_no, description, part_number, quantity, unit
      FROM gate_pass_items WHERE gate_pass_id = $1 ORDER BY line_no`,
     [gatePassId],
@@ -163,8 +164,8 @@ export async function findItemsByGatePassId(gatePassId) {
   return result.rows;
 }
 
-export async function findAuditLogByGatePassId(gatePassId) {
-  const result = await pool.query(
+export async function findAuditLogByGatePassId(gatePassId, executor = pool) {
+  const result = await executor.query(
     `SELECT al.id, al.action, al.previous_status, al.new_status, al.metadata, al.created_at,
             al.actor_user_id, u.full_name AS actor_name
      FROM gate_pass_audit_log al

@@ -1,13 +1,22 @@
 export const AREAS = [
+  { id: 'overview', label: 'System Overview', permissions: ['cms.system.view'] },
   { id: 'organization', label: 'Organization', permissions: ['departments.manage', 'positions.manage'] },
   { id: 'users', label: 'Users & Access', permissions: ['users.view'] },
+  { id: 'roles', label: 'Roles & Permissions', permissions: ['roles.view', 'roles.manage'] },
+  { id: 'it-authority', label: 'IT Manager Authority', permissions: ['it_authority.request', 'it_authority.approve'] },
+  { id: 'security', label: 'Password Recovery & MFA', permissions: ['security.recovery.initiate', 'security.mfa.manage'] },
   { id: 'permissions', label: 'Permission Catalog', permissions: ['cms.permissions.view', 'cms.permissions.manage'] },
   { id: 'workforce', label: 'Workforce Configuration', permissions: ['workforce.configuration.manage', 'employment_types.manage', 'rotation.manage', 'leave.manage'] },
   { id: 'branding', label: 'Branding', permissions: ['cms.branding.manage'] },
   { id: 'content', label: 'Application Content', permissions: ['cms.content.manage'] },
+  { id: 'help', label: 'Help Content', permissions: ['cms.content.manage'] },
   { id: 'integrations', label: 'Integrations', permissions: ['cms.integrations.view','cms.integrations.manage'] },
   { id: 'audit', label: 'Audit Center', permissions: ['cms.audit.view'] },
+  { id: 'modules', label: 'Module Management', permissions: ['modules.view', 'modules.manage'] },
   { id: 'system', label: 'System', permissions: ['cms.system.view'] },
+  { id: 'dashboards', label: 'Dashboards', permissions: ['dashboard.configure'] },
+  { id: 'notifications', label: 'Notification Management', permissions: ['notifications.manage'] },
+  { id: 'backup', label: 'Backup & Recovery', permissions: ['backup.view'] },
 ];
 export const SETTINGS = Object.freeze({
   'company.display_name': { category:'branding', label:'Company display name', description:'Public company name on the sign-in screen. Does not change issued documents.', max:150, min:1 },
@@ -21,4 +30,5 @@ export const SETTINGS = Object.freeze({
   'login.help': { category:'content', label:'Sign-in help', description:'Public explanatory text below the sign-in heading.', max:500, min:0 },
   'dashboard.announcement': { category:'content', label:'Dashboard announcement', description:'Public company announcement displayed in the authenticated application. Do not enter confidential information.', max:1000, min:0 },
   'support.help': { category:'content', label:'Support information', description:'Public support instructions displayed in the application.', max:500, min:0 },
+  'maintenance.notice': { category:'content', label:'Maintenance notice', description:'Public, company-wide notice shown on the sign-in screen and at the top of every page (for example a planned maintenance window). Leave empty to hide it. Use Module Management to actually restrict modules.', max:300, min:0 },
 });

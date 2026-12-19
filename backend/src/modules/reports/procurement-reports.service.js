@@ -1,7 +1,8 @@
 import ExcelJS from "exceljs";
 import pool from "../../config/database.js";
 import { ForbiddenError, NotFoundError, ValidationError } from "../../shared/errors/app-error.js";
-import { sanitizeCell, safeExportFilename } from "../../shared/reports/excel-safety.js";
+import { safeExportFilename } from "../../shared/reports/excel-safety.js";
+import { branding, tableReport } from "../../shared/reports/workbook.js";
 import { recordGovernanceAudit } from "../../shared/audit/governance-audit.repository.js";
 import { resolveSupplyChainScope } from "../../shared/authorization/supply-chain-scope.js";
 
@@ -82,9 +83,6 @@ function buildScopeClause(actor, filters, { siteColumn, departmentColumn, dateCo
 // not justify one.
 const MAX_EXPORT_ROWS = 50_000;
 
-const MONEY = "#,##0.00";
-const QUANTITY = "#,##0.00";
-const DATETIME = "yyyy-mm-dd hh:mm";
 
 // Every dataset declares its operational columns and, separately, its
 // commercial ones. `commercial` columns are only ever selected and written
@@ -477,27 +475,12 @@ export function procurementExportCatalog(actor) {
     .map(([key, dataset]) => ({ key, name: dataset.name, includesPricing: includePrices }));
 }
 
-function writeCell(row, column, value) {
-  if (value === null || value === undefined) return "";
+const TYPE = { money: "money", quantity: "decimal", number: "number", datetime: "datetime" };
 
-  switch (column.type) {
-    case "money":
-    case "quantity":
-      // Kept as a real number so the spreadsheet can total it, with an
-      // explicit format rather than a pre-formatted string.
-      return Number(value);
-    case "number":
-      return Number(value);
-    case "datetime":
-      return new Date(value);
-    default:
-      // OWASP formula-injection mitigation for every user-controllable
-      // string (item names, notes, people's names) — see excel-safety.js.
-      return sanitizeCell(String(value));
-  }
-}
-
-export async function generateProcurementExport(actor, datasetKey, filters) {
+// Renders into `workbook` (module endpoint and the Reports & Exports Center).
+// Redaction stays a query-projection decision: without a price capability
+// the dataset's SQL never selects a price column (see canSeePrices).
+export async function renderProcurementExport(actor, datasetKey, filters, workbook) {
   assertCanExport(actor);
 
   const dataset = DATASETS[datasetKey];
@@ -523,51 +506,32 @@ export async function generateProcurementExport(actor, datasetKey, filters) {
     );
   }
 
+  const appliedFilters = {
+    siteId: filters.siteId || null,
+    departmentId: filters.departmentId || null,
+    from: filters.from || null,
+    to: filters.to || null,
+    status: filters.status || null,
+    reference: filters.reference || null,
+  };
+  tableReport(workbook, {
+    brand: await branding(), title: dataset.name, sheetName: built.sheet,
+    context: [appliedFilters.from || appliedFilters.to ? `Period ${appliedFilters.from ?? "start"} to ${appliedFilters.to ?? "today"}` : "All dates",
+      appliedFilters.status ? `status ${appliedFilters.status}` : null, includePrices ? "includes prices (authorized)" : "without prices"].filter(Boolean).join(" · "),
+    columns: built.columns.map((c) => ({ key: c.key, header: c.header, width: c.width, type: TYPE[c.type] })),
+    rows: result.rows,
+    summary: [["Prices included", includePrices ? "Yes" : "No"]],
+  });
+
+  return { count: result.rowCount, metadata: { dataset: datasetKey, recordCount: result.rowCount, includedPricing: includePrices, filters: appliedFilters } };
+}
+
+export async function generateProcurementExport(actor, datasetKey, filters) {
   const workbook = new ExcelJS.Workbook();
-  const sheet = workbook.addWorksheet(built.sheet);
-  sheet.columns = built.columns.map((column) => ({
-    header: column.header,
-    key: column.key,
-    width: column.width,
-  }));
-  sheet.getRow(1).font = { bold: true };
-
-  for (const row of result.rows) {
-    const written = {};
-    for (const column of built.columns) {
-      written[column.key] = writeCell(row, column, row[column.key]);
-    }
-    sheet.addRow(written);
-  }
-
-  built.columns.forEach((column, index) => {
-    const excelColumn = sheet.getColumn(index + 1);
-    if (column.type === "money") excelColumn.numFmt = MONEY;
-    if (column.type === "quantity") excelColumn.numFmt = QUANTITY;
-    if (column.type === "datetime") excelColumn.numFmt = DATETIME;
-  });
-
+  const { metadata } = await renderProcurementExport(actor, datasetKey, filters, workbook);
   const buffer = await workbook.xlsx.writeBuffer();
-
-  await recordGovernanceAudit(pool, {
-    actorUserId: actor.id,
-    action: "PROCUREMENT_EXPORT_GENERATED",
-    metadata: {
-      dataset: datasetKey,
-      recordCount: result.rowCount,
-      includedPricing: includePrices,
-      // The filters actually applied, so an export is reproducible and its
-      // scope is provable after the fact.
-      filters: {
-        siteId: filters.siteId || null,
-        departmentId: filters.departmentId || null,
-        from: filters.from || null,
-        to: filters.to || null,
-        status: filters.status || null,
-        reference: filters.reference || null,
-      },
-    },
-  });
-
+  // The filters actually applied are in metadata, so an export is
+  // reproducible and its scope is provable after the fact.
+  await recordGovernanceAudit(pool, { actorUserId: actor.id, action: "PROCUREMENT_EXPORT_GENERATED", metadata });
   return { buffer, filename: safeExportFilename(datasetKey, "xlsx") };
 }

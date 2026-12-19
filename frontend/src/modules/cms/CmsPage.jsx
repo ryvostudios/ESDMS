@@ -1,4 +1,16 @@
+import { DashboardSettingsPanel } from './DashboardSettingsPanel.jsx';
+import { NotificationAdminPanel } from './NotificationAdminPanel.jsx';
+import { BackupPanel } from './BackupPanel.jsx';
 import { CloudStoragePanel } from './CloudStoragePanel.jsx';
+import { ModuleManagementPanel } from './ModuleManagementPanel.jsx';
+import { RolesPanel } from './RolesPanel.jsx';
+import { OverviewPanel } from './OverviewPanel.jsx';
+import { NavigationEditor } from './NavigationEditor.jsx';
+import { ThemeEditor } from './ThemeEditor.jsx';
+import { HelpEditor } from './HelpEditor.jsx';
+import { DocumentTemplateEditor } from './DocumentTemplateEditor.jsx';
+import { ItAuthorityPanel } from './ItAuthorityPanel.jsx';
+import { RecoveryAdminPanel } from '../security/RecoveryAdminPanel.jsx';
 import { useEffect, useState, useCallback } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { apiClient } from '../../core/api/client.js';
@@ -31,9 +43,20 @@ export function CmsPage() {
     {area==='workforce' && <WorkforceConfigPage section="workforce"/>}
     {area==='permissions' && <PermissionCatalog/>}
     {['branding','content'].includes(area) && <Settings key={area} category={area}/>}
+    {area==='branding' && <><ThemeEditor/><DocumentTemplateEditor/></>}
+    {area==='content' && <NavigationEditor/>}
+    {area==='help' && <HelpEditor/>}
     {area==='integrations' && <CloudStoragePanel/>}
     {area==='integrations' && <ReadOnly path="integrations" render={items=><><p>Other integration status</p><div className={styles.cards}>{items.map(item=><section className={styles.panel} key={item.name}><h2>{item.name}</h2><p>{item.state.replaceAll('_',' ')}</p><p>{item.detail}</p></section>)}</div></>}/>}
     {area==='audit' && <AuditCenter/>}
+    {area==='overview' && <OverviewPanel/>}
+    {area==='modules' && <ModuleManagementPanel/>}
+    {area==='roles' && <RolesPanel/>}
+    {area==='it-authority' && <ItAuthorityPanel/>}
+    {area==='dashboards' && <DashboardSettingsPanel/>}
+    {area==='notifications' && <NotificationAdminPanel/>}
+    {area==='backup' && <BackupPanel/>}
+    {area==='security' && <RecoveryAdminPanel/>}
     {area==='system' && <ReadOnly path="system" render={data=><section className={styles.panel}><h2>Serving status</h2><p>{data.ready?'Ready':'Not ready — release verification required'}</p><dl className={styles.details}>{Object.entries(data).map(([key,value])=><div key={key}><dt>{key.replace(/([A-Z])/g,' $1')}</dt><dd>{String(value??'Not available')}</dd></div>)}</dl><p>Frontend revision: {import.meta.env.VITE_BUILD_REVISION || 'development'}</p></section>}/>}
   </div>;
 }

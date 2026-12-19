@@ -164,3 +164,37 @@ export const apiUserRateLimiter = rateLimit({
     },
   },
 });
+
+// Password/code re-verification and MFA actions: a tight per-user budget on
+// top of the global limits, so a stolen session can't brute-force a password
+// or authenticator code through step-up.
+export const securityUserRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => req.user.id,
+  message: {
+    success: false,
+    error: { code: "TOO_MANY_REQUESTS", message: "Too many attempts. Please wait before trying again." },
+  },
+});
+
+// Second sign-in step: failures counted per ACCOUNT (the challenge's subject),
+// so a 6-digit code can't be brute-forced by spreading attempts over many
+// IPs. The challenge is only decoded for the key here; it is verified later.
+export const mfaLoginRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  keyGenerator: (req) => {
+    const sub = typeof req.body?.challenge === "string" ? jwt.decode(req.body.challenge)?.sub : null;
+    return typeof sub === "string" ? `mfa:${sub}` : ipKeyGenerator(req.ip);
+  },
+  message: {
+    success: false,
+    error: { code: "TOO_MANY_REQUESTS", message: "Too many verification attempts. Please try again later." },
+  },
+});

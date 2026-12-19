@@ -16,7 +16,7 @@ import {
   saveDocumentBytes,
 } from "../../shared/documents/document-delivery.js";
 import { documentFilename, nextDocumentNumber } from "../../shared/documents/document-number.js";
-import { resolveSupplyChainScope, isAllScopeActor } from "../../shared/authorization/supply-chain-scope.js";
+import { resolveSupplyChainScope } from "../../shared/authorization/supply-chain-scope.js";
 import pool from "../../config/database.js";
 import { MATERIAL_DEMAND_STATUS } from "../material-demand/material-demand.constants.js";
 import * as demandRepo from "../material-demand/material-demand.repository.js";
@@ -273,7 +273,9 @@ export async function getIpoDetail(actor, id) {
 // for an actor who may see prices at all.
 export async function getPreviousPurchasePrices(actor, companyItemIds) {
   if (!canSeeCommercialData(actor)) return new Map();
-  return repo.findLatestActualPurchases(companyItemIds, isAllScopeActor(actor) ? null : actor.siteId);
+  const scope = resolveSupplyChainScope(actor);
+  if ((scope.tier !== "ALL" && !scope.siteId) || (scope.tier === "OWN" && !scope.departmentId)) return new Map();
+  return repo.findLatestActualPurchases(companyItemIds, scope.siteId, scope.departmentId);
 }
 
 // Unresolved prior requirements for the department, with what is still

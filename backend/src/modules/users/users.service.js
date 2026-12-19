@@ -1,4 +1,5 @@
 import argon2 from "argon2";
+import { hasCompanyWideAdministration } from "../../shared/authorization/platform-authority.js";
 import crypto from "node:crypto";
 import { withTransaction } from "../../shared/db/with-transaction.js";
 import { ValidationError, ConflictError, NotFoundError, ForbiddenError } from "../../shared/errors/app-error.js";
@@ -9,6 +10,7 @@ import {
   listBundlePermissionCodes,
   findUserById,
   findRoleByName,
+  listActiveRoles,
   emailExists,
   insertUser,
   updateUserRoleId,
@@ -32,7 +34,9 @@ import {
   assertLockedGovernanceTarget,
   canDelegatePermissions,
   isReservedDelegationPermission,
-  ASSIGNABLE_ROLES,
+  PROTECTED_ROLES,
+  isProtectedTarget,
+  isAssignableRole,
   guardGovernanceTarget,
   guardUmCreateAuthority,
   CEO_ROLE,
@@ -55,7 +59,7 @@ const ORDINARY_ROLE_PERMISSIONS = new Set([
 // believed they were targeting a different site should see that, not have
 // it silently discarded). CEO is company-wide, so may target any site.
 function resolveCreateSiteId(actor, requestedSiteId) {
-  if (actor.role === CEO_ROLE) {
+  if (hasCompanyWideAdministration(actor)) {
     return requestedSiteId || actor.siteId;
   }
 
@@ -76,7 +80,7 @@ async function assertDepartmentUsable(departmentId, siteId) {
 }
 
 export async function createUser(actor, input) {
-  if (!ASSIGNABLE_ROLES.includes(input.role)) throw new ForbiddenError("Role is not assignable.");
+  if (PROTECTED_ROLES.has(input.role)) throw new ForbiddenError("Role is not assignable.");
   await guardUmCreateAuthority(actor, input.role);
 
   const siteId = resolveCreateSiteId(actor, input.siteId);
@@ -85,6 +89,7 @@ export async function createUser(actor, input) {
   if (!role || !role.is_active) {
     throw new ValidationError("Invalid or inactive role.");
   }
+  if (role.site_id !== null && role.site_id !== siteId) throw new ForbiddenError("This role belongs to another site.");
 
   assertDelegablePermissions(actor, (await listRolePermissionCodes(role.id)).filter((code) => !ORDINARY_ROLE_PERMISSIONS.has(code)));
 
@@ -125,7 +130,7 @@ export async function createUser(actor, input) {
 }
 
 export async function listUsers(actor) {
-  const siteId = actor.role === CEO_ROLE ? null : actor.siteId;
+  const siteId = hasCompanyWideAdministration(actor) ? null : actor.siteId;
   return listUsersForSite(siteId);
 }
 
@@ -133,7 +138,7 @@ export async function getUser(actor, targetUserId) {
   const target = await findUserById(targetUserId);
   if (!target) throw new NotFoundError("User not found.");
 
-  if (actor.role !== CEO_ROLE && target.site_id !== actor.siteId) {
+  if (!hasCompanyWideAdministration(actor) && target.site_id !== actor.siteId) {
     // Same data-minimization posture as Gate Pass record-level checks:
     // a wrong-site id looks identical to a nonexistent one.
     throw new NotFoundError("User not found.");
@@ -143,7 +148,7 @@ export async function getUser(actor, targetUserId) {
 }
 
 export async function changeUserRole(actor, targetUserId, nextRole) {
-  if (!ASSIGNABLE_ROLES.includes(nextRole)) throw new ForbiddenError("Role is not assignable.");
+  if (PROTECTED_ROLES.has(nextRole)) throw new ForbiddenError("Role is not assignable.");
   const target = await getUser(actor, targetUserId);
 
   await guardGovernanceTarget(actor, target, {
@@ -159,6 +164,7 @@ export async function changeUserRole(actor, targetUserId, nextRole) {
   if (!role || !role.is_active) {
     throw new ValidationError("Invalid or inactive role.");
   }
+  if (role.site_id !== null && role.site_id !== target.site_id) throw new ForbiddenError("This role belongs to another site.");
 
   return withGovernanceMutation(actor, targetUserId, "USER_ROLE_CHANGED", async (client) => {
     await assertLockedGovernanceTarget(client, actor, await lockUserById(client, targetUserId), nextRole);
@@ -248,12 +254,12 @@ export async function regenerateTemporaryPassword(actor, targetUserId) {
     // caught escalation attempt) — which also avoids the deadlock risk
     // described above of writing an audit row over a second pool
     // connection while this row's lock is held.
-    if (actor.role !== CEO_ROLE && locked.site_id !== actor.siteId) {
+    if (!hasCompanyWideAdministration(actor) && locked.site_id !== actor.siteId) {
       throw new NotFoundError("User not found.");
     }
 
     if (
-      locked.role === CEO_ROLE ||
+      isProtectedTarget(actor, locked.role) ||
       locked.id === actor.id ||
       ((locked.role === UM_ROLE || target.role === UM_ROLE) && !actor.permissions.has(UM_MANAGE_PERMISSION))
     ) {
@@ -299,14 +305,13 @@ export async function getPermissionOverview(actor, targetUserId) {
   ]);
 
   const assignableRoles = [];
-  for (const name of ASSIGNABLE_ROLES) {
-    const role = await findRoleByName(name);
-    if (role?.is_active && canDelegatePermissions(actor, (await listRolePermissionCodes(role.id)).filter((code) => !ORDINARY_ROLE_PERMISSIONS.has(code))) &&
-        (name !== UM_ROLE || actor.permissions.has(UM_MANAGE_PERMISSION))) assignableRoles.push(name);
+  for (const role of await listActiveRoles()) {
+    const codes = (await listRolePermissionCodes(role.id)).filter((code) => !ORDINARY_ROLE_PERMISSIONS.has(code));
+    if (isAssignableRole(actor, role, target.site_id, codes)) assignableRoles.push(role.name);
   }
 
   return {
-    canManage: actor.role === CEO_ROLE || !profile.permissions.some(isReservedDelegationPermission),
+    canManage: hasCompanyWideAdministration(actor) || !profile.permissions.some(isReservedDelegationPermission),
     assignableRoles,
     userId: target.id,
     role: target.role,

@@ -58,6 +58,9 @@ test("a user with no overrides has exactly their role's permissions", async () =
       // procurement.view_prices / procurement.purchase / procurement.pricing
       // are all absent, which is what keeps every price out of this user's
       // API responses, documents and exports.
+      // Own-attendance self-service (V2 Phase 3): own records only.
+      "attendance.self.correct",
+      "attendance.self.view",
       "dc.view",
       "demand.create",
       // Deleting one's own untouched DRAFT is the inverse of creating it, so
@@ -76,12 +79,22 @@ test("a user with no overrides has exactly their role's permissions", async () =
       "gate_pass.submit",
       "gate_pass.view_own",
       "ipo.view",
+      // Own leave and rotation self-service (V2 Phase 4): own requests and
+      // balances only; never another employee's, never a decision.
+      "leave.self.cancel",
+      "leave.self.create",
+      "leave.self.request_cancellation",
+      "leave.self.respond",
+      "leave.self.view",
+      // V2 Phase 7: Team Leads may export the catalogue they already manage.
+      "material_catalog.export",
       "material_catalog.manage",
       "material_catalog.view",
       "procurement.export",
       "receiving.confirm",
       "receiving.receive",
       "receiving.view",
+      "rotation.self.view",
       "vehicle.view",
     ],
   );

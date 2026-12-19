@@ -22,5 +22,11 @@ export function ProtectedRoute({ children }) {
     return <Navigate to="/change-password" replace />;
   }
 
+  // Mandatory two-step verification (when the policy names this role):
+  // enroll first. Sign-in itself is never blocked by the policy.
+  if (!user?.mustChangePassword && user?.mfaEnrollmentRequired && location.pathname !== "/security") {
+    return <Navigate to="/security" replace />;
+  }
+
   return children;
 }

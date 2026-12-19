@@ -1,6 +1,7 @@
 # Multipart security checkpoint
 
-Baseline: d2eb7c3. Multer is pinned to **2.4.0**, replacing 2.2.0.
+Baseline: d2eb7c3. Multer is pinned exactly (now **2.5.0**, which also fixes the
+pending-async-`fileFilter` DoS advisory; originally 2.4.0, replacing 2.2.0).
 The September advisory also affects 2.3.0; upgrading only to that release is
 insufficient. See [2.4.0 release notes](https://github.com/expressjs/multer/releases/tag/v2.4.0)
 and [September advisory](https://github.com/expressjs/multer/security/advisories/GHSA-3pph-fpjx-jg34).

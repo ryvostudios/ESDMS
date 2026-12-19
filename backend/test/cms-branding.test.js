@@ -8,7 +8,7 @@ import sharp from "sharp";
 import pool from "../src/config/database.js";
 import config from "../src/config/env.js";
 import { startTestServer, seedUsers } from "./setup.js";
-import { authHeader, apiRequest, buildCreatePayload } from "./gate-pass-helpers.js";
+import { authHeader, apiRequest, buildCreatePayload, withStepUp } from "./gate-pass-helpers.js";
 import { recordLayout } from "./pdf-layout-recorder.js";
 import * as gatePassService from "../src/modules/gate-pass/gate-pass.service.js";
 import { defaultLogoBytes, loadDocumentBranding } from "../src/shared/documents/branding.js";
@@ -392,6 +392,19 @@ test("an issued Gate Pass PDF keeps its bytes after branding changes", async () 
     return sha(Buffer.from(await response.arrayBuffer()));
   };
   const issued = await download();
+  const editor = (await call(tokens.ceo, "GET", "/cms/branding/document-templates")).body.data;
+  const stepped = await withStepUp(server.baseUrl,tokens.ceo);
+  const changed = await call(stepped,"PUT","/cms/branding/document-templates/gate_pass",{
+    revision:editor.revision,template:{...editor.defaultTemplate,title:"New synthetic display title",footerText:"New synthetic footer"},
+  });
+  assert.equal(changed.status,200);
+  try { assert.equal(await download(),issued,"issued PDF bytes are immutable across template revision changes"); }
+  finally {
+    const reset = await call(stepped,"PUT","/cms/branding/document-templates/gate_pass",{
+      revision:changed.body.data.revision,template:editor.value.gate_pass??null,
+    });
+    assert.equal(reset.status,200);
+  }
 
   const rows = await brandingRows();
   assert.equal((await call(tokens.ceo, "PATCH", "/cms/settings/document.company_name", { value: "Renamed Issuer", revision: rows["document.company_name"].revision })).status, 200);

@@ -9,8 +9,9 @@ export function getGatePass(id) {
   return apiClient.get(`/gate-passes/${id}`);
 }
 
-export function createGatePass(input) {
-  return apiClient.post("/gate-passes", input);
+// `requestKey`: the Idempotency-Key of this submission (repeat it on retry).
+export function createGatePass(input, requestKey) {
+  return apiClient.post("/gate-passes", input, requestKey ? { headers: { "Idempotency-Key": requestKey } } : undefined);
 }
 
 export function updateGatePassDraft(id, input) {

@@ -5,7 +5,7 @@ import { providerSetup } from './cloud-config.js';
 // Existing Gate Pass completion PDFs can include forty 5 MB evidence images.
 // Keep their aggregate envelope while retaining a hard download/upload bound.
 export const MAX_CLOUD_BYTES = 256 * 1024 * 1024;
-const API_HOSTS = new Set(['api.dropboxapi.com','content.dropboxapi.com','www.googleapis.com','oauth2.googleapis.com']);
+const API_HOSTS = new Set(['api.dropboxapi.com','content.dropboxapi.com','www.googleapis.com','oauth2.googleapis.com', 'login.microsoftonline.com', 'graph.microsoft.com']);
 export class CloudProviderError extends ServiceUnavailableError {
   constructor(status = 0, notFound = false) {
     super('Cloud storage is temporarily unavailable. No alternate storage was used.');
@@ -69,7 +69,12 @@ const idPart = id => {
 export const SCOPES = {
   dropbox: 'account_info.read files.metadata.read files.content.write files.content.read',
   google_drive: 'https://www.googleapis.com/auth/drive.file',
+  // Work/school OneDrive doesn't support the app-folder scope; Files.ReadWrite
+  // reaches only the signed-in account's own OneDrive (never other users' or
+  // SharePoint sites). No mail or calendar scopes (Company Mail is Phase 10).
+  onedrive: 'offline_access User.Read Files.ReadWrite',
 };
+const msTenant = (app) => (/^[A-Za-z0-9.-]{1,100}$/.test(app.tenant ?? '') ? app.tenant : 'organizations');
 export function authorizationUrl(provider, state, verifier) {
   const app = providerSetup(provider);
   const params = new URLSearchParams({ client_id:app.clientId, redirect_uri:app.redirectUri, response_type:'code', state, scope:SCOPES[provider] });
@@ -79,6 +84,11 @@ export function authorizationUrl(provider, state, verifier) {
     params.set('code_challenge_method','S256');
     return `https://www.dropbox.com/oauth2/authorize?${params}`;
   }
+  if (provider === 'onedrive') {
+    params.set('code_challenge',crypto.createHash('sha256').update(verifier).digest('base64url'));
+    params.set('code_challenge_method','S256'); params.set('prompt','select_account');
+    return `https://login.microsoftonline.com/${msTenant(app)}/oauth2/v2.0/authorize?${params}`;
+  }
   params.set('access_type','offline'); params.set('prompt','consent select_account');
   return `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
 }
@@ -86,13 +96,19 @@ export async function exchangeTokens(provider, input) {
   const app = providerSetup(provider);
   const body = new URLSearchParams({ client_id:app.clientId, client_secret:app.clientSecret, ...input });
   if (input.grant_type === 'authorization_code') body.set('redirect_uri',app.redirectUri);
-  const result = await cloudRequest(provider === 'dropbox' ? 'https://api.dropboxapi.com/oauth2/token' : 'https://oauth2.googleapis.com/token', {
+  if (provider === 'onedrive') body.set('scope', SCOPES.onedrive);
+  const tokenUrl = provider === 'dropbox' ? 'https://api.dropboxapi.com/oauth2/token'
+    : provider === 'onedrive' ? `https://login.microsoftonline.com/${msTenant(app)}/oauth2/v2.0/token` : 'https://oauth2.googleapis.com/token';
+  const result = await cloudRequest(tokenUrl, {
     method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body,
   });
   if (typeof result.access_token !== 'string' || !result.access_token || result.access_token.length > 8192 ||
       !Number.isFinite(result.expires_in) || result.expires_in <= 0 || result.expires_in > 86400 ||
       (result.refresh_token !== undefined && (typeof result.refresh_token !== 'string' || result.refresh_token.length > 8192))) throw new CloudProviderError();
-  if (result.scope && !SCOPES[provider].split(' ').every(scope => result.scope.split(' ').includes(scope))) throw new CloudProviderError();
+  // Microsoft returns resource-qualified scopes and omits offline_access.
+  const granted = (result.scope ?? '').split(' ').map((s) => s.replace(/^https:\/\/graph\.microsoft\.com\//, ''));
+  const wanted = SCOPES[provider].split(' ').filter((s) => provider !== 'onedrive' || s !== 'offline_access');
+  if (result.scope && !wanted.every(scope => granted.includes(scope))) throw new CloudProviderError();
   return { accessToken:result.access_token, refreshToken:result.refresh_token || input.refresh_token, expiresAt:Date.now() + result.expires_in * 1000 };
 }
 function dropboxHash(buffer) {
@@ -187,4 +203,37 @@ export class GoogleDriveProvider {
   async remove(id) { try { await this.api(`files/${idPart(id)}`,{method:'DELETE'}); } catch(error) { if(error.providerStatus!==404) throw error; } }
   revoke(refreshToken) { return cloudRequest('https://oauth2.googleapis.com/revoke',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({token:refreshToken})}); }
 }
-export function providerClient(provider, token) { return provider === 'dropbox' ? new DropboxProvider(token) : new GoogleDriveProvider(token); }
+// OneDrive connections serve backups only: account identity, the ESDMS
+// folder and disconnect. Microsoft has no per-token revocation for delegated
+// refresh tokens; disconnect deletes the stored tokens and the account owner
+// can remove the app's consent in their Microsoft account (docs/v2/BACKUP.md).
+export class OneDriveProvider {
+  constructor(token) { this.token = token; }
+  api(resource, options = {}) { return cloudRequest(`https://graph.microsoft.com/v1.0/${resource}`, {...options,headers:{...json(auth(this.token)),...options.headers}}, {retry:true}); }
+  async account() {
+    const me = await this.api('me?$select=id,userPrincipalName,mail');
+    return { id: me.id, label: me.mail || me.userPrincipalName };
+  }
+  async allocateId() { return null; }
+  async folder({ path: logicalPath }) {
+    if (!/^[A-Za-z0-9 _./-]{1,200}$/.test(logicalPath) || logicalPath.includes('..')) throw new CloudProviderError();
+    try {
+      const parent = logicalPath.includes('/') ? `root:/${logicalPath.split('/').slice(0, -1).map(encodeURIComponent).join('/')}:` : 'root';
+      return (await this.api(`me/drive/${parent}/children`, { method:'POST', body:JSON.stringify({ name:logicalPath.split('/').pop(), folder:{}, '@microsoft.graph.conflictBehavior':'fail' }) })).id;
+    } catch (error) {
+      if (error.providerStatus !== 409) throw error;
+      const found = await this.api(`me/drive/root:/${logicalPath.split('/').map(encodeURIComponent).join('/')}`);
+      if (!found.folder) throw new CloudProviderError();
+      return found.id;
+    }
+  }
+  async upload() { throw new CloudProviderError(); }
+  async download() { throw new CloudProviderError(); }
+  async remove() { throw new CloudProviderError(); }
+  async revoke() { return null; }
+}
+export function providerClient(provider, token) {
+  if (provider === 'dropbox') return new DropboxProvider(token);
+  if (provider === 'onedrive') return new OneDriveProvider(token);
+  return new GoogleDriveProvider(token);
+}

@@ -92,6 +92,13 @@
   gap: var(--space-1);
 }
 
+.navGroup {
+  margin: var(--space-3) var(--space-3) 0;
+  color: var(--color-text-inverse-muted);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
 .navLink {
   position: relative;
   display: flex;
@@ -164,4 +171,20 @@
   .navLink svg {
     transition: none;
   }
+}
+
+/* Pinned to the bottom of the flex column, above the kinetic grid. */
+.footer {
+  position: relative;
+  z-index: 1;
+  margin-top: auto;
+}
+
+.navBadge {
+  margin-left: auto;
+  padding: 0 var(--space-2);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: var(--radius-full);
+  font-size: var(--text-xs);
+  color: var(--color-text-inverse-muted);
 }

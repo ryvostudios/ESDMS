@@ -20,8 +20,14 @@
     "report:duplicate-company-items": "node scripts/report-duplicate-company-items.js",
     "user:create-admin": "node scripts/create-admin-user.js",
     "user:create-ceo": "node scripts/create-ceo-user.js",
+    "user:bootstrap-it-manager": "node scripts/bootstrap-it-manager.js",
     "test": "DOTENV_CONFIG_PATH=.env.test node scripts/run-tests-with-disposable-db.js",
-    "test:provided": "ESDMS_TEST_DATABASE_MODE=provided DOTENV_CONFIG_PATH=.env.test node scripts/run-tests-with-disposable-db.js"
+    "test:provided": "ESDMS_TEST_DATABASE_MODE=provided DOTENV_CONFIG_PATH=.env.test node scripts/run-tests-with-disposable-db.js",
+    "jobs:run": "node scripts/run-jobs.js",
+    "backup:keygen": "node scripts/backup-keygen.js",
+    "backup:worker": "node scripts/backup-worker.js",
+    "backup:restore": "node scripts/backup-restore.js",
+    "scheduler:tick": "node scripts/scheduler-tick.js"
   },
   "private": true,
   "dependencies": {
@@ -35,12 +41,13 @@
     "express-rate-limit": "^8.6.2",
     "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.3",
-    "multer": "2.4.0",
+    "multer": "2.5.0",
     "pdfkit": "^0.19.1",
     "pg": "^8.16.3",
     "qrcode": "^1.5.4",
-    "sharp": "0.35.4",
+    "sharp": "0.35.6",
     "tldts": "^7.4.10",
+    "web-push": "4.0.0",
     "zod": "^4.4.3"
   },
   "devDependencies": {
@@ -48,6 +55,9 @@
     "nodemon": "^3.1.14"
   },
   "overrides": {
-    "uuid": "^11.1.1"
+    "uuid": "^11.1.1",
+    "exceljs": {
+      "unzipper": "0.12.5"
+    }
   }
 }

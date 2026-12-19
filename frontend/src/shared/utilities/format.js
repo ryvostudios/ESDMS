@@ -10,7 +10,8 @@ export function formatEnumLabel(value) {
   if (value === "GATE_GUARD") return "Gate Keeper";
   return value
     .toLowerCase()
-    .split("_")
+    .split(/[_ ]+/)
+    .filter(Boolean)
     .map((word) => (ACRONYMS.has(word.toUpperCase()) ? word.toUpperCase() : word[0].toUpperCase() + word.slice(1)))
     .join(" ");
 }

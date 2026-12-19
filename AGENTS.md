@@ -219,3 +219,52 @@ Shared, cross-module code (auth, HTTP helpers, storage, notifications,
 error handling) lives under `backend/src/shared/` and `frontend/src/shared/`
 or `frontend/src/core/` — never duplicated per module. See
 `docs/MODULES.md` for the current module list and status.
+
+---
+
+## 12. Component Registration and Module Independence (mandatory)
+
+ESDMS is a modular monolith of independently manageable components. This is
+permanent; see `docs/v2/MODULE_REGISTRY.md`.
+
+- **Register every module.** Each business module has a trusted manifest
+  (`<name>.module.js`) imported by `backend/src/shared/modules/module-registry.js`.
+  It declares id, dependencies, API prefixes, permission prefixes,
+  navigation, configuration areas, reports, notification entity types and
+  in-progress work.
+- **Gate every route.** Mount every business route as
+  `app.use(prefix, moduleGate(id), router)`. Never mount business routes
+  without a gate, and never check module state only in the frontend.
+- **Own your permissions.** Every permission code belongs to exactly one
+  module, through its permission prefix. `test/module-lifecycle.test.js`
+  enforces both this rule and the gating rule.
+- **Disabling never deletes.** Turning a module off must never delete its
+  tables, records, documents or configuration. Queued background jobs of an
+  unavailable module wait; they are not voided.
+- **Declare real dependencies, and nothing more.** Don't make a module depend
+  on another for convenience. Disabling one module must not affect unrelated
+  modules.
+- **Cross-module interaction** goes through defined service/repository
+  interfaces. Never write another module's internal tables directly.
+- **Module definitions are code.** Never load module definitions, executable
+  code or plugins from the database or the administration UI. Only lifecycle
+  state is data.
+- **Protected platform components** stay on: authentication, access
+  governance, organization, system administration and notifications.
+
+
+## 13. V2 audit continuation and safe release
+
+Read `docs/v2/CURRENT_STATUS.md` before resuming. Independent findings and
+recovery evidence live in `PHASE9_SECURITY.md` and `PHASE9_RECOVERY.md`. Use
+`COMPONENT_DEVELOPMENT.md` for new components. Add new forward-only migrations;
+never change migrations during a running complete regression suite.
+
+MFA enrollment requires password step-up and must not overwrite concurrently
+enabled factors. Recovery rechecks the target’s current protected role.
+Recovery-point status, warnings and retention share the trusted predicate in
+`modules/backup/recovery-point.js`. Incomplete packages never establish recovery.
+
+X-07 blocks push, PR, merge and deployment until separately cleared. No comment
+marker such as `[skip render]` substitutes for verified deployment settings.
+Company Mail/Calendar/Company Files remain separately authorized future work.

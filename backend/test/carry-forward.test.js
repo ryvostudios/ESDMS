@@ -1,6 +1,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import ExcelJS from "exceljs";
 import pool from "../src/config/database.js";
 import { startTestServer, seedUsers } from "./setup.js";
 import { authHeader, apiRequest } from "./gate-pass-helpers.js";
@@ -82,6 +83,35 @@ async function carryForward(catalogEntryId, sourceId, quantity, { sourceType = "
   });
   return { created, submitted, demandId: created.body.data.demand.id };
 }
+
+async function reportRows(id, search, sheetName) {
+  const response = await fetch(`${ctx.baseUrl}/api/v1/report-center/exports`, {
+    method: "POST",
+    headers: { Cookie: ctx.tokens.ceo, Origin: "http://localhost:5173", "Content-Type": "application/json" },
+    body: JSON.stringify({ format: "XLSX", reports: [{ id, filters: { period: "ALL", search } }] }),
+  });
+  assert.equal(response.status, 200);
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.load(Buffer.from(await response.arrayBuffer()));
+  const sheet = book.getWorksheet(sheetName);
+  const headers = sheet.getRow(5).values;
+  return sheet.getRows(6, sheet.rowCount - 5).map((row) => Object.fromEntries(
+    headers.flatMap((header, index) => header ? [[header, row.getCell(index).value]] : []),
+  ));
+}
+
+test("procurement reports export recorded prices, exact comparisons and actual carry-forward claims", async () => {
+  const item = await shortfallOf40();
+  const claim = await carryForward(item.catalogEntryId, item.sourceId, "25");
+  assert.equal(claim.submitted.status, 200);
+  const { rows: [demand] } = await pool.query("SELECT demand_number FROM material_demands WHERE id = $1", [item.demandId]);
+  const revisions = await reportRows("procurement.pricing-revisions", demand.demand_number, "Pricing revisions");
+  assert.ok(revisions.some((row) => row["Estimate / unit"] === 50 && row["Latest visible estimate"] === 50 && row["Active IPO reference"]));
+  const comparison = await reportRows("procurement.previous-price-comparison", demand.demand_number, "Price comparison");
+  assert.ok(comparison.some((row) => row["Previous actual / unit"] === 48 && row["Difference / unit"] === 2 && row["Change (%)"] === 0.0417));
+  const allocations = await reportRows("material_demand.carry-forward-allocations", demand.demand_number, "Carry-forward allocations");
+  assert.ok(allocations.some((row) => row["Recorded source qty"] === 40 && row["Claimed qty"] === 25 && row["Current source available"] === 15));
+});
 
 test("a carried quantity is claimed against its source and reduces what remains", async () => {
   const { catalogEntryId, sourceId } = await shortfallOf40();

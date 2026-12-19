@@ -42,3 +42,39 @@ export class ServiceUnavailableError extends AppError {
     super(503, "SERVICE_UNAVAILABLE", message);
   }
 }
+
+// Module lifecycle refusals are expected outcomes, not server faults: they
+// carry safe details and are not logged as errors (middleware/error-handler.js).
+export class ModuleUnavailableError extends AppError {
+  constructor(message, details) {
+    super(503, "MODULE_UNAVAILABLE", message, details);
+    this.expected = true;
+  }
+}
+
+export class ModuleReadOnlyError extends AppError {
+  constructor(message, details) {
+    super(409, "MODULE_READ_ONLY", message, details);
+  }
+}
+
+// Sensitive administration without a recent re-verification. The client
+// prompts for password (+ code) and retries once.
+export class StepUpRequiredError extends AppError {
+  constructor(requireMfa = false) {
+    super(403, "STEP_UP_REQUIRED", "Confirm your password to continue.", { requireMfa });
+  }
+}
+
+export class MfaRequiredError extends AppError {
+  constructor() {
+    super(403, "MFA_REQUIRED", "This action requires two-step verification. Turn it on in Security settings first.");
+  }
+}
+
+// Mandatory MFA policy: the account must enroll before protected actions.
+export class MfaEnrollmentRequiredError extends AppError {
+  constructor() {
+    super(403, "MFA_ENROLLMENT_REQUIRED", "Your account must use two-step verification. Turn it on in Security settings to continue.");
+  }
+}

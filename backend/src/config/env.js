@@ -225,6 +225,10 @@ function optionalStrictInt(name, defaultValue, range) {
 }
 
 const databasePoolMax = optionalStrictInt("DATABASE_POOL_MAX", 10, { min: 1, max: 100 });
+// Workbook/ZIP exports generated at once per API process (memory bound; see
+// docs/v2/PHASE9_PERFORMANCE.md). Lower it on small instances; never above
+// the measured three.
+const reportExportConcurrency = optionalStrictInt("REPORT_EXPORT_CONCURRENCY", 3, { min: 1, max: 3 });
 const databaseConnectionTimeoutMs = optionalStrictInt("DATABASE_CONNECTION_TIMEOUT_MS", 5_000, {
   min: 250,
   max: 120_000,
@@ -254,6 +258,7 @@ export const config = {
   port,
   databaseUrl: required("DATABASE_URL"),
   databasePoolMax,
+  reportExportConcurrency,
   databaseConnectionTimeoutMs,
   buildRevision,
   jwtSecret,

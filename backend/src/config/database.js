@@ -32,6 +32,14 @@ const pool = new Pool({
   options: `-c TimeZone=${config.appTimezone}`,
 });
 
+// pg removes an idle client before emitting this event. Keep the pool alive
+// so later queries can open healthy connections; do not retry in-flight work
+// or end the pool here. The emitted error carries its client, which can hold
+// connection credentials: never log either object or any driver error text.
+pool.on("error", () => {
+  console.error("[database-pool-error] Idle PostgreSQL connection failed; discarded by pool.");
+});
+
 export async function checkDatabaseConnection() {
   const result = await pool.query("SELECT NOW() AS current_time");
   return result.rows[0];

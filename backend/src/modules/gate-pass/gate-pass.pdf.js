@@ -1,7 +1,7 @@
 import PDFDocument from "pdfkit";
 import QRCode from "qrcode";
 import { formatDate, formatDateTime } from "../../shared/time/app-timezone.js";
-import { drawBrandHeader, loadDocumentBranding } from "../../shared/documents/branding.js";
+import { drawBrandHeader, drawTemplateFooter, loadDocumentBranding } from "../../shared/documents/branding.js";
 
 function collectPdfBuffer(doc) {
   return new Promise((resolve, reject) => {
@@ -97,7 +97,7 @@ export function drawItemsTable(doc, items) {
 
 // `branding` is resolved centrally when not supplied (tests pass it).
 export async function generateGatePassPdf(gatePass, items, verificationUrl, branding) {
-  const brand = branding ?? (await loadDocumentBranding());
+  const brand = branding ?? (await loadDocumentBranding(undefined, "gate_pass"));
   const qrDataUrl = await QRCode.toDataURL(verificationUrl, { margin: 1, width: 220 });
   const qrImage = Buffer.from(qrDataUrl.split(",")[1], "base64");
 
@@ -161,6 +161,7 @@ export async function generateGatePassPdf(gatePass, items, verificationUrl, bran
   row(doc, "Approved By", gatePass.approved_by_name);
   row(doc, "Approved At", gatePass.approved_at ? formatDateTime(gatePass.approved_at) : "—");
 
+  drawTemplateFooter(doc, brand);
   doc.end();
 
   return bufferPromise;

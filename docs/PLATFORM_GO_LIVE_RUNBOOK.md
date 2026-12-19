@@ -422,9 +422,10 @@ nothing yet. The audit decides on them.
   - The Supabase service key remains a backend-only credential, used only
     for the Supabase Storage API.
 - **ESDMS `esdms_schema_migration_state(text)`** pins
-  `search_path = pg_catalog, public` without `pg_temp`. It is not
-  exploitable: the body references only `public.pgmigrations`, qualified.
-  Add `pg_temp` last in a future expand migration (DEFERRED_WORK.md).
+  `search_path = pg_catalog, public, pg_temp` since migration
+  `1787438000000_schema-state-search-path` (previously a reviewed exception
+  without `pg_temp`; never exploitable — the body references only the
+  qualified `public.pgmigrations`).
 - **The ESDMS migration owner** in the rehearsal has CREATEROLE, as the
   Supabase `postgres` login does in production. It is an operator
   credential, never a runtime one.

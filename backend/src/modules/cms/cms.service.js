@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { hasCompanyWideAdministration } from '../../shared/authorization/platform-authority.js';
 import { SETTINGS } from './cms.config.js';
 import { plainText } from './cms.validation.js';
 import * as repo from './cms.repository.js';
@@ -20,9 +21,16 @@ export function parse(schema, value) {
   return result.data;
 }
 const isManaged = key => Boolean(SETTINGS[key]?.managed);
+// Product name (branding only). The foundation migration seeded the former name
+// into cms_settings; a stored value that still equals that historical seed is
+// treated as unset so it cannot override the current default. Any other value is
+// a deliberate customization and is kept.
+export const PRODUCT_NAME = Object.freeze({ 'company.display_name':'D-set', 'company.short_name':'D-set' });
+const LEGACY_SEEDED_NAME = Object.freeze({ 'company.display_name':'E-Set Digital Management System', 'company.short_name':'E-Set DMS' });
+export const effectiveSettingValue = (key,value) => Object.hasOwn(LEGACY_SEEDED_NAME,key) && value===LEGACY_SEEDED_NAME[key] ? PRODUCT_NAME[key] : value;
 export async function publicContent() {
   const rows = await repo.settings();
-  return Object.fromEntries(rows.filter(row => Object.hasOwn(SETTINGS,row.key) && !isManaged(row.key)).map(row => [row.key,row.value]));
+  return Object.fromEntries(rows.filter(row => Object.hasOwn(SETTINGS,row.key) && !isManaged(row.key)).map(row => [row.key,effectiveSettingValue(row.key,row.value)]));
 }
 // Safe, human-readable description of a logo reference: used for the CMS view
 // and the audit trail. Never the storage key, never bytes.
@@ -35,7 +43,7 @@ const describeManagedArtwork = (key,reference) => key==='company.app_icon' && !r
 export async function listSettings(category) {
   return (await repo.settings()).filter(row => SETTINGS[row.key]?.category === category).map(row => {
     const {managed,...definition} = SETTINGS[row.key];
-    if (!managed) return {...row,...definition,type:'plain_text',scope:'company'};
+    if (!managed) return {...row,value:effectiveSettingValue(row.key,row.value),...definition,type:'plain_text',scope:'company'};
     const reference = parseLogoReference(row.value);
     return {key:row.key,category:row.category,revision:row.revision,updated_at:row.updated_at,...definition,type:'logo',scope:'company',
       logo:{source:reference?'uploaded':'default',description:describeManagedArtwork(row.key,reference)}};
@@ -68,7 +76,8 @@ export async function updatePermission(actor, code, input) {
   });
 }
 export async function audit(actor, query) {
-  const ceo = actor.role === 'CEO';
+  // Company-wide audit is a company-wide administration authority (CEO, IT Manager).
+  const ceo = hasCompanyWideAdministration(actor);
   if (!ceo && query.siteId && query.siteId !== actor.siteId) throw new ForbiddenError('Audit is limited to your assigned site.');
   if (query.from && query.to && Date.parse(query.from) > Date.parse(query.to)) throw new ValidationError('Invalid date range.');
   const result = await repo.audit({scope:actor.siteId,ceo,query});
@@ -229,8 +238,8 @@ export async function publicManifest() {
     {src:iconUrl(512,true),sizes:'512x512',type:'image/png',purpose:'maskable'},
   ];
   const manifest = {
-    name:content['company.display_name'] || 'E-Set Digital Management System',
-    short_name:content['company.short_name'] || 'E-Set DMS',
+    name:content['company.display_name'] || PRODUCT_NAME['company.display_name'],
+    short_name:content['company.short_name'] || PRODUCT_NAME['company.short_name'],
     theme_color:'#15191e',background_color:'#eef2f5',display:'standalone',start_url:'/',scope:'/',
     icons,
   };

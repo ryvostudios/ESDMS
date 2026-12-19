@@ -52,12 +52,12 @@ export async function findCatalogEntriesForLines(departmentId, catalogEntryIds) 
   return result.rows;
 }
 
-export async function insertDraft(client, { demandNumber, siteId, departmentId, actorId, note }) {
+export async function insertDraft(client, { demandNumber, siteId, departmentId, actorId, note, clientRequestId = null }) {
   const result = await client.query(
-    `INSERT INTO material_demands (demand_number, site_id, department_id, created_by_user_id, note)
-     VALUES ($1, $2, $3, $4, $5)
+    `INSERT INTO material_demands (demand_number, site_id, department_id, created_by_user_id, note, client_request_id)
+     VALUES ($1, $2, $3, $4, $5, $6)
      RETURNING id`,
-    [demandNumber, siteId, departmentId, actorId, note || null],
+    [demandNumber, siteId, departmentId, actorId, note || null, clientRequestId],
   );
 
   return result.rows[0].id;

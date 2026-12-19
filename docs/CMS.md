@@ -70,6 +70,50 @@ accordingly. No position or department grants authority.
 
 ## Configuration and public text
 
+### Company palette
+
+System Administration → Branding → Company palette lets an administrator
+with `cms.branding.manage` preview and set the primary action color, secondary
+dark navigation color, navigation accent and a supported light background.
+The palette uses the existing logo and identity settings. **Preview defaults**
+followed by **Save theme** restores the compiled palette. Saves require
+step-up authentication and the current revision. The editor shows change
+history, and the governance log retains the palette before and after each save.
+
+The server accepts fixed hexadecimal tokens and verifies minimum contrast for
+light controls, dark navigation labels, keyboard focus and the navigation
+accent. Warning and status colors remain application-controlled.
+
+### Primary navigation
+
+System Administration → Application Content → Primary navigation lets a holder
+of `cms.content.manage` order optional destinations, change labels, add group
+headings and hide entries. Preview uses the current account's permissions and
+module states. **Preview defaults**, followed by **Save navigation**, restores the
+standard menu. Changes apply immediately to the current session and on the
+next shell load for other sessions.
+
+The editor updates a company-wide revision under step-up authentication.
+Home, Help, Security and System Administration retain their standard entries.
+Only trusted registered destinations are configurable, and navigation has
+no effect on API authorization. Revision history includes the actor and time.
+The governance event records the exact settings before and after each save.
+
+### Help articles
+
+Use System Administration → Help Content to write plain-text articles,
+preview them, save drafts, publish, archive and inspect their version history.
+Publishing an updated draft replaces the public article. Saving a draft leaves
+the last published version available. You can copy an earlier version into a
+draft before republishing it.
+
+Each article can apply to all signed-in users, linked employees, HR capability
+holders or IT capability holders. Module-specific articles are visible when
+the module is enabled or read-only for the viewer's site. Users can search
+published articles from Help. Editing requires `cms.content.manage` and
+step-up on writes. Every state change records the article ID and revision.
+
+
 Permission codes and enforcement remain application-controlled. The existing
 `permissions` table now holds display name, category and help text alongside its
 existing description. The CMS edits metadata only; no creation/rename API exists.
@@ -236,3 +280,21 @@ ordinary-user access, content consumption, scoped audit and 1440/768/390-pixel
 layouts. Those results remain applicable to the final tree. The production build
 reports a non-blocking bundle-size advisory for its main JavaScript chunk.
 No staging or production migration, provisioning or deployment was performed.
+
+## Controlled official PDF templates (Phase 9)
+
+Branding → Official PDF templates supports Gate Pass, Gate Pass Completion,
+IPO, Delivery Challan and Material Demand List. Administrators can preview
+a synthetic PDF before saving an optional display title, header, footer,
+contact line, standard/compact header, logo visibility and supported additive
+signature labels. Canonical document titles and signature roles remain.
+Identifiers, required business fields and verification QR content are controlled
+by the issuing module. Input is plain bounded text with no HTML or executable
+layout. Restoring defaults requires saving the default draft.
+
+Changes require `cms.branding.manage`, step-up authentication and the current
+revision. The editor exposes actor/time revision history and governance audit
+retains each change. Existing stored issued PDFs remain byte-for-byte unchanged.
+Material Demand List is an existing on-demand export and uses the template in
+effect at regeneration. No official Workforce PDF issuer exists in the inspected
+code, so no new Workforce document type was invented.

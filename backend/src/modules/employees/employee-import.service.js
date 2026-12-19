@@ -7,10 +7,9 @@ import { ForbiddenError, ValidationError } from "../../shared/errors/app-error.j
 import { recordGovernanceAudit } from "../../shared/audit/governance-audit.repository.js";
 import { sanitizeCell, safeExportFilename } from "../../shared/reports/excel-safety.js";
 import { employeeSiteFilter } from "../workforce/workforce.authorization.js";
+import { assertBoundedZip, isoDate, plainCell } from "../../shared/reports/xlsx-import.js";
 
 const MAX_ROWS = 1000;
-const MAX_UNCOMPRESSED_BYTES = 24 * 1024 * 1024;
-const MAX_ZIP_ENTRIES = 250;
 const PREVIEW_TTL_MS = 15 * 60 * 1000;
 const HEADERS = [
   "Employee ID",
@@ -27,60 +26,6 @@ const HEADERS = [
 
 function assertImportPermission(actor) {
   if (!actor.permissions.has("employees.bulk_import")) throw new ForbiddenError();
-}
-
-// XLSX is ZIP-based. Bound declared expansion before ExcelJS inflates it;
-// this rejects ordinary ZIP bombs while the upload middleware separately
-// bounds compressed bytes. The parser still enforces row and sheet limits.
-function assertBoundedZip(buffer) {
-  let eocd = -1;
-  for (let offset = buffer.length - 22; offset >= Math.max(0, buffer.length - 65_557); offset -= 1) {
-    if (buffer.readUInt32LE(offset) === 0x06054b50) { eocd = offset; break; }
-  }
-  if (eocd < 0) throw new ValidationError("The workbook ZIP directory is invalid.");
-  const entries = buffer.readUInt16LE(eocd + 10);
-  const directorySize = buffer.readUInt32LE(eocd + 12);
-  const directoryOffset = buffer.readUInt32LE(eocd + 16);
-  if (entries === 0 || entries === 0xffff || entries > MAX_ZIP_ENTRIES || directoryOffset + directorySize > buffer.length) {
-    throw new ValidationError("The workbook ZIP directory exceeds the safe import limit.");
-  }
-  let uncompressed = 0;
-  let offset = directoryOffset;
-  for (let index = 0; index < entries; index += 1) {
-    if (offset + 46 > buffer.length || buffer.readUInt32LE(offset) !== 0x02014b50) {
-      throw new ValidationError("The workbook ZIP directory is invalid.");
-    }
-    const flags = buffer.readUInt16LE(offset + 8);
-    if (flags & 0x1) throw new ValidationError("Encrypted workbooks are not supported.");
-    uncompressed += buffer.readUInt32LE(offset + 24);
-    if (uncompressed > MAX_UNCOMPRESSED_BYTES) throw new ValidationError("The workbook expands beyond the safe import limit.");
-    const nameLength = buffer.readUInt16LE(offset + 28);
-    const extraLength = buffer.readUInt16LE(offset + 30);
-    const commentLength = buffer.readUInt16LE(offset + 32);
-    offset += 46 + nameLength + extraLength + commentLength;
-  }
-}
-
-function plainCell(cell, rowNumber, header) {
-  if (cell.formula || cell.model?.formula || (cell.value && typeof cell.value === "object" && "formula" in cell.value)) {
-    throw new ValidationError(`Row ${rowNumber}, ${header}: formulas are not permitted in imports.`);
-  }
-  if (cell.value === null || cell.value === undefined) return "";
-  if (cell.value instanceof Date) return cell.value;
-  if (typeof cell.value === "object") {
-    if (Array.isArray(cell.value.richText)) return cell.value.richText.map((part) => part.text).join("").trim();
-    if (cell.value.text) return String(cell.value.text).trim();
-    throw new ValidationError(`Row ${rowNumber}, ${header}: unsupported cell value.`);
-  }
-  return typeof cell.value === "string" ? cell.value.trim() : cell.value;
-}
-
-function isoDate(value) {
-  if (value instanceof Date && !Number.isNaN(value.valueOf())) return value.toISOString().slice(0, 10);
-  const text = String(value || "").trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
-  const parsed = new Date(`${text}T00:00:00Z`);
-  return !Number.isNaN(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === text ? text : null;
 }
 
 function optionalText(value, max) {
@@ -101,14 +46,14 @@ async function parseWorkbook(buffer) {
   if (!sheet) throw new ValidationError("The workbook has no Employees worksheet.");
   if (sheet.actualRowCount - 1 > MAX_ROWS) throw new ValidationError(`Imports are limited to ${MAX_ROWS} employee rows.`);
   if (sheet.actualColumnCount !== HEADERS.length) {
-    throw new ValidationError("The workbook columns do not match the ESDMS Employee import template.", {
+    throw new ValidationError("The workbook columns do not match the D-set Employee import template.", {
       expectedHeaders: HEADERS,
     });
   }
 
   const actualHeaders = HEADERS.map((_header, index) => String(sheet.getRow(1).getCell(index + 1).text || "").trim());
   if (actualHeaders.some((header, index) => header !== HEADERS[index])) {
-    throw new ValidationError("The workbook headers do not match the ESDMS Employee import template.", {
+    throw new ValidationError("The workbook headers do not match the D-set Employee import template.", {
       expectedHeaders: HEADERS,
     });
   }
@@ -237,7 +182,7 @@ async function validateRows(actor, parsedRows) {
       || (row.cnic && record.cnic === row.cnic)
       || (row.mobile && record.mobile === row.mobile)
       || (row.personalEmail && record.personal_email?.toLowerCase() === row.personalEmail));
-    if (possible && !codeMatch) warnings.push({ rowNumber: row.rowNumber, message: "Possible duplicate employee found in ESDMS." });
+    if (possible && !codeMatch) warnings.push({ rowNumber: row.rowNumber, message: "Possible duplicate employee found in D-set." });
   }
   const combinedErrors = new Map();
   for (const item of errors) {

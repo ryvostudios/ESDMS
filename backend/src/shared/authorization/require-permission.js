@@ -1,4 +1,4 @@
-import { ForbiddenError } from "../errors/app-error.js";
+import { ForbiddenError, MfaEnrollmentRequiredError } from "../errors/app-error.js";
 
 // Server-side permission gate. Must run after `authenticate` has populated
 // req.user.permissions. Never trust a frontend permission check in place
@@ -17,6 +17,10 @@ export function requirePermission(...codes) {
   return function checkPermission(req, res, next) {
     if (req.user?.mustChangePassword) {
       return next(new ForbiddenError("Password change required before continuing."));
+    }
+
+    if (req.user?.mfaEnrollmentRequired) {
+      return next(new MfaEnrollmentRequiredError());
     }
 
     const permissions = req.user?.permissions;

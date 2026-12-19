@@ -4,6 +4,7 @@ import { CloseIcon } from "../../shared/icons.jsx";
 import { MobileKineticBackground } from "../../shared/components/MobileKineticBackground.jsx";
 import { useCompanyLogo } from "../../modules/cms/company-logo.js";
 import { CompanyMark } from "../../modules/cms/CompanyMark.jsx";
+import { InstallButton } from "../../shared/pwa/InstallButton.jsx";
 import styles from "./MobileNav.module.css";
 
 const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -78,11 +79,14 @@ export function MobileNav({ open, onClose, triggerRef }) {
         <div className={styles.header}>
           <div className={styles.brand}>
             <CompanyMark logoUrl={logoUrl} logoClassName={styles.brandLogo} fallbackClassName={styles.brandMark} />
-            <span className={styles.brandName}>E-Set DMS</span>
+            <span className={styles.brandName}>D-set</span>
           </div>
           <button ref={closeButtonRef} type="button" className={styles.closeButton} onClick={onClose} aria-label="Close navigation menu">
             <CloseIcon />
           </button>
+        </div>
+        <div className={styles.install}>
+          <InstallButton variant="nav" />
         </div>
         <NavList onNavigate={onClose} />
       </div>

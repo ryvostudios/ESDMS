@@ -160,13 +160,17 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
   public.sites,
   public.temporary_assignments,
   public.units_of_measure,
+  public.user_mfa,
   public.user_permission_overrides,
   public.users,
   public.vehicles
 TO esdms_runtime;
 
+GRANT SELECT, INSERT ON TABLE public.notification_template_versions, public.help_article_versions TO esdms_runtime;
 GRANT SELECT, UPDATE ON TABLE public.cms_settings, public.cloud_storage_connections, public.cloud_storage_active TO esdms_runtime;
-GRANT SELECT, INSERT, UPDATE ON TABLE public.cloud_storage_objects TO esdms_runtime;
+-- Module lifecycle rows are updated in place on re-enable, never deleted.
+GRANT SELECT, INSERT, UPDATE ON TABLE public.cloud_storage_objects, public.module_states, public.it_authority_requests, public.password_recovery_tokens, public.attendance_policies, public.attendance_statuses, public.attendance_eligibility, public.public_holidays, public.attendance_sessions, public.attendance_records, public.attendance_correction_requests, public.attendance_correction_attachments, public.attendance_amendments, public.attendance_events, public.rotation_policy_versions, public.rotation_enrollments, public.leave_type_versions, public.entitlement_adjustments, public.entitlement_lots, public.entitlement_allocations, public.leave_request_messages, public.leave_request_attachments, public.module_event_cursors, public.entitlement_settings, public.dashboard_preferences, public.dashboard_settings, public.staffing_thresholds, public.notification_reads, public.notification_preferences, public.notification_defaults, public.push_subscriptions, public.job_runs, public.announcements, public.report_exports, public.report_saved_configs, public.job_schedules, public.scheduler_nonces, public.backup_settings, public.backup_destinations, public.backup_runs, public.backup_uploads TO esdms_runtime;
+-- attendance_amendments/attendance_events are append-only: a trigger refuses UPDATE/DELETE whatever the grant.
 
 -- Capability definitions are migration-owned reference data. Runtime may
 -- read them but never rewrite bundle membership. Assignment provenance is
@@ -308,6 +312,49 @@ ALTER TABLE public.cloud_storage_active ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.cloud_storage_oauth_states ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.cloud_storage_objects ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.cms_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.module_states ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.it_authority_requests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.user_mfa ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.password_recovery_tokens ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.attendance_policies ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.attendance_statuses ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.attendance_eligibility ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.public_holidays ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.attendance_sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.attendance_records ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.attendance_correction_requests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.attendance_correction_attachments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.attendance_amendments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.attendance_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.rotation_policy_versions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.rotation_enrollments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.leave_type_versions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.entitlement_adjustments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.entitlement_lots ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.entitlement_allocations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.leave_request_messages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.leave_request_attachments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.module_event_cursors ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.entitlement_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.dashboard_preferences ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.dashboard_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.staffing_thresholds ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.notification_reads ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.notification_preferences ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.notification_defaults ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.notification_template_versions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.help_article_versions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.push_subscriptions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.job_runs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.announcements ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.report_exports ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.report_saved_configs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.job_schedules ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.scheduler_nonces ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.backup_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.backup_destinations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.backup_runs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.backup_uploads ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.departments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.document_number_counters ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.document_number_settings ENABLE ROW LEVEL SECURITY;
@@ -383,6 +430,49 @@ BEGIN
     'delivery_challan_lines',
     'delivery_challans',
     'cms_settings',
+    'module_states',
+    'it_authority_requests',
+    'user_mfa',
+    'password_recovery_tokens',
+    'attendance_policies',
+    'attendance_statuses',
+    'attendance_eligibility',
+    'public_holidays',
+    'attendance_sessions',
+    'attendance_records',
+    'attendance_correction_requests',
+    'attendance_correction_attachments',
+    'attendance_amendments',
+    'attendance_events',
+    'rotation_policy_versions',
+    'rotation_enrollments',
+    'leave_type_versions',
+    'entitlement_adjustments',
+    'entitlement_lots',
+    'entitlement_allocations',
+    'leave_request_messages',
+    'leave_request_attachments',
+    'module_event_cursors',
+    'entitlement_settings',
+    'dashboard_preferences',
+    'dashboard_settings',
+    'staffing_thresholds',
+    'notification_reads',
+    'notification_preferences',
+    'notification_defaults',
+    'notification_template_versions',
+    'help_article_versions',
+    'push_subscriptions',
+    'job_runs',
+    'announcements',
+    'report_exports',
+    'report_saved_configs',
+    'job_schedules',
+    'scheduler_nonces',
+    'backup_settings',
+    'backup_destinations',
+    'backup_runs',
+    'backup_uploads',
     'cloud_storage_connections',
     'cloud_storage_active',
     'cloud_storage_oauth_states',
@@ -574,6 +664,7 @@ expected_tables(table_name) AS (
     ('sites'),
     ('temporary_assignments'),
     ('units_of_measure'),
+    ('user_mfa'),
     ('user_permission_overrides'),
     ('users'),
     ('vehicles')
@@ -588,6 +679,48 @@ expected_privileges(table_name, privilege_type) AS (
     ('cloud_storage_active', 'SELECT'), ('cloud_storage_active', 'UPDATE'),
     ('cloud_storage_oauth_states', 'SELECT'), ('cloud_storage_oauth_states', 'INSERT'), ('cloud_storage_oauth_states', 'DELETE'),
     ('cloud_storage_objects', 'SELECT'), ('cloud_storage_objects', 'INSERT'), ('cloud_storage_objects', 'UPDATE'),
+    ('module_states', 'SELECT'), ('module_states', 'INSERT'), ('module_states', 'UPDATE'),
+    ('it_authority_requests', 'SELECT'), ('it_authority_requests', 'INSERT'), ('it_authority_requests', 'UPDATE'),
+    ('password_recovery_tokens', 'SELECT'), ('password_recovery_tokens', 'INSERT'), ('password_recovery_tokens', 'UPDATE'),
+    ('attendance_policies', 'SELECT'), ('attendance_policies', 'INSERT'), ('attendance_policies', 'UPDATE'),
+    ('attendance_statuses', 'SELECT'), ('attendance_statuses', 'INSERT'), ('attendance_statuses', 'UPDATE'),
+    ('attendance_eligibility', 'SELECT'), ('attendance_eligibility', 'INSERT'), ('attendance_eligibility', 'UPDATE'),
+    ('public_holidays', 'SELECT'), ('public_holidays', 'INSERT'), ('public_holidays', 'UPDATE'),
+    ('attendance_sessions', 'SELECT'), ('attendance_sessions', 'INSERT'), ('attendance_sessions', 'UPDATE'),
+    ('attendance_records', 'SELECT'), ('attendance_records', 'INSERT'), ('attendance_records', 'UPDATE'),
+    ('attendance_correction_requests', 'SELECT'), ('attendance_correction_requests', 'INSERT'), ('attendance_correction_requests', 'UPDATE'),
+    ('attendance_correction_attachments', 'SELECT'), ('attendance_correction_attachments', 'INSERT'), ('attendance_correction_attachments', 'UPDATE'),
+    ('attendance_amendments', 'SELECT'), ('attendance_amendments', 'INSERT'), ('attendance_amendments', 'UPDATE'),
+    ('attendance_events', 'SELECT'), ('attendance_events', 'INSERT'), ('attendance_events', 'UPDATE'),
+    ('rotation_policy_versions', 'SELECT'), ('rotation_policy_versions', 'INSERT'), ('rotation_policy_versions', 'UPDATE'),
+    ('rotation_enrollments', 'SELECT'), ('rotation_enrollments', 'INSERT'), ('rotation_enrollments', 'UPDATE'),
+    ('leave_type_versions', 'SELECT'), ('leave_type_versions', 'INSERT'), ('leave_type_versions', 'UPDATE'),
+    ('entitlement_adjustments', 'SELECT'), ('entitlement_adjustments', 'INSERT'), ('entitlement_adjustments', 'UPDATE'),
+    ('entitlement_lots', 'SELECT'), ('entitlement_lots', 'INSERT'), ('entitlement_lots', 'UPDATE'),
+    ('entitlement_allocations', 'SELECT'), ('entitlement_allocations', 'INSERT'), ('entitlement_allocations', 'UPDATE'),
+    ('leave_request_messages', 'SELECT'), ('leave_request_messages', 'INSERT'), ('leave_request_messages', 'UPDATE'),
+    ('leave_request_attachments', 'SELECT'), ('leave_request_attachments', 'INSERT'), ('leave_request_attachments', 'UPDATE'),
+    ('module_event_cursors', 'SELECT'), ('module_event_cursors', 'INSERT'), ('module_event_cursors', 'UPDATE'),
+    ('entitlement_settings', 'SELECT'), ('entitlement_settings', 'INSERT'), ('entitlement_settings', 'UPDATE'),
+    ('dashboard_preferences', 'SELECT'), ('dashboard_preferences', 'INSERT'), ('dashboard_preferences', 'UPDATE'),
+    ('dashboard_settings', 'SELECT'), ('dashboard_settings', 'INSERT'), ('dashboard_settings', 'UPDATE'),
+    ('staffing_thresholds', 'SELECT'), ('staffing_thresholds', 'INSERT'), ('staffing_thresholds', 'UPDATE'),
+    ('notification_reads', 'SELECT'), ('notification_reads', 'INSERT'), ('notification_reads', 'UPDATE'),
+    ('notification_preferences', 'SELECT'), ('notification_preferences', 'INSERT'), ('notification_preferences', 'UPDATE'),
+    ('notification_defaults', 'SELECT'), ('notification_defaults', 'INSERT'), ('notification_defaults', 'UPDATE'),
+    ('notification_template_versions', 'SELECT'), ('notification_template_versions', 'INSERT'),
+    ('help_article_versions', 'SELECT'), ('help_article_versions', 'INSERT'),
+    ('push_subscriptions', 'SELECT'), ('push_subscriptions', 'INSERT'), ('push_subscriptions', 'UPDATE'),
+    ('job_runs', 'SELECT'), ('job_runs', 'INSERT'), ('job_runs', 'UPDATE'),
+    ('announcements', 'SELECT'), ('announcements', 'INSERT'), ('announcements', 'UPDATE'),
+    ('report_exports', 'SELECT'), ('report_exports', 'INSERT'), ('report_exports', 'UPDATE'),
+    ('report_saved_configs', 'SELECT'), ('report_saved_configs', 'INSERT'), ('report_saved_configs', 'UPDATE'),
+    ('job_schedules', 'SELECT'), ('job_schedules', 'INSERT'), ('job_schedules', 'UPDATE'),
+    ('scheduler_nonces', 'SELECT'), ('scheduler_nonces', 'INSERT'), ('scheduler_nonces', 'UPDATE'),
+    ('backup_settings', 'SELECT'), ('backup_settings', 'INSERT'), ('backup_settings', 'UPDATE'),
+    ('backup_destinations', 'SELECT'), ('backup_destinations', 'INSERT'), ('backup_destinations', 'UPDATE'),
+    ('backup_runs', 'SELECT'), ('backup_runs', 'INSERT'), ('backup_runs', 'UPDATE'),
+    ('backup_uploads', 'SELECT'), ('backup_uploads', 'INSERT'), ('backup_uploads', 'UPDATE'),
     ('cms_settings', 'SELECT'),
     ('cms_settings', 'UPDATE'),
     ('permission_bundles', 'SELECT'),
@@ -1053,6 +1186,21 @@ SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') AS service
     DO $abort$ BEGIN RAISE EXCEPTION 'service_role boundary verification failed'; END $abort$;
   \endif
 \endif
+
+-- Keep the operator-provisioned backup identity (provision-backup-role.sql)
+-- able to read tables added by later migrations; otherwise the first backup
+-- after a table-adding release fails until the operator re-runs that script.
+-- SELECT only, only if the role already exists: this never creates it, and its
+-- attributes and membership checks stay in the operator script.
+DO $backup$ DECLARE object record; BEGIN
+  IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'esdms_backup') THEN
+    FOR object IN SELECT c.relname, c.relkind FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                   WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'S') LOOP
+      EXECUTE format('GRANT SELECT ON %s public.%I TO esdms_backup',
+        CASE object.relkind WHEN 'S' THEN 'SEQUENCE' ELSE 'TABLE' END, object.relname);
+    END LOOP;
+  END IF;
+END $backup$;
 
 COMMIT;
 \unset runtime_password

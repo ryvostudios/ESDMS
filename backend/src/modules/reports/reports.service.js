@@ -1,10 +1,12 @@
 import ExcelJS from "exceljs";
 import { ZipArchive } from "archiver";
 import pool from "../../config/database.js";
+import config from "../../config/env.js";
 import { ForbiddenError, NotFoundError, ServiceUnavailableError, ValidationError } from "../../shared/errors/app-error.js";
 import { recordGovernanceAudit } from "../../shared/audit/governance-audit.repository.js";
 import { employeeSiteFilter } from "../workforce/workforce.authorization.js";
-import { sanitizeCell, safeExportFilename } from "../../shared/reports/excel-safety.js";
+import { safeExportFilename } from "../../shared/reports/excel-safety.js";
+import { branding, tableReport } from "../../shared/reports/workbook.js";
 import { storageService } from "../../shared/storage/storage-service.js";
 
 const REPORTS = [
@@ -27,6 +29,9 @@ const REPORTS = [
   ["compensation", "Compensation Report", "compensation.export"],
   ["contract-metadata", "Contract Metadata Report", "contract.view"],
   ["custom-fields", "Reportable Custom Fields"],
+  ["directory", "Employee Directory"],
+  ["joining-separation", "Joining and Separation History"],
+  ["document-register", "Employee Document Register", "employee_documents.view"],
 ];
 
 function assertReportExport(actor) {
@@ -85,19 +90,17 @@ async function fetchCurrentCompensationByEmployee(employeeIds) {
 // reinventing formula-injection handling. See docs/DECISIONS.md for what
 // is deliberately NOT built yet (a full report-builder UI, most of the
 // report catalog listed in the original spec).
-export async function generateEmployeeMasterReport(actor) {
+export async function renderEmployeeMaster(actor, workbook) {
   assertReportExport(actor);
 
   const includeCompensation = actor.permissions.has("compensation.export");
   const siteId = employeeSiteFilter(actor);
   const rows = await fetchEmployeeMasterRows(siteId);
 
+  // Compensation is only SELECTed when the actor may export it.
   const compensationByEmployee = includeCompensation
     ? await fetchCurrentCompensationByEmployee(rows.map((r) => r.employee_id))
     : new Map();
-
-  const workbook = new ExcelJS.Workbook();
-  const sheet = workbook.addWorksheet("Employee Master");
 
   const columns = [
     { header: "Employee ID", key: "employeeCode", width: 16 },
@@ -107,38 +110,30 @@ export async function generateEmployeeMasterReport(actor) {
     { header: "Department", key: "department", width: 20 },
     { header: "Position", key: "position", width: 20 },
     { header: "Employment Type", key: "employmentType", width: 18 },
-    { header: "Joining Date", key: "joiningDate", width: 14 },
+    { header: "Joining Date", key: "joiningDate", width: 14, type: "date" },
   ];
   if (includeCompensation) {
-    columns.push({ header: "Current Compensation", key: "compensation", width: 20 });
+    columns.push({ header: "Current Compensation", key: "compensation", width: 20, type: "money" });
     columns.push({ header: "Currency", key: "currency", width: 10 });
   }
-  sheet.columns = columns;
-  sheet.getRow(1).font = { bold: true };
-
-  for (const row of rows) {
+  const data = rows.map((row) => {
     const compensation = compensationByEmployee.get(row.employee_id);
-    sheet.addRow({
-      employeeCode: sanitizeCell(row.employee_code),
-      fullLegalName: sanitizeCell(row.full_legal_name),
-      status: row.status,
-      site: sanitizeCell(row.site_name),
-      department: sanitizeCell(row.department_name || ""),
-      position: sanitizeCell(row.position_name || ""),
-      employmentType: sanitizeCell(row.employment_type_name || ""),
-      joiningDate: row.joining_date,
-      ...(includeCompensation ? { compensation: compensation ? Number(compensation.amount) : "", currency: compensation?.currency || "" } : {}),
-    });
-  }
-
-  const buffer = await workbook.xlsx.writeBuffer();
-
-  await recordGovernanceAudit(pool, {
-    actorUserId: actor.id,
-    action: "WORKFORCE_EXPORT_GENERATED",
-    metadata: { reportType: "EMPLOYEE_MASTER", recordCount: rows.length, includedCompensation: includeCompensation },
+    return {
+      employeeCode: row.employee_code, fullLegalName: row.full_legal_name, status: row.status, site: row.site_name,
+      department: row.department_name || "", position: row.position_name || "", employmentType: row.employment_type_name || "", joiningDate: row.joining_date,
+      ...(includeCompensation ? { compensation: compensation ? Number(compensation.amount) : null, currency: compensation?.currency || "" } : {}),
+    };
   });
+  tableReport(workbook, { brand: await branding(), title: "Employee Master", context: siteId ? "Your site" : "All sites in scope", columns, rows: data,
+    summary: [["Active", rows.filter((r) => r.status === "ACTIVE").length], ...(includeCompensation ? [["Compensation included", "Yes (authorized)"]] : [])] });
+  return { count: rows.length, metadata: { reportType: "EMPLOYEE_MASTER", recordCount: rows.length, includedCompensation: includeCompensation } };
+}
 
+export async function generateEmployeeMasterReport(actor) {
+  const workbook = new ExcelJS.Workbook();
+  const { metadata } = await renderEmployeeMaster(actor, workbook);
+  const buffer = await workbook.xlsx.writeBuffer();
+  await recordGovernanceAudit(pool, { actorUserId: actor.id, action: "WORKFORCE_EXPORT_GENERATED", metadata });
   return { buffer, filename: safeExportFilename("Employee_Master", "xlsx") };
 }
 
@@ -198,6 +193,43 @@ async function fetchCatalogRows(actor, key, siteId, filters) {
        WHERE ($1::uuid IS NULL OR e.primary_site_id=$1)
          ${key === "missing-required-data" ? "AND (pd.cnic IS NULL OR btrim(pd.cnic)='' OR pd.mobile IS NULL OR btrim(pd.mobile)='' OR pd.address IS NULL OR btrim(pd.address)='')" : ""}
        ORDER BY e.full_legal_name`, [siteId]); return result.rows;
+  }
+  if (key === "directory") {
+    // Work placement only: no personal contact or identity details.
+    const result = await pool.query(
+      `SELECT e.employee_code AS "Employee ID", e.full_legal_name AS "Name", s.name AS "Site", d.name AS "Department", p.name AS "Position"
+       FROM employees e JOIN sites s ON s.id = e.primary_site_id
+       LEFT JOIN LATERAL (SELECT * FROM employment_assignments a WHERE a.employee_id = e.id AND a.effective_date <= CURRENT_DATE
+                          ORDER BY a.effective_date DESC, a.created_at DESC LIMIT 1) a ON true
+       LEFT JOIN departments d ON d.id = a.department_id LEFT JOIN positions p ON p.id = a.position_id
+       WHERE e.status = 'ACTIVE' AND ($1::uuid IS NULL OR e.primary_site_id = $1)
+       ORDER BY e.full_legal_name`, [siteId]); return result.rows;
+  }
+  if (key === "joining-separation") {
+    // Separation date = the latest status change to RESIGNED/TERMINATED/
+    // INACTIVE in the business history (same rule as the workforce read model).
+    const result = await pool.query(
+      `SELECT * FROM (
+         SELECT e.employee_code AS "Employee ID", e.full_legal_name AS "Full Legal Name", s.name AS "Site", e.joining_date AS "Joining Date",
+                e.status AS "Status", sep.separated_on AS "Separation Date"
+           FROM employees e JOIN sites s ON s.id = e.primary_site_id
+           LEFT JOIN LATERAL (SELECT (h.created_at AT TIME ZONE $4)::date AS separated_on FROM employee_business_history h
+                               WHERE h.employee_id = e.id AND h.event_type = 'STATUS_CHANGED' AND NOT h.is_removed
+                                 AND h.summary->>'status' IN ('RESIGNED','TERMINATED','INACTIVE') ORDER BY h.created_at DESC LIMIT 1) sep ON e.status <> 'ACTIVE'
+          WHERE ($1::uuid IS NULL OR e.primary_site_id = $1)) x
+       WHERE ($2::date IS NULL OR "Joining Date" >= $2 OR "Separation Date" >= $2) AND ($3::date IS NULL OR "Joining Date" <= $3 OR "Separation Date" <= $3)
+       ORDER BY COALESCE("Separation Date", "Joining Date"), "Full Legal Name"`, [siteId, filters.from || null, filters.to || null, config.appTimezone]); return result.rows;
+  }
+  if (key === "document-register") {
+    // Latest version per employee and document type; hidden types are
+    // excluded unless the actor is CEO (ESDMS-007). Metadata only.
+    const result = await pool.query(
+      `SELECT e.employee_code AS "Employee ID", e.full_legal_name AS "Full Legal Name", dt.name AS "Document Type", d.version AS "Version",
+              d.uploaded_at::date AS "Uploaded On", d.expiry_date AS "Expiry Date", d.verification_status AS "Verification Status"
+       FROM (SELECT DISTINCT ON (employee_id, document_type_id) * FROM employee_documents ORDER BY employee_id, document_type_id, version DESC) d
+       JOIN employees e ON e.id = d.employee_id JOIN employee_document_types dt ON dt.id = d.document_type_id
+       WHERE ($1::uuid IS NULL OR e.primary_site_id = $1) AND ($2::boolean OR dt.hr_can_view = true)
+       ORDER BY e.full_legal_name, dt.sort_order, dt.name`, [siteId, actor.role === "CEO"]); return result.rows;
   }
   if (key === "missing-required-documents") {
     // ESDMS-007: a hidden document type (not hr_can_view, unless the actor
@@ -283,7 +315,7 @@ async function fetchCatalogRows(actor, key, siteId, filters) {
        WHERE ($1::uuid IS NULL OR e.primary_site_id=$1) ORDER BY e.employee_code,c.created_at`, [siteId]); return result.rows;
   }
   if (key === "custom-fields") {
-    const visibility = actor.role === "CEO" ? "true" : actor.role === "HR" ? "f.hr_can_view" : actor.role === "UPPER_MANAGEMENT" ? "f.management_can_view" : "false";
+    const visibility = actor.fieldAudience === "ALL" ? "true" : actor.fieldAudience === "HR" ? "f.hr_can_view" : actor.fieldAudience === "MANAGEMENT" ? "f.management_can_view" : "false";
     const result = await pool.query(
       `SELECT e.employee_code AS "Employee ID", e.full_legal_name AS "Full Legal Name", s.name AS "Section", f.label AS "Field", v.value::text AS "Value"
        FROM employee_custom_field_values v JOIN employees e ON e.id=v.employee_id JOIN employee_custom_fields f ON f.id=v.field_id
@@ -294,19 +326,21 @@ async function fetchCatalogRows(actor, key, siteId, filters) {
   throw new NotFoundError("Workforce report not found.");
 }
 
-function workbookFromRows(title, rows) {
-  const workbook = new ExcelJS.Workbook();
-  const sheet = workbook.addWorksheet(title.replace(/[\\/*?:[\]]/g, "-").slice(0, 31));
+// Column types come from the column names (SQL aliases): "… Date" columns
+// are real dates; numbers stay numbers.
+function columnsFromRows(rows) {
   const keys = rows.length ? Object.keys(rows[0]) : ["Result"];
-  sheet.columns = keys.map((key) => ({ header: key, key, width: Math.min(40, Math.max(14, key.length + 2)) }));
-  sheet.getRow(1).font = { bold: true };
-  sheet.views = [{ state: "frozen", ySplit: 1 }];
-  for (const row of rows) sheet.addRow(Object.fromEntries(keys.map((key) => [key, sanitizeCell(row[key])])))
-  if (!rows.length) sheet.addRow({ Result: "No matching records" });
+  return keys.map((key) => ({ key, header: key, width: Math.min(40, Math.max(14, key.length + 2)), type: /date$/i.test(key) ? "date" : /(^|\s)(on|at)$/i.test(key) ? "date" : undefined }));
+}
+
+function workbookFromRows(brand, title, rows) {
+  const workbook = new ExcelJS.Workbook();
+  tableReport(workbook, { brand, title, context: "Bulk export", columns: columnsFromRows(rows), rows: rows.length ? rows : [{ Result: "No matching records" }] });
   return workbook;
 }
 
-export async function generateWorkforceReport(actor, key, filters = {}) {
+export async function renderWorkforceReport(actor, key, filters, workbook) {
+  if (key === "employee-master") return renderEmployeeMaster(actor, workbook);
   assertReportExport(actor);
   const definition = REPORTS.find(([candidate]) => candidate === key);
   const title = definition?.[1];
@@ -314,12 +348,17 @@ export async function generateWorkforceReport(actor, key, filters = {}) {
   if (definition[2] && !actor.permissions.has(definition[2])) throw new ForbiddenError();
   const siteId = resolveReportSite(actor, filters.siteId);
   const rows = await fetchCatalogRows(actor, key, siteId, filters);
-  const buffer = await workbookFromRows(title, rows).xlsx.writeBuffer();
-  await recordGovernanceAudit(pool, {
-    actorUserId: actor.id,
-    action: "WORKFORCE_EXPORT_GENERATED",
-    metadata: { reportType: key.toUpperCase().replaceAll("-", "_"), recordCount: rows.length, siteId },
-  });
+  const columns = columnsFromRows(rows);
+  tableReport(workbook, { brand: await branding(), title, context: siteId ? "One site" : "All sites in scope", columns,
+    rows: rows.length ? rows : [{ Result: "No matching records" }], freezeColumns: Math.min(2, columns.length) });
+  return { count: rows.length, metadata: { reportType: key.toUpperCase().replaceAll("-", "_"), recordCount: rows.length, siteId } };
+}
+
+export async function generateWorkforceReport(actor, key, filters = {}) {
+  const workbook = new ExcelJS.Workbook();
+  const { metadata } = await renderWorkforceReport(actor, key, filters, workbook);
+  const buffer = await workbook.xlsx.writeBuffer();
+  await recordGovernanceAudit(pool, { actorUserId: actor.id, action: "WORKFORCE_EXPORT_GENERATED", metadata });
   return { buffer, filename: safeExportFilename(key.replaceAll("-", "_"), "xlsx") };
 }
 
@@ -368,7 +407,8 @@ export async function streamBulkFileExport(actor, filters, response) {
 
   const employeeById = new Map(employees.rows.map((employee) => [employee.id, employee]));
   const dataRows = await employeeRows(siteId);
-  const dataWorkbook = workbookFromRows("Data", dataRows.filter((row) => !employeeIds.length || employees.rows.some((e) => e.employee_code === row["Employee ID"])));
+  const brand = await branding();
+  const dataWorkbook = workbookFromRows(brand, "Data", dataRows.filter((row) => !employeeIds.length || employees.rows.some((e) => e.employee_code === row["Employee ID"])));
   const indexRows = fileRows.map((row) => ({
     "Employee ID": employeeById.get(row.employee_id)?.employee_code,
     "File Category": row.fileKind === "contract" ? "Contract" : row.fileKind === "photo" ? "Profile photo" : row.document_type_name,
@@ -377,7 +417,7 @@ export async function streamBulkFileExport(actor, filters, response) {
     "Size Bytes": Number(row.size_bytes),
     "SHA-256": row.checksum_sha256,
   }));
-  const indexWorkbook = workbookFromRows("Documents Index", indexRows);
+  const indexWorkbook = workbookFromRows(brand, "Documents Index", indexRows);
 
   const filename = safeExportFilename("Workforce_Export", "zip");
   response.set({ "Content-Type": "application/zip", "Content-Disposition": `attachment; filename="${filename}"`, "Cache-Control": "private, no-store" });

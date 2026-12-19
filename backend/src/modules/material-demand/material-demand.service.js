@@ -1,3 +1,4 @@
+import { notifyUsers } from "../../shared/notifications/notify.js";
 import pool from "../../config/database.js";
 import { withTransaction } from "../../shared/db/with-transaction.js";
 import { enqueue } from "../../shared/notifications/outbox.repository.js";
@@ -37,6 +38,7 @@ import {
   redactDispositions,
 } from "./material-demand.disposition.service.js";
 import * as repo from "./material-demand.repository.js";
+import { createOnce } from "../../shared/http/idempotency.js";
 
 const ALL_DEPARTMENTS_PERMISSION = "demand.all_departments";
 const OTHER_APPROVAL_TYPE = {
@@ -75,14 +77,16 @@ async function resolveLineEntries(departmentId, lines) {
   return entriesByCatalogEntryId;
 }
 
-export async function createDemand(actor, input) {
+// `requestKey` (Idempotency-Key): a retried submission returns the demand
+// already created by this user with that key (shared/http/idempotency.js).
+export async function createDemand(actor, input, { requestKey = null } = {}) {
   const departmentId = resolveDemandDepartmentId(actor, input.departmentId);
   const department = await loadUsableDepartment(departmentId);
 
   const entriesByCatalogEntryId = await resolveLineEntries(departmentId, input.lines);
   await assertCarryForwardLinesValid(departmentId, input.lines);
 
-  return withTransaction(async (client) => {
+  return createOnce("material_demands", actor.id, requestKey, () => withTransaction(async (client) => {
     const demandNumber = await repo.nextDemandNumber(client);
     const id = await repo.insertDraft(client, {
       demandNumber,
@@ -90,6 +94,7 @@ export async function createDemand(actor, input) {
       departmentId,
       actorId: actor.id,
       note: input.note,
+      clientRequestId: requestKey,
     });
 
     await repo.insertLines(client, id, departmentId, input.lines, entriesByCatalogEntryId);
@@ -102,7 +107,7 @@ export async function createDemand(actor, input) {
     });
 
     return id;
-  });
+  }));
 }
 
 export async function updateDraft(actor, id, input) {
@@ -435,8 +440,15 @@ async function recordApprovalDecision(actor, id, approvalType, { decision, reaso
       metadata: reason ? { reason } : undefined,
     });
 
+    // V2 Phase 6: the requester hears the outcome of the initial review
+    // (rejection, or both slots approved). Number only, never the reason.
+    const tellRequester = (outcome) => notifyUsers(client, [demand.created_by_user_id], {
+      eventType: "DEMAND_INITIAL_DECIDED", entityType: "MATERIAL_DEMAND", entityId: id, siteId: demand.site_id,
+      payload: { demandNumber: demand.demand_number, outcome }, key: `demand:${id}:rev:${demand.revision}:initial-decided` });
+
     if (decision === DECISION.REJECTED) {
       await repo.updateStatus(client, id, MATERIAL_DEMAND_STATUS.REJECTED);
+      await tellRequester("REJECTED");
       // The request died, so any quantity it had claimed returns to the pool
       // for the department's next Demand. The claim rows are kept, marked
       // RELEASED, so who claimed what and when stays readable.
@@ -453,6 +465,7 @@ async function recordApprovalDecision(actor, id, approvalType, { decision, reaso
     }
 
     await repo.updateStatus(client, id, MATERIAL_DEMAND_STATUS.READY_FOR_PRICING);
+    await tellRequester("APPROVED");
 
     await repo.insertAuditLog(client, {
       demandId: id,

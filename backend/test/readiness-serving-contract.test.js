@@ -237,6 +237,9 @@ test("the runtime access contract and provision-db-roles.sql describe the same b
   };
 
   const granted = new Map();
+  for (const table of grantBlock(/GRANT SELECT, INSERT ON TABLE\s+([^;]*?)\s+TO esdms_runtime;/)) {
+    granted.set(table, ["SELECT", "INSERT"]);
+  }
   for (const table of grantBlock(/GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE\n([\s\S]*?)\nTO esdms_runtime;/)) {
     granted.set(table, ["SELECT", "INSERT", "UPDATE", "DELETE"]);
   }

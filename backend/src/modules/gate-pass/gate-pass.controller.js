@@ -8,6 +8,7 @@ import {
   reasonSchema,
   listQuerySchema,
 } from "./gate-pass.validation.js";
+import { createdByRequest, idempotencyKey } from "../../shared/http/idempotency.js";
 
 function parseBody(schema, body) {
   const parsed = schema.safeParse(body);
@@ -21,10 +22,15 @@ function parseBody(schema, body) {
 
 export const create = asyncHandler(async (req, res) => {
   const input = parseBody(createGatePassSchema, req.body);
-  const id = await service.createGatePass(req.user, input);
+  // A retry with the same Idempotency-Key gets the draft it already created
+  // (200), never a second one, even if the first response was lost or failed
+  // after the commit while loading the detail below.
+  const requestKey = idempotencyKey(req);
+  const existing = await createdByRequest("gate_passes", req.user.id, requestKey);
+  const id = existing ?? await service.createGatePass(req.user, input, { requestKey });
   const detail = await service.getGatePassDetail(req.user, id);
 
-  res.status(201).json({ success: true, data: toDetailDto(detail.gatePass, detail.items, detail.auditLog, detail.documentReady) });
+  res.status(existing ? 200 : 201).json({ success: true, data: toDetailDto(detail.gatePass, detail.items, detail.auditLog, detail.documentReady) });
 });
 
 export const list = asyncHandler(async (req, res) => {

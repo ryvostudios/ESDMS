@@ -2,6 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { NavList } from "./NavList.jsx";
+import { NavigationContext } from "./NavigationContext.js";
 
 const authState = vi.hoisted(() => ({ permissions: new Set(), user: { employeeId: null } }));
 vi.mock("../../core/auth/AuthContext.jsx", () => ({
@@ -27,6 +28,24 @@ describe("permission-driven Workforce navigation", () => {
     expect(screen.queryByRole("link", { name: "Employees" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Reports" })).toBeNull();
     expect(screen.queryByRole("link", { name: "System Administration" })).toBeNull();
+  });
+
+  test("custom order and labels preserve protected links and effective permissions", () => {
+    authState.permissions = new Set(["gate_pass.verify", "receiving.view"]);
+    const entries = [
+      { path: "/receiving", label: "Confirm materials", group: "Operations" },
+      { path: "/guard", label: "Gate desk", group: "Operations" },
+      { path: "/procurement/pricing", label: "Hidden prices" },
+      { path: "/security", hidden: true, label: "Wrong label" },
+      { path: "/reports", hidden: true },
+    ];
+    render(<MemoryRouter><NavigationContext.Provider value={{ entries }}><NavList /></NavigationContext.Provider></MemoryRouter>);
+    expect(screen.getByRole("heading", { name: "Operations" })).toBeTruthy();
+    const links = screen.getAllByRole("link").map((link) => link.textContent);
+    expect(links.indexOf("Confirm materials")).toBeLessThan(links.indexOf("Gate desk"));
+    expect(screen.getByRole("link", { name: "Security" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Hidden prices" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Reports & Exports" })).toBeNull();
   });
 
   test("My Workforce requires only a linked Employee record — not profile.self.view (ESDMS-018)", () => {

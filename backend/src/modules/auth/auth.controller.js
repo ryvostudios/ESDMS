@@ -1,6 +1,6 @@
 import jwt from "jsonwebtoken";
 import argon2 from "argon2";
-import { loginUser } from "./auth.service.js";
+import { completeMfaLogin, loginUser } from "./auth.service.js";
 import { loginSchema, changePasswordSchema } from "./auth.validation.js";
 import { asyncHandler } from "../../shared/http/async-handler.js";
 import { ValidationError, UnauthorizedError, ServiceUnavailableError } from "../../shared/errors/app-error.js";
@@ -35,12 +35,27 @@ export const login = asyncHandler(async (req, res) => {
   // Cookie maxAge always matches the JWT's own expiresIn (loginUser used
   // the same rememberMe flag) — an unchecked login gets the normal
   // lifetime unchanged from before this feature existed.
+  if (result.mfaRequired) {
+    // No session yet: the client completes POST /auth/login/mfa.
+    return res.status(200).json({ success: true, data: { mfaRequired: true, challenge: result.challenge } });
+  }
+
   setSessionCookie(res, result.token, parsed.data.rememberMe ? config.rememberMeTtlMs : config.jwtExpiresInMs);
 
   return res.status(200).json({
     success: true,
     data: { user: result.user },
   });
+});
+
+export const loginMfa = asyncHandler(async (req, res) => {
+  const challenge = typeof req.body?.challenge === "string" ? req.body.challenge : "";
+  const code = typeof req.body?.code === "string" ? req.body.code.trim() : "";
+  if (!challenge || !code || code.length > 20 || challenge.length > 2000) throw new ValidationError("Enter the code from your authenticator app.");
+  const result = await completeMfaLogin(challenge, code);
+  if (!result) throw new UnauthorizedError("The code is incorrect or the sign-in expired. Try again.");
+  setSessionCookie(res, result.token, result.rememberMe ? config.rememberMeTtlMs : config.jwtExpiresInMs);
+  return res.status(200).json({ success: true, data: { user: result.user } });
 });
 
 export const logout = asyncHandler(async (req, res) => {
@@ -107,6 +122,7 @@ export const me = asyncHandler(async (req, res) => {
         siteId: req.user.siteId,
         employeeId: req.user.employeeId,
         mustChangePassword: req.user.mustChangePassword,
+        mfaEnrollmentRequired: req.user.mfaEnrollmentRequired,
         permissions: Array.from(req.user.permissions),
       },
     },

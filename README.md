@@ -8,6 +8,17 @@ Build a secure, modular and maintainable company management system that replaces
 
 The platform is being designed so that individual business modules can be developed and maintained without unnecessarily affecting other modules.
 
+## V2 independent audit status
+
+The local V2 feature branch includes Attendance, Rotation/Leave, the module
+registry and protected administration, Reports & Exports, safe CMS editors and
+encrypted Backup & Recovery. Phase 9 independent acceptance is in progress.
+Start with [current status](docs/v2/CURRENT_STATUS.md),
+[security findings](docs/v2/PHASE9_SECURITY.md) and
+[expanded recovery evidence](docs/v2/PHASE9_RECOVERY.md). Deployment, live cloud
+providers, physical devices, native Excel and company policy activation remain
+separate release gates. No push or deployment is authorized while X-07 is open.
+
 ## Development Status
 
 Gate Pass, Workforce / Employee Management, Procurement & Material Receiving
@@ -114,16 +125,16 @@ Development speed must not come at the expense of security or data integrity.
 ## Repository Structure
 
 ```text
-eset-digital-management-system/
-├── frontend/
-├── backend/
-├── docs/
-│   ├── ARCHITECTURE.md
-│   ├── SECURITY.md
-│   ├── MODULES.md
-│   ├── DECISIONS.md
-│   ├── GATE_PASS_SPEC.md
-│   └── PROCUREMENT_RECEIVING_SPEC.md
+ESDMS/
+├── frontend/              React + Vite PWA
+├── backend/               Express API, migrations, scripts, tests
+├── docs/                  architecture, security, decisions, specs, runbooks
+│   └── v2/                V2 upgrade: status, spec, traceability
+├── ops/
+│   ├── local-postgres/    isolated SCRAM PostgreSQL clusters for dev/test
+│   └── platform-rehearsal/
+├── .github/workflows/     CI (tests only, never deploys)
+├── render.yaml            staging blueprint
 ├── AGENTS.md
 ├── README.md
 └── .gitignore
@@ -149,7 +160,9 @@ npm run dev
 ```
 
 Tests: `npm test` in each of `backend/` and `frontend/`. Backend tests create,
-migrate and drop a freshly named local disposable database by default; use
+migrate and drop a freshly named local disposable database by default, and
+refuse to run on a cluster that hosts any non-test database — use the isolated
+cluster from `ops/local-postgres/cluster.sh test` (see `docs/v2/TESTING.md`); use
 `npm run test:provided` only for an explicitly supplied safely named test DB. See
 `backend/scripts/provision-db-roles.sql` and `docs/SECURITY.md` §8 before
 ever pointing this at a production database.

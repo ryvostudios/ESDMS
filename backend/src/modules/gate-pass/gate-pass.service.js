@@ -1,3 +1,6 @@
+import { notifyUsers } from "../../shared/notifications/notify.js";
+import { resolveEligibleRecipients } from "../../shared/notifications/recipient-resolver.js";
+import { onlyViewers } from "./gate-pass.recipients.js";
 import crypto from "node:crypto";
 import { withTransaction } from "../../shared/db/with-transaction.js";
 import { storageService } from "../../shared/storage/storage-service.js";
@@ -23,6 +26,8 @@ import * as repo from "./gate-pass.repository.js";
 import { resolveDriverForGatePass, resolveVehicleForGatePass } from "../fleet/fleet.service.js";
 import { logServerError } from "../../shared/logging/safe-logger.js";
 import config from "../../config/env.js";
+import { createOnce } from "../../shared/http/idempotency.js";
+import pool from "../../config/database.js";
 
 // Turns a Driver/Vehicle master selection into the immutable text the Gate
 // Pass itself stores.
@@ -56,36 +61,45 @@ function hashToken(rawToken) {
 }
 
 export async function getGatePassDetail(actor, id) {
-  const gatePass = await repo.findById(id);
+  // Reads run on ONE checked-out client, like getDemandDetail: fanning four
+  // reads out across the pool let a single request hold several connections,
+  // so under load the detail read after a committed create could time out
+  // waiting for the pool and return 500 for a draft that existed (A-4).
+  const client = await pool.connect();
+  try {
+    const gatePass = await repo.findById(id, client);
 
-  if (!gatePass) {
-    throw new NotFoundError("Gate Pass not found.");
-  }
+    if (!gatePass) {
+      throw new NotFoundError("Gate Pass not found.");
+    }
 
-  if (!isWithinGatePassScope(actor, gatePass)) {
-    // 404, not 403 — do not reveal that a record exists outside scope.
-    throw new NotFoundError("Gate Pass not found.");
-  }
+    if (!isWithinGatePassScope(actor, gatePass)) {
+      // 404, not 403 — do not reveal that a record exists outside scope.
+      throw new NotFoundError("Gate Pass not found.");
+    }
 
-  const [items, auditLog, pdfFile] = await Promise.all([
-    repo.findItemsByGatePassId(id),
-    repo.findAuditLogByGatePassId(id),
+    const items = await repo.findItemsByGatePassId(id, client);
+    const auditLog = await repo.findAuditLogByGatePassId(id, client);
     // Cheap regardless of status — a row that was never approved simply
     // has none. This is the Fix #1 (demo blocker) readiness signal: the
     // frontend must never enable "View PDF" purely because status is
     // APPROVED, since the durable background job (see
     // processApprovalPdfJob) may not have run yet.
-    repo.findLatestPdfFile(id),
-  ]);
+    const pdfFile = await repo.findLatestPdfFile(id, client);
 
-  return { gatePass, items, auditLog, documentReady: Boolean(pdfFile) };
+    return { gatePass, items, auditLog, documentReady: Boolean(pdfFile) };
+  } finally {
+    client.release();
+  }
 }
 
 export async function listGatePasses(actor, filters) {
   return repo.listForScope(actor, filters);
 }
 
-export async function createGatePass(actor, input) {
+// `requestKey` (Idempotency-Key): a retried submission returns the draft
+// already created by this user with that key (shared/http/idempotency.js).
+export async function createGatePass(actor, input, { requestKey = null } = {}) {
   // Resolved and validated *before* any row is written — a rejected
   // department never gets as far as an insert, so there is no ghost
   // cross-department row to clean up afterward.
@@ -93,9 +107,9 @@ export async function createGatePass(actor, input) {
   await assertDepartmentUsable(actor, departmentId);
   const resolved = await applyFleetSelection(actor, input);
 
-  return withTransaction(async (client) => {
+  return createOnce("gate_passes", actor.id, requestKey, () => withTransaction(async (client) => {
     const gatePassNumber = await repo.nextGatePassNumber(client);
-    const id = await repo.insertDraft(client, gatePassNumber, actor.id, actor.siteId, departmentId, resolved);
+    const id = await repo.insertDraft(client, gatePassNumber, actor.id, actor.siteId, departmentId, resolved, requestKey);
     await repo.insertItems(client, id, resolved.items);
     await repo.insertAuditLog(client, {
       gatePassId: id,
@@ -105,7 +119,7 @@ export async function createGatePass(actor, input) {
     });
 
     return id;
-  });
+  }));
 }
 
 export async function updateDraft(actor, id, input) {
@@ -210,6 +224,23 @@ async function runTransition(actor, id, transitionName, extra = {}) {
       newStatus: definition.to,
       metadata: extra.reason ? { reason: extra.reason } : undefined,
     });
+
+    // V2 Phase 6: approvers learn of new requests; requesters of the decision.
+    // Only people who can currently open the pass are told (Phase 7 review).
+    // Same transaction as the transition; idempotent keys (both transitions
+    // happen at most once per pass). Number only — never the reason.
+    if (transitionName === "submit") {
+      const approvers = await onlyViewers(client, gatePass, (await resolveEligibleRecipients({ capabilityCode: "gate_pass.approve", siteId: gatePass.site_id, executor: client }))
+        .filter((userId) => userId !== actor.id));
+      await notifyUsers(client, approvers, { eventType: "GATE_PASS_SUBMITTED", entityType: "GATE_PASS", entityId: id, siteId: gatePass.site_id,
+        payload: { gatePassNumber: gatePass.gate_pass_number }, key: `gp-submitted:${id}` });
+    } else if (transitionName === "approve") {
+      await notifyUsers(client, await onlyViewers(client, gatePass, [gatePass.created_by_user_id].filter((u) => u !== actor.id)), { eventType: "GATE_PASS_APPROVED", entityType: "GATE_PASS", entityId: id,
+        siteId: gatePass.site_id, payload: { gatePassNumber: gatePass.gate_pass_number }, key: `gp-approved:${id}` });
+    } else if (transitionName === "reject") {
+      await notifyUsers(client, await onlyViewers(client, gatePass, [gatePass.created_by_user_id]), { eventType: "GATE_PASS_REJECTED", entityType: "GATE_PASS", entityId: id, siteId: gatePass.site_id,
+        payload: { gatePassNumber: gatePass.gate_pass_number }, key: `gp-rejected:${id}` });
+    }
 
     if (transitionName === "approve") {
       await enqueue(client, [

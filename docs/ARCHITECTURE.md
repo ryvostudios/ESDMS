@@ -273,6 +273,15 @@ Cross-module interaction should occur through defined services/interfaces.
 
 ## 8. Module Isolation
 
+**Module registry (V2).** Every module is declared by a trusted manifest and
+gated server-side by its lifecycle state (enabled / read-only / maintenance /
+disabled; planned modules are not implemented), company-wide or per site. See
+`docs/v2/MODULE_REGISTRY.md` and AGENTS.md §12. Adding a module must not
+require changes to the application shell, the authorization engine, the
+navigation framework or the administration center beyond registering its
+manifest, gating its routes and listing its navigation items.
+
+
 Module independence is a major architectural requirement.
 
 After Gate Pass becomes stable, adding Inventory must not randomly break Gate Pass.
@@ -465,10 +474,28 @@ Supabase Storage project/bucket, and a real Meta WhatsApp integration
 (currently a simulated provider only) — see `docs/SECURITY.md` §5.2, §9,
 §11 and `README.md`.
 
-Procurement & Material Receiving V1 (Checkpoint 1: Material Catalog
-Foundation) is implemented — see `docs/PROCUREMENT_RECEIVING_SPEC.md` and
-`docs/DECISIONS.md`'s "V1 Scope Narrowed to Procurement & Material
-Receiving" entry. Full Inventory (stock ledger/balances) and all other
-modules listed in `docs/MODULES.md` remain unstarted, per the "Inventory
-must not begin before Gate Pass MVP stabilization" rule above and the
-further scope split recorded in `docs/DECISIONS.md`.
+Procurement & Material Receiving V1 is implemented end to end (Checkpoints
+1-8: Material Catalog → Demand → approvals → Procurement pricing → final
+approval → IPO → purchasing → Delivery Challan → Receiving, plus documents and
+exports) — see `docs/PROCUREMENT_RECEIVING_SPEC.md` and `docs/DECISIONS.md`.
+Workforce / Employee Management, Fleet master data and System Administration
+(CMS, branding, cloud storage) are also implemented; see `docs/MODULES.md` §15.
+Full Inventory (stock ledger/balances), Attendance, Maintenance and HSE remain
+unstarted.
+
+The V2 upgrade (module registry, IT Administration Center, Attendance,
+rotation/leave engine, Reports Center, backup/recovery) is planned and tracked
+in `docs/v2/` — start at `docs/v2/CURRENT_STATUS.md`.
+
+## V2 current implementation boundaries
+
+The earlier implementation-status sections describe the pre-V2 checkpoint.
+Attendance, versioned entitlements, component lifecycle, protected IT authority,
+Reports & Exports and encrypted Backup & Recovery are now implemented locally.
+Current registry/provider counts and lifecycle evidence are in
+[v2/COMPONENT_AUDIT.md](v2/COMPONENT_AUDIT.md); extension steps are in
+[v2/COMPONENT_DEVELOPMENT.md](v2/COMPONENT_DEVELOPMENT.md).
+
+Phase 9 retains the modular monolith. Presentation settings use typed existing
+CMS storage; P-24 belongs to Rotation policies. No executable plugins, parallel
+entitlement engine, stock ledger or mailbox client was added.

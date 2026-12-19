@@ -1,7 +1,8 @@
 import pool from "../../config/database.js";
+import { applyDeliveryPolicy } from "./delivery-policy.js";
 
 export async function enqueue(client, notifications) {
-  for (const notification of notifications) {
+  for (const notification of await applyDeliveryPolicy(client, notifications)) {
     // recipientSiteId is required for every row, not just role-targeted
     // ones — a single authoritative source (the Gate Pass the
     // notification is about) for every future join/filter, and it means
@@ -68,7 +69,7 @@ const EXTERNAL_DELIVERY_CHANNELS = new Set(["WHATSAPP"]);
 const LEASE_MINUTES = 5;
 const MAX_ATTEMPTS = 5;
 
-export async function claimBatch(channel, limit = 20) {
+export async function claimBatch(channel, limit = 20, pausedEntityTypes = []) {
   const allowStaleReclaim = !EXTERNAL_DELIVERY_CHANNELS.has(channel);
 
   const result = await pool.query(
@@ -80,6 +81,7 @@ export async function claimBatch(channel, limit = 20) {
            status IN ('PENDING', 'FAILED')
            OR ($4 AND status = 'PROCESSING' AND locked_at < now() - interval '${LEASE_MINUTES} minutes')
          )
+         AND (entity_type IS NULL OR NOT (entity_type = ANY($5::text[])))
        ORDER BY created_at ASC
        LIMIT $3
        FOR UPDATE SKIP LOCKED
@@ -89,7 +91,7 @@ export async function claimBatch(channel, limit = 20) {
      FROM claimed
      WHERE o.id = claimed.id
      RETURNING o.*`,
-    [channel, MAX_ATTEMPTS, limit, allowStaleReclaim],
+    [channel, MAX_ATTEMPTS, limit, allowStaleReclaim, pausedEntityTypes],
   );
 
   return result.rows;
@@ -149,22 +151,4 @@ export async function markFailed(client, id, errorMessage) {
      WHERE id = $1`,
     [id, errorMessage],
   );
-}
-
-// Addressed to this exact user, OR to this user's role at this user's own
-// site — never just the role. recipient_site_id is written authoritatively
-// from the source Gate Pass at enqueue time (see gate-pass.service.js), so
-// this is a real boundary, not a client-suppliable filter.
-export async function listInApp(user) {
-  const result = await pool.query(
-    `SELECT id, event_type, entity_type, entity_id, payload, created_at
-     FROM notification_outbox
-     WHERE channel = 'IN_APP'
-       AND (recipient_user_id = $1 OR (recipient_role = $2 AND recipient_site_id = $3))
-     ORDER BY created_at DESC
-     LIMIT 50`,
-    [user.id, user.role, user.siteId],
-  );
-
-  return result.rows;
 }

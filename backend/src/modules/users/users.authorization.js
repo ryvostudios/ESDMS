@@ -3,20 +3,32 @@ import { getUserProfileById } from "../../shared/users/user-profile.repository.j
 import pool from "../../config/database.js";
 import { recordGovernanceAudit } from "../../shared/audit/governance-audit.repository.js";
 
-export const CEO_ROLE = "CEO";
+import { CEO_ROLE, IT_MANAGER_ROLE, hasCompanyWideAdministration } from "../../shared/authorization/platform-authority.js";
+
+export { CEO_ROLE, IT_MANAGER_ROLE };
 export const UM_ROLE = "UPPER_MANAGEMENT";
 
-// CEO is never assignable through this API — see docs/DECISIONS.md
-// ("CEO cannot be created through ordinary public/user-management API").
-export const ASSIGNABLE_ROLES = [
-  "UPPER_MANAGEMENT",
-  "HR",
-  "EMPLOYEE",
-  "ADMIN",
-  "SITE_MANAGER",
-  "TEAM_LEAD",
-  "GATE_GUARD",
-];
+// Protected roles are never assignable through the ordinary API — see
+// docs/DECISIONS.md ("CEO cannot be created through ordinary
+// public/user-management API"). Every other ACTIVE role is assignable,
+// including company-defined roles, subject to isAssignableRole() below.
+export const PROTECTED_ROLES = new Set([CEO_ROLE, IT_MANAGER_ROLE]);
+
+// CEO accounts are protected from everyone; IT Manager accounts from everyone
+// but the CEO (who approves and revokes that authority).
+export function isProtectedTarget(actor, targetRole) {
+  return targetRole === CEO_ROLE || (targetRole === IT_MANAGER_ROLE && actor.role !== CEO_ROLE);
+}
+
+// A role may be given to a user at targetSiteId when it is active, not
+// protected, company-wide or owned by that site, and the assigner could
+// delegate every non-ordinary permission it carries.
+export function isAssignableRole(actor, role, targetSiteId, nonOrdinaryCodes) {
+  return Boolean(role) && role.is_active && !PROTECTED_ROLES.has(role.name) &&
+    (role.site_id === null || role.site_id === targetSiteId) &&
+    (role.name !== UM_ROLE || actor.permissions.has(UM_MANAGE_PERMISSION)) &&
+    canDelegatePermissions(actor, nonOrdinaryCodes);
+}
 
 export const UM_CREATE_PERMISSION = "users.create_um";
 export const UM_MANAGE_PERMISSION = "users.manage_um";
@@ -42,7 +54,7 @@ export const UM_MANAGE_PERMISSION = "users.manage_um";
 export async function guardGovernanceTarget(actor, targetUser, { action, umPermission } = {}) {
   const violations = [];
 
-  if (targetUser.role === CEO_ROLE) violations.push("target_is_ceo");
+  if (isProtectedTarget(actor, targetUser.role)) violations.push("target_is_ceo");
   if (targetUser.id === actor.id) violations.push("self_target");
   if (
     umPermission &&
@@ -62,7 +74,7 @@ export async function guardGovernanceTarget(actor, targetUser, { action, umPermi
   });
 
   if (violations.includes("target_is_ceo")) {
-    throw new ForbiddenError("CEO accounts cannot be modified through this API.");
+    throw new ForbiddenError(targetUser.role === CEO_ROLE ? "CEO accounts cannot be modified through this API." : "IT Manager accounts can only be changed by the CEO.");
   }
   if (violations.includes("self_target")) {
     throw new ForbiddenError("You cannot perform this action on your own account.");
@@ -91,13 +103,49 @@ export async function guardUmCreateAuthority(actor, requestedRole) {
 // Authority to administer access is itself CEO-delegated, not transitive.
 export function isReservedDelegationPermission(code) {
   return code === "cms.integrations.manage" || code.startsWith("users.") || code.startsWith("permission_overrides.") ||
+    code === "roles.manage" || code.startsWith("modules.") || code.startsWith("it_authority.") || code.startsWith("security.") ||
     code.startsWith("employees.account.") || code.endsWith(".all_sites") ||
     code.endsWith(".all_departments");
 }
 
+// Confidential business-data authority (pay, contracts, employee documents,
+// business history, workforce exports, procurement prices). Administering
+// access is not the same as being entitled to hand out access to this data:
+// the IT Manager can't delegate it at all, so it can't reach it through a
+// proxy account or a custom role (docs/v2/DECISIONS.md V2-ADR-009).
+const CONFIDENTIAL_PREFIXES = ["compensation.", "contract.", "employee_documents.", "business_history."];
+const CONFIDENTIAL_CODES = new Set([
+  "workforce.export", "procurement.view_prices", "procurement.pricing", "procurement.purchase",
+  // Employee leave, rotation and entitlement data (reasons, medical
+  // documents, balances): V2 Phase 4. Self-service and policy configuration
+  // stay ordinary.
+  "leave.view", "leave.review", "leave.review_department", "leave.approve", "leave.transfer", "leave.review_transferred",
+  "leave.allocate", "leave.opening_balance.manage", "leave.adjust", "leave.export", "leave.audit.view",
+  "rotation.view", "rotation.assign", "rotation.opening_balance.manage", "rotation.adjust", "rotation.export", "rotation.audit.view",
+  // Workforce Insights (V2 Phase 5): names and counts of people on leave,
+  // rotation and attendance. Staffing thresholds stay ordinary configuration.
+  "workforce_insights.overview", "workforce_insights.calendar", "workforce_insights.setup", "workforce_insights.export",
+]);
+export function isConfidentialDataPermission(code) {
+  return CONFIDENTIAL_CODES.has(code) || CONFIDENTIAL_PREFIXES.some((prefix) => code.startsWith(prefix));
+}
+
+// Protected administrative authority: never delegable by anyone but the CEO.
+export function isProtectedAuthorityPermission(code) {
+  return code.startsWith("it_authority.") || code.startsWith("security.");
+}
+
+// CEO: unrestricted.
+// IT Manager (the delegated application administrator): ordinary and
+//   administrative permissions, but never protected authority and never
+//   confidential business-data authority.
+// Everyone else: only what they hold, never reserved governance authority.
 export function canDelegatePermissions(actor, codes) {
-  return actor.role === CEO_ROLE || codes.every((code) =>
-    actor.permissions.has(code) && !isReservedDelegationPermission(code));
+  if (actor.role === CEO_ROLE) return true;
+  if (actor.role === IT_MANAGER_ROLE) {
+    return codes.every((code) => !isProtectedAuthorityPermission(code) && !isConfidentialDataPermission(code));
+  }
+  return codes.every((code) => actor.permissions.has(code) && !isReservedDelegationPermission(code));
 }
 
 export function assertDelegablePermissions(actor, codes) {
@@ -109,14 +157,14 @@ export function assertDelegablePermissions(actor, codes) {
 // Called inside the mutation transaction, AFTER locking the target User.
 // No separate-connection audit while holding its FK row lock.
 export async function assertLockedGovernanceTarget(client, actor, target, nextRole = target?.role) {
-  if (!target || (actor.role !== CEO_ROLE && target.site_id !== actor.siteId)) {
+  if (!target || (!hasCompanyWideAdministration(actor) && target.site_id !== actor.siteId)) {
     throw new NotFoundError("User not found.");
   }
-  if (target.role === CEO_ROLE || target.id === actor.id ||
+  if (isProtectedTarget(actor, target.role) || target.id === actor.id ||
       ((target.role === UM_ROLE || nextRole === UM_ROLE) && !actor.permissions.has(UM_MANAGE_PERMISSION))) {
     throw new ForbiddenError("This account is protected from this governance action.");
   }
-  if (actor.role !== CEO_ROLE) {
+  if (!hasCompanyWideAdministration(actor)) {
     const profile = await getUserProfileById(target.id, client);
     if (profile.permissions.some(isReservedDelegationPermission)) {
       throw new ForbiddenError("Only CEO can administer an account with delegated governance or company-wide authority.");

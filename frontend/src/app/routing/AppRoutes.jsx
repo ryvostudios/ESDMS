@@ -39,6 +39,30 @@ import { ReceiveDeliveryPage } from "../../modules/receiving/pages/ReceiveDelive
 import { ReceiptDetailPage } from "../../modules/receiving/pages/ReceiptDetailPage.jsx";
 import { DriversPage, VehiclesPage } from "../../modules/fleet/FleetMasterPage.jsx";
 import { DiagnosticsPage } from "./DiagnosticsPage.jsx";
+import { HelpPage } from "./HelpPage.jsx";
+import { NotificationsPage } from "../../modules/notifications/pages/NotificationsPage.jsx";
+import { ActionCenterPage } from "../../modules/notifications/pages/ActionCenterPage.jsx";
+import { AnnouncementsPage } from "../../modules/notifications/pages/AnnouncementsPage.jsx";
+import { NotificationSettingsPage } from "../../modules/notifications/pages/NotificationSettingsPage.jsx";
+import { ReportsCenterPage } from "../../modules/report-center/ReportsCenterPage.jsx";
+import { SecuritySettingsPage } from "../../modules/security/SecuritySettingsPage.jsx";
+import { RecoverPage } from "../../modules/security/RecoverPage.jsx";
+import { AttendanceSheetPage } from "../../modules/attendance/pages/AttendanceSheetPage.jsx";
+import { AttendanceOverviewPage } from "../../modules/attendance/pages/AttendanceOverviewPage.jsx";
+import { AttendanceCorrectionsPage } from "../../modules/attendance/pages/AttendanceCorrectionsPage.jsx";
+import { AttendanceSettingsPage } from "../../modules/attendance/pages/AttendanceSettingsPage.jsx";
+import { AttendanceReportsPage } from "../../modules/attendance/pages/AttendanceReportsPage.jsx";
+import { MyAttendancePage } from "../../modules/attendance/pages/MyAttendancePage.jsx";
+import { ATTENDANCE_VIEW_PERMISSIONS } from "../../modules/attendance/components/AttendanceTabs.jsx";
+import { LeaveReviewPage } from "../../modules/leave/pages/LeaveReviewPage.jsx";
+import { LeaveAdminPage } from "../../modules/leave/pages/LeaveAdminPage.jsx";
+import { LEAVE_ADMIN_PERMISSIONS, REVIEW_PERMISSIONS } from "../../modules/leave/leave-format.js";
+import { RotationAdminPage } from "../../modules/rotation/pages/RotationAdminPage.jsx";
+import { ROTATION_ADMIN_PERMISSIONS } from "../../modules/rotation/api.js";
+import { WorkforceOverviewPage } from "../../modules/workforce-insights/pages/WorkforceOverviewPage.jsx";
+import { WorkforceCalendarPage } from "../../modules/workforce-insights/pages/WorkforceCalendarPage.jsx";
+import { WorkforceSetupPage } from "../../modules/workforce-insights/pages/WorkforceSetupPage.jsx";
+import { DashboardPage as GatePassDashboardPage } from "../../modules/gate-pass/pages/DashboardPage.jsx";
 import { NotFoundPage } from "./NotFoundPage.jsx";
 
 const GUARD_PERMISSIONS = ["gate_pass.verify", "gate_pass.exit", "gate_pass.return"];
@@ -48,6 +72,7 @@ export function AppRoutes() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/diagnostics" element={<DiagnosticsPage />} />
+      <Route path="/recover" element={<RecoverPage />} />
       <Route
         element={
           <ProtectedRoute>
@@ -58,6 +83,26 @@ export function AppRoutes() {
         <Route path="/" element={<HomeRoute />} />
         <Route path="/cms/:area?" element={<PermissionRoute permissions={CMS_PERMISSIONS}><CmsPage /></PermissionRoute>} />
         <Route path="/change-password" element={<ChangePasswordPage />} />
+        <Route path="/help" element={<HelpPage />} />
+        <Route path="/notifications" element={<NotificationsPage />} />
+        <Route path="/actions" element={<ActionCenterPage />} />
+        <Route path="/announcements" element={<AnnouncementsPage />} />
+        <Route path="/settings/notifications" element={<NotificationSettingsPage />} />
+        <Route path="/reports" element={<ReportsCenterPage />} />
+        <Route path="/security" element={<SecuritySettingsPage />} />
+        <Route path="/attendance" element={<PermissionRoute permissions={ATTENDANCE_VIEW_PERMISSIONS}><AttendanceSheetPage /></PermissionRoute>} />
+        <Route path="/attendance/overview" element={<PermissionRoute permissions={ATTENDANCE_VIEW_PERMISSIONS}><AttendanceOverviewPage /></PermissionRoute>} />
+        <Route path="/attendance/corrections" element={<PermissionRoute permissions={["attendance.corrections.review", "attendance.audit.view"]}><AttendanceCorrectionsPage /></PermissionRoute>} />
+        <Route path="/attendance/reports" element={<PermissionRoute permissions={["attendance.export"]}><AttendanceReportsPage /></PermissionRoute>} />
+        <Route path="/attendance/settings" element={<PermissionRoute permissions={["attendance.policy.manage", "attendance.eligibility.manage"]}><AttendanceSettingsPage /></PermissionRoute>} />
+        <Route path="/workforce/leave-review" element={<PermissionRoute permissions={REVIEW_PERMISSIONS}><LeaveReviewPage /></PermissionRoute>} />
+        <Route path="/workforce/leave-admin" element={<PermissionRoute permissions={LEAVE_ADMIN_PERMISSIONS}><LeaveAdminPage /></PermissionRoute>} />
+        <Route path="/workforce/rotation" element={<PermissionRoute permissions={ROTATION_ADMIN_PERMISSIONS}><RotationAdminPage /></PermissionRoute>} />
+        <Route path="/workforce/overview" element={<PermissionRoute permissions={["workforce_insights.overview"]}><WorkforceOverviewPage /></PermissionRoute>} />
+        <Route path="/workforce/calendar" element={<PermissionRoute permissions={["workforce_insights.calendar"]}><WorkforceCalendarPage /></PermissionRoute>} />
+        <Route path="/workforce/setup" element={<PermissionRoute permissions={["workforce_insights.setup"]}><WorkforceSetupPage /></PermissionRoute>} />
+        <Route path="/gate-pass-dashboard" element={<PermissionRoute permissions={["gate_pass.view_own", "gate_pass.view_site"]}><GatePassDashboardPage /></PermissionRoute>} />
+        <Route path="/attendance/me" element={<PermissionRoute permissions={["attendance.self.view"]}><MyAttendancePage /></PermissionRoute>} />
         <Route path="/workforce" element={<PermissionRoute permissions={["employees.view"]}><WorkforceDashboardPage /></PermissionRoute>} />
 
         {/* ESDMS-018: no PermissionRoute gate — MyWorkforcePage is fully

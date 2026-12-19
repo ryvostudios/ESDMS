@@ -22,10 +22,10 @@
   --eset-charcoal: #15191e;
   /* Sidebar gradient family — dark graphite, distinct from the flat
      --eset-charcoal fill it replaces on the sidebar/mobile drawer. */
-  --eset-sidebar-1: #12161b;
-  --eset-sidebar-2: #171c22;
-  --eset-sidebar-3: #1d242b;
-  --eset-sidebar-4: #202a32;
+  --eset-sidebar-1: var(--company-secondary, #12161b);
+  --eset-sidebar-2: var(--company-secondary, #171c22);
+  --eset-sidebar-3: var(--company-secondary, #1d242b);
+  --eset-sidebar-4: var(--company-secondary, #202a32);
   --eset-sidebar-gradient: linear-gradient(
     165deg,
     var(--eset-sidebar-1) 0%,
@@ -44,7 +44,7 @@
   --eset-light: #eef2f5;
 
   /* Surfaces */
-  --color-bg: var(--eset-light);
+  --color-bg: var(--company-background, var(--eset-light));
   --color-surface: #ffffff;
   --color-surface-alt: var(--eset-charcoal);
   --color-surface-alt-hover: var(--eset-dark);
@@ -70,12 +70,12 @@
      it no longer drives interactive buttons/links — --eset-blue-ink
      (5.29:1) does. --eset-deep-blue remains defined above as a brand
      accent for non-text use. */
-  --color-primary: var(--eset-blue-ink);
-  --color-primary-hover: var(--eset-blue-ink-active);
-  --color-primary-active: #033a56;
+  --color-primary: var(--company-primary, var(--eset-blue-ink));
+  --color-primary-hover: var(--company-primary-hover, var(--eset-blue-ink-active));
+  --color-primary-active: var(--company-primary-active, #033a56);
   --color-primary-bg: #e4f6fc;
   --color-primary-contrast: #ffffff;
-  --color-accent: var(--eset-cyan);
+  --color-accent: var(--company-accent, var(--eset-cyan));
 
   /* Semantic */
   --color-success: #15803d;

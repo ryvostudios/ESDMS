@@ -14,7 +14,7 @@ import { drawBrandHeader } from "./branding.js";
 
 const INK = "#0f172a";
 const MUTED = "#475569";
-const FAINT = "#94a3b8";
+const FAINT = "#475569";
 const RULE = "#e2e8f0";
 
 export function createDocument() {
@@ -70,6 +70,9 @@ export function signatureBlock(doc, roles) {
   const usable = doc.page.width - doc.page.margins.left - doc.page.margins.right;
   const columnWidth = usable / roles.length;
 
+  doc.font("Helvetica-Bold").fontSize(8);
+  const labelHeight = Math.max(...roles.map((role) => doc.heightOfString(role, { width: columnWidth - 20 })));
+  if (doc.y + 38 + labelHeight > doc.page.height - doc.page.margins.bottom) doc.addPage();
   doc.moveDown(2);
   const y = doc.y;
 
@@ -84,7 +87,7 @@ export function signatureBlock(doc, roles) {
   });
 
   doc.x = startX;
-  doc.y = y + 32;
+  doc.y = y + Math.max(32, labelHeight + 10);
 }
 
 export function fieldGrid(doc, fields, { columns = 2, columnWidth = 250 } = {}) {
@@ -125,15 +128,16 @@ export function sectionTitle(doc, title) {
 // Columns: [{ header, key, width, align }]. Row height follows the tallest
 // wrapped cell so a long item name can never overlap the next row, and the
 // header is redrawn after every page break.
-export function table(doc, columns, rows) {
+export function table(doc, columns, rows, { keepAfter = 0 } = {}) {
   const startX = doc.page.margins.left;
 
   function drawHeader() {
+    if (doc.y + 26 > doc.page.height - doc.page.margins.bottom) doc.addPage();
     const y = doc.y;
     let x = startX;
     doc.font("Helvetica-Bold").fontSize(8).fillColor(MUTED);
     for (const column of columns) {
-      doc.text(column.header, x, y, { width: column.width, align: column.align || "left" });
+      doc.text(column.header, x, y, { width: column.width - 6, align: column.align || "left" });
       x += column.width;
     }
     doc.y = y + 12;
@@ -148,7 +152,7 @@ export function table(doc, columns, rows) {
   drawHeader();
   doc.font("Helvetica").fontSize(9).fillColor(INK);
 
-  for (const row of rows) {
+  for (const [index, row] of rows.entries()) {
     const cells = columns.map((column) => ({
       column,
       text: row[column.key] === null || row[column.key] === undefined || row[column.key] === "" ? "—" : String(row[column.key]),
@@ -157,7 +161,8 @@ export function table(doc, columns, rows) {
       ...cells.map((cell) => doc.heightOfString(cell.text, { width: cell.column.width - 6 })),
     );
 
-    if (doc.y + height > doc.page.height - doc.page.margins.bottom) {
+    const reserve = index === rows.length - 1 ? keepAfter : 0;
+    if (doc.y + height + reserve > doc.page.height - doc.page.margins.bottom) {
       doc.addPage();
       drawHeader();
       doc.font("Helvetica").fontSize(9).fillColor(INK);
@@ -185,11 +190,13 @@ export function totalsRow(doc, label, value) {
   doc.moveDown(0.8);
 }
 
-export function footer(doc, note) {
+export function footer(doc, note, branding) {
+  const text = [note, branding?.template?.footerText].filter(Boolean).join("\n");
   doc.moveDown(0.5);
-  doc.font("Helvetica").fontSize(7).fillColor(FAINT).text(note, doc.page.margins.left, doc.y, {
-    width: doc.page.width - doc.page.margins.left - doc.page.margins.right,
-  });
+  doc.font("Helvetica").fontSize(7).fillColor(FAINT);
+  const width = doc.page.width - doc.page.margins.left - doc.page.margins.right;
+  if (doc.y + doc.heightOfString(text, { width }) > doc.page.height - doc.page.margins.bottom) doc.addPage();
+  doc.text(text, doc.page.margins.left, doc.y, { width });
 }
 
 export { formatDate, formatDateTime };

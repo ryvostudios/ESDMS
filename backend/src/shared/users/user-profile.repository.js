@@ -162,3 +162,9 @@ export function isProfileActive(profile) {
 export async function bumpSessionVersion(userId) {
   await pool.query("UPDATE users SET session_version = session_version + 1 WHERE id = $1", [userId]);
 }
+
+// Every user's profile with effective permissions (same query as
+// authentication). Used by the access reports; bounded by the user count.
+export async function listUserProfiles(executor = pool) {
+  return selectUserProfiles(executor, null);
+}

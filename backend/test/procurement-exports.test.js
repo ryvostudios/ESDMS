@@ -32,7 +32,7 @@ async function downloadWorkbook(datasetKey, token, query = "") {
 
 function headersOf(workbook) {
   const sheet = workbook.worksheets[0];
-  return sheet.getRow(1).values.filter(Boolean).map(String);
+  return sheet.getRow(5).values.filter(Boolean).map(String);
 }
 
 function rowsOf(workbook) {
@@ -40,7 +40,7 @@ function rowsOf(workbook) {
   const headers = headersOf(workbook);
   const rows = [];
   sheet.eachRow((row, index) => {
-    if (index === 1) return;
+    if (index <= 5) return; // title block + header (shared layout)
     const values = row.values.slice(1);
     rows.push(Object.fromEntries(headers.map((header, i) => [header, values[i]])));
   });
@@ -242,7 +242,7 @@ test("spreadsheet formula injection is neutralized and cell types are preserved"
 
   let checked = false;
   sheet.eachRow((row, index) => {
-    if (index === 1) return;
+    if (index <= 5) return; // title block + header (shared layout)
     const value = row.getCell(itemColumn).value;
     if (typeof value === "string" && value.includes("HYPERLINK")) {
       assert.ok(value.startsWith("'"), "a formula-leading string is quoted into literal text");

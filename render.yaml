@@ -78,6 +78,10 @@ services:
         sync: false
       - key: SUPABASE_STORAGE_BUCKET
         sync: false
+      # Seals TOTP secrets (docs/v2/DECISIONS.md V2-ADR-008). Without it,
+      # two-step verification and privileged recovery are unavailable.
+      - key: SECURITY_MASTER_KEY
+        sync: false
       # Left unset -> the outbox runs in its safe non-delivery mode. Staging is
       # not blocked on live WhatsApp credentials.
       - key: WHATSAPP_ENABLED

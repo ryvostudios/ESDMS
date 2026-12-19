@@ -34,11 +34,13 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // "prompt": shared/pwa/register-sw.js shows an update notice and the
+      // user reloads when ready, instead of a silent mid-task reload.
+      registerType: 'prompt',
       includeAssets: ['favicon.png', 'apple-touch-icon.png'],
       manifest: {
-        name: 'E-Set Digital Management System',
-        short_name: 'E-Set DMS',
+        name: 'D-set',
+        short_name: 'D-set',
         description: 'Secure Gate Pass and Workforce operations for E-Set sites.',
         theme_color: '#15191e',
         background_color: '#eef2f5',
@@ -53,6 +55,8 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // Push display/click handlers (public/push-handler.js; V2 Phase 6).
+        importScripts: ['/push-handler.js'],
         // Precached, cache-first: only the built app shell (HTML/JS/CSS/
         // icons) — static, non-sensitive, versioned per build.
         globPatterns: ['**/*.{js,css,html,svg,png}'],

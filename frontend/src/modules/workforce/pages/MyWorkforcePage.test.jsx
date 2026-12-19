@@ -1,13 +1,20 @@
 import { describe, test, expect, vi, afterEach } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { MyWorkforcePage } from "./MyWorkforcePage.jsx";
-import { ApiError } from "../../../core/api/client.js";
 
 const emptyList = vi.hoisted(() => () => Promise.resolve({ data: [] }));
 const getMyLeaveMock = vi.hoisted(() => vi.fn(() => Promise.resolve({ data: [] })));
 const cancelMyLeaveMock = vi.hoisted(() => vi.fn(() => Promise.resolve({ data: null })));
 const submitMyLeaveMock = vi.hoisted(() => vi.fn(() => Promise.resolve({ data: null })));
 const listLeaveTypesMock = vi.hoisted(() => vi.fn(() => Promise.resolve({ data: [{ id: "type-1", name: "Annual" }] })));
+
+vi.mock("../../leave/api.js", () => ({
+  leaveApi: { mine: () => Promise.resolve({ data: [] }), myBalances: () => Promise.resolve({ data: [] }), types: () => Promise.resolve({ data: [] }) },
+}));
+vi.mock("../../rotation/api.js", async (importOriginal) => ({
+  ...(await importOriginal()),
+  rotationApi: { mine: () => Promise.resolve({ data: { entitlement: { setup: "NOT_ENROLLED" } } }) },
+}));
 
 vi.mock("../api.js", () => ({
   getMyProfile: () =>
@@ -102,9 +109,17 @@ describe("MyWorkforcePage self-service capability decoupling (ESDMS-018)", () =>
     expect(screen.queryByRole("button", { name: "Profile" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Leave" })).toBeNull();
     expect(screen.getByRole("button", { name: "Documents" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Rotation" })).toBeTruthy();
+    // V2 Phase 4: Rotation is gated by rotation.self.view (an explicit DENY
+    // now hides it), like Profile and Leave.
+    expect(screen.queryByRole("button", { name: "Rotation" })).toBeNull();
     expect(screen.getByRole("button", { name: "Contracts" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Compensation" })).toBeTruthy();
+  });
+
+  test("rotation.self.view shows the Rotation tab", async () => {
+    mockPermissions = new Set(["rotation.self.view"]);
+    await renderPage();
+    expect(screen.getByRole("button", { name: "Rotation" })).toBeTruthy();
   });
 
   test("no linked Employee record -> My Workforce is unavailable", async () => {
@@ -127,110 +142,6 @@ describe("MyWorkforcePage self-service capability decoupling (ESDMS-018)", () =>
   });
 });
 
-// ADV-P1-03: leave.self.view / leave.self.create / leave.self.cancel are
-// three independent capabilities. "Apply for leave" only exists for a
-// create-capable user, so — unlike the old helper — this must not assume
-// it's present; "My requests" is the one heading every combination below
-// renders.
-describe("MyWorkforcePage Leave tab: view/create/cancel are independently permission-gated", () => {
-  async function openLeaveTab() {
-    fireEvent.click(screen.getByRole("button", { name: "Leave" }));
-    await screen.findByText("My requests");
-  }
-
-  // "Annual" is deliberately reserved for the mocked leave-TYPE option (in
-  // the Apply form's Select) — a past REQUEST uses a different name so the
-  // two never collide in a text query when both render together.
-  const oneRequest = (status = "SUBMITTED") => ({
-    data: [{ id: "req-1", status, start_date: "2026-01-01", end_date: "2026-01-01", leave_type_name: "Sick Leave" }],
-  });
-
-  test("1. view only: history loads, no leave-types request, no Apply form, no Submit", async () => {
-    mockPermissions = new Set(["leave.self.view"]);
-    getMyLeaveMock.mockResolvedValue(oneRequest("APPROVED"));
-    await renderPage();
-    await openLeaveTab();
-
-    await screen.findByText(/Sick Leave/);
-    expect(listLeaveTypesMock).not.toHaveBeenCalled();
-    expect(screen.queryByText("Apply for leave")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Submit" })).toBeNull();
-  });
-
-  test("2. view + create: history loads, leave types load, Apply form and Submit are visible", async () => {
-    mockPermissions = new Set(["leave.self.view", "leave.self.create"]);
-    getMyLeaveMock.mockResolvedValue(oneRequest("APPROVED"));
-    await renderPage();
-    await openLeaveTab();
-
-    await screen.findByText(/Sick Leave/);
-    expect(listLeaveTypesMock).toHaveBeenCalled();
-    expect(screen.getByText("Apply for leave")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Submit" })).toBeTruthy();
-  });
-
-  test("3. view + cancel, without create: history loads, cancellable request shows Cancel, no Submit, no leave-types request", async () => {
-    mockPermissions = new Set(["leave.self.view", "leave.self.cancel"]);
-    getMyLeaveMock.mockResolvedValue(oneRequest("SUBMITTED"));
-    await renderPage();
-    await openLeaveTab();
-
-    const cancelButton = await screen.findByRole("button", { name: "Cancel" });
-    // Cancel must read as destructive, distinct from Submit's primary styling.
-    expect(cancelButton.className).toMatch(/danger/i);
-    expect(screen.queryByRole("button", { name: "Submit" })).toBeNull();
-    expect(listLeaveTypesMock).not.toHaveBeenCalled();
-
-    await act(async () => {
-      fireEvent.click(cancelButton);
-    });
-    expect(cancelMyLeaveMock).toHaveBeenCalledWith("req-1");
-  });
-
-  test("4. view + create, without cancel: Submit is visible, Cancel is hidden", async () => {
-    mockPermissions = new Set(["leave.self.view", "leave.self.create"]);
-    getMyLeaveMock.mockResolvedValue(oneRequest("SUBMITTED"));
-    await renderPage();
-    await openLeaveTab();
-
-    await screen.findByText(/Sick Leave/);
-    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
-    const submitButton = screen.getByRole("button", { name: "Submit" });
-    await act(async () => {
-      fireEvent.click(submitButton);
-    });
-    expect(submitMyLeaveMock).toHaveBeenCalled();
-  });
-
-  test("5. leave.self.create explicitly denied (effective permission absent): viewing still works, create UI unavailable", async () => {
-    // The frontend only ever sees the resulting effective-permission set —
-    // an explicit DENY override and simply never holding the permission
-    // are indistinguishable here, and must behave identically.
-    mockPermissions = new Set(["leave.self.view"]);
-    getMyLeaveMock.mockResolvedValue(oneRequest("APPROVED"));
-    await renderPage();
-    await openLeaveTab();
-
-    await screen.findByText(/Sick Leave/);
-    expect(screen.queryByText("Apply for leave")).toBeNull();
-    expect(listLeaveTypesMock).not.toHaveBeenCalled();
-  });
-
-  test("6. a genuine backend error loading leave types (despite holding leave.self.create) is surfaced, not silently swallowed", async () => {
-    mockPermissions = new Set(["leave.self.view", "leave.self.create"]);
-    listLeaveTypesMock.mockRejectedValueOnce(new ApiError(500, "INTERNAL", "Leave types unavailable."));
-    await renderPage();
-    await openLeaveTab();
-
-    expect(await screen.findByText("Leave types unavailable.")).toBeTruthy();
-  });
-
-  test("no requests yet renders a compact empty state, not a blank panel", async () => {
-    mockPermissions = new Set(["leave.self.view"]);
-    getMyLeaveMock.mockResolvedValue({ data: [] });
-    await renderPage();
-    await openLeaveTab();
-
-    expect(await screen.findByText("No leave requests yet.")).toBeTruthy();
-  });
-});
+// The Leave and Rotation tabs render their own modules' components; their
+// permission-gating tests (ADV-P1-03) live in modules/leave/leave.test.jsx
+// and modules/rotation/rotation.test.jsx.

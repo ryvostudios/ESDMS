@@ -3,6 +3,7 @@ import { NavList } from "./NavList.jsx";
 import { SidebarKineticBackground } from "./SidebarKineticBackground.jsx";
 import { useCompanyLogo } from "../../modules/cms/company-logo.js";
 import { CompanyMark } from "../../modules/cms/CompanyMark.jsx";
+import { InstallButton } from "../../shared/pwa/InstallButton.jsx";
 import styles from "./Sidebar.module.css";
 
 export function Sidebar() {
@@ -21,11 +22,14 @@ export function Sidebar() {
       <div className={styles.brand}>
         <CompanyMark logoUrl={logoUrl} logoClassName={styles.brandLogo} fallbackClassName={styles.brandMark} />
         <span className={styles.brandText}>
-          <span className={styles.brandName}>E-Set DMS</span>
+          <span className={styles.brandName}>D-set</span>
           <span className={styles.brandSub}>Digital Management</span>
         </span>
       </div>
       <NavList />
+      <div className={styles.footer}>
+        <InstallButton variant="nav" />
+      </div>
     </aside>
   );
 }

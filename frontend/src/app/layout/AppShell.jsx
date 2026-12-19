@@ -5,6 +5,10 @@ import { Sidebar } from "./Sidebar.jsx";
 import { TopBar } from "./TopBar.jsx";
 import { MobileNav } from "./MobileNav.jsx";
 import { AppMeshBackground } from "./AppMeshBackground.jsx";
+import { AppStatusBanner } from "../../shared/pwa/AppStatusBanner.jsx";
+import { ModuleStatesProvider } from "../../core/modules/ModuleStatesContext.jsx";
+import { ModuleGuard } from "../routing/ModuleUnavailable.jsx";
+import { NavigationProvider } from "./NavigationProvider.jsx";
 import styles from "./AppShell.module.css";
 
 export function AppShell() {
@@ -18,6 +22,8 @@ export function AppShell() {
   const mainRef = useRef(null);
 
   return (
+    <ModuleStatesProvider>
+    <NavigationProvider>
     <div className={styles.shell}>
       <Sidebar />
       <MobileNav open={mobileNavOpen} onClose={() => setMobileNavOpen(false)} triggerRef={menuButtonRef} />
@@ -27,10 +33,15 @@ export function AppShell() {
         </div>
         <TopBar onOpenMenu={() => setMobileNavOpen(true)} menuButtonRef={menuButtonRef} menuOpen={mobileNavOpen} />
         <main id="main-content" className={styles.content}>
+          <AppStatusBanner />
           <ApplicationNotice />
-          <Outlet />
+          <ModuleGuard>
+            <Outlet />
+          </ModuleGuard>
         </main>
       </div>
     </div>
+    </NavigationProvider>
+    </ModuleStatesProvider>
   );
 }

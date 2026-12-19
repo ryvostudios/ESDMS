@@ -19,7 +19,7 @@ import {
 // protected commercial context (see material-demand.service.js).
 // `branding` is resolved centrally when not supplied (tests pass it).
 export async function generateDemandListPdf({ demand, lines, approvals }, branding) {
-  const brand = branding ?? (await loadDocumentBranding());
+  const brand = branding ?? (await loadDocumentBranding(undefined, "demand_list"));
   const { doc, buffer } = createDocument();
 
   documentHeader(doc, {
@@ -49,6 +49,7 @@ export async function generateDemandListPdf({ demand, lines, approvals }, brandi
       { header: "Note", key: "note", width: 50 },
     ],
     lines,
+    { keepAfter: approvals.length ? 0 : 60 },
   );
 
   if (approvals.length > 0) {
@@ -82,6 +83,7 @@ export async function generateDemandListPdf({ demand, lines, approvals }, brandi
   footer(
     doc,
     `${brand.footer} Requested quantities only. This document records a material request and its approvals; it is not a purchase order and not a stock statement.`,
+    brand,
   );
 
   doc.end();

@@ -57,6 +57,24 @@ const OPERATIONAL_TABLES_IN_DELETE_ORDER = [
   "company_items",
 
   // Workforce records, then the employees they hang off.
+  // Attendance (QA records); its configuration below is preserved.
+  "attendance_events",
+  "attendance_amendments",
+  "attendance_correction_attachments",
+  "attendance_correction_requests",
+  "attendance_records",
+  "attendance_sessions",
+  "attendance_eligibility",
+  // Entitlement ledger and request conversation (QA records); policies,
+  // leave rules and reminder settings below are preserved.
+  "entitlement_allocations",
+  "entitlement_lots",
+  "entitlement_adjustments",
+  "rotation_enrollments",
+  "module_event_cursors",
+  "dashboard_preferences",
+  "leave_request_attachments",
+  "leave_request_messages",
   "employee_rotation_ledger",
   "leave_requests",
   "employee_compensation_records",
@@ -76,8 +94,20 @@ const OPERATIONAL_TABLES_IN_DELETE_ORDER = [
   // exactly the demo activity being removed; keeping them would leave an
   // audit trail pointing at users and records that no longer exist.
   "governance_audit_log",
+  "it_authority_requests",
+  "password_recovery_tokens",
   "procurement_audit_log",
+  "notification_reads",
   "notification_outbox",
+  "notification_preferences",
+  "push_subscriptions",
+  "job_runs",
+  "announcements",
+  "report_exports",
+  "report_saved_configs",
+  "backup_uploads",
+  "backup_runs",
+  "scheduler_nonces",
   "user_permission_bundle_assignments",
   "user_permission_overrides",
 
@@ -93,6 +123,10 @@ const OPERATIONAL_TABLES_IN_DELETE_ORDER = [
 // permanent original CEO login.
 const PRESERVED_TABLES = [
   "pgmigrations",
+  // Backup & Recovery configuration (V2 Phase 8); run history is deleted.
+  "backup_settings",
+  "backup_destinations",
+  "job_schedules",
   "roles",
   "permissions",
   "role_permissions",
@@ -104,13 +138,25 @@ const PRESERVED_TABLES = [
   "users",
   "departments", "positions", "employment_types", "rotation_policies",
   "leave_types", "employee_document_types", "employee_profile_sections",
-  "employee_custom_fields", "cms_settings",
+  "employee_custom_fields", "cms_settings", "module_states", "user_mfa",
+  "attendance_policies", "attendance_statuses", "public_holidays",
+  "rotation_policy_versions", "leave_type_versions", "entitlement_settings",
+  "dashboard_settings", "staffing_thresholds", "notification_defaults", "notification_template_versions", "help_article_versions",
   "cloud_storage_active", "cloud_storage_connections",
 ];
 
 // Tables whose triggers refuse DELETE (or UPDATE) by design. Disabled only
 // inside the reset transaction, and re-enabled before it commits.
 const TABLES_WITH_PROTECTIVE_TRIGGERS = [
+  "attendance_amendments",
+  "attendance_events",
+  "entitlement_adjustments",
+  "entitlement_allocations",
+  "entitlement_lots",
+  "leave_request_attachments",
+  "leave_request_messages",
+  "leave_type_versions",
+  "rotation_policy_versions",
   "carry_forward_allocations",
   "delivery_challans",
   "delivery_challan_lines",
@@ -226,7 +272,7 @@ async function main() {
 
     const preservedBefore = await countRows(client, PRESERVED_TABLES);
     const files = [];
-    for (const table of ["gate_pass_files", "employee_documents", "employee_profile_photos", "employee_contracts", "procurement_documents"]) {
+    for (const table of ["gate_pass_files", "employee_documents", "employee_profile_photos", "employee_contracts", "procurement_documents", "leave_request_attachments", "attendance_correction_attachments"]) {
       const rows = await client.query(`SELECT id, storage_key FROM public.${table} WHERE storage_key IS NOT NULL ORDER BY id`);
       files.push(...rows.rows.map(row => ({ table, ...row })));
     }
@@ -278,11 +324,27 @@ async function main() {
     await client.query("UPDATE cloud_storage_connections SET updated_by_user_id=NULL,account_id=NULL,account_label=NULL,last_success_at=NULL,last_test_at=NULL,last_error=NULL,revision=revision+1");
     // Preserve delivery settings without retaining references to removed users.
     await client.query("UPDATE cms_settings SET updated_by_user_id=NULL WHERE updated_by_user_id<>$1",[originalCeo.id]);
+    await client.query("UPDATE module_states SET changed_by_user_id=NULL WHERE changed_by_user_id<>$1",[originalCeo.id]);
+    await client.query("UPDATE roles SET created_by_user_id=NULL WHERE created_by_user_id<>$1",[originalCeo.id]);
+    await client.query("UPDATE attendance_policies SET updated_by_user_id=NULL WHERE updated_by_user_id<>$1",[originalCeo.id]);
+    await client.query("UPDATE public_holidays SET created_by_user_id=NULL WHERE created_by_user_id<>$1",[originalCeo.id]);
     await client.query("UPDATE document_number_settings SET updated_by_user_id=NULL WHERE updated_by_user_id<>$1",[originalCeo.id]);
 
     for (const table of TABLES_WITH_PROTECTIVE_TRIGGERS) {
       await client.query(`ALTER TABLE public.${table} DISABLE TRIGGER USER`);
     }
+
+    // Preserved policy versions keep their rules but not removed authors
+    // (their append-only triggers are disabled just above).
+    await client.query("UPDATE rotation_policy_versions SET created_by_user_id=NULL WHERE created_by_user_id<>$1",[originalCeo.id]);
+    await client.query("UPDATE leave_type_versions SET created_by_user_id=NULL WHERE created_by_user_id<>$1",[originalCeo.id]);
+    await client.query("UPDATE entitlement_settings SET updated_by_user_id=NULL WHERE updated_by_user_id<>$1",[originalCeo.id]);
+    await client.query("UPDATE backup_settings SET updated_by_user_id=NULL WHERE updated_by_user_id<>$1",[originalCeo.id]);
+    await client.query("UPDATE job_schedules SET updated_by_user_id=NULL WHERE updated_by_user_id<>$1",[originalCeo.id]);
+    await client.query("UPDATE backup_destinations SET created_by_user_id=NULL WHERE created_by_user_id<>$1",[originalCeo.id]);
+    await client.query("UPDATE dashboard_settings SET updated_by_user_id=NULL WHERE updated_by_user_id<>$1",[originalCeo.id]);
+    await client.query("UPDATE staffing_thresholds SET updated_by_user_id=NULL WHERE updated_by_user_id<>$1",[originalCeo.id]);
+    await client.query("UPDATE notification_defaults SET updated_by_user_id=NULL WHERE updated_by_user_id<>$1",[originalCeo.id]);
 
     // All organization rows survive. The CEO identity and scope stay intact.
 
@@ -290,6 +352,8 @@ async function main() {
       await client.query(`DELETE FROM public.${table}`);
     }
 
+    // MFA is a credential: the permanent CEO keeps theirs; QA users' go with them.
+    await client.query("DELETE FROM user_mfa WHERE user_id <> $1", [originalCeo.id]);
     await client.query("DELETE FROM users WHERE id <> $1", [originalCeo.id]);
 
     // Sites and organization/reference configuration are retained explicitly.

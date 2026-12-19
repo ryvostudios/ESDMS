@@ -107,7 +107,8 @@ test('legacy, Dropbox and Drive records coexist; future routing never rewrites o
   assert.ok(dropbox.storageKey.startsWith('cloud:'));assert.ok(drive.storageKey.startsWith('cloud:'));
   for(const [saved,value]of [[legacy,'legacy'],[dropbox,'dropbox'],[drive,'drive']])assert.equal((await storageService.read(saved.storageKey)).toString(),value);
   await activate('legacy');
-  const status=await getStatus();for(const provider of status.providers)assert.equal((await call(tokens.ceo,'POST',`/cms/cloud-storage/${provider.provider}/disconnect`,{revision:provider.revision})).status,409);
+  // OneDrive (Phase 8, backups only) isn't configured in this suite.
+  const status=await getStatus();for(const provider of status.providers.filter(p=>p.provider!=='onedrive'))assert.equal((await call(tokens.ceo,'POST',`/cms/cloud-storage/${provider.provider}/disconnect`,{revision:provider.revision})).status,409);
   const before=(await pool.query("SELECT credentials FROM cloud_storage_connections WHERE provider='dropbox'")).rows[0].credentials;
   remote.account='test-account-2';const replacement=await complete('dropbox',await begin('dropbox'));assert.equal(replacement.status,409);remote.account='test-account-1';
   assert.equal((await pool.query("SELECT credentials FROM cloud_storage_connections WHERE provider='dropbox'")).rows[0].credentials,before);

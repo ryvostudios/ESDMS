@@ -20,8 +20,18 @@ export function configureApiClient({ onUnauthorized: onUnauthorizedFn }) {
   onUnauthorized = onUnauthorizedFn;
 }
 
-async function request(method, path, { body, isForm, suppressUnauthorizedHandling } = {}) {
-  const headers = {};
+// Sensitive administration answers 403 STEP_UP_REQUIRED until the user
+// re-verifies. A registered handler (StepUpProvider) asks for the password
+// (+ code) and resolves true once POST /security/step-up succeeded; the
+// original request is then retried exactly once.
+let requestStepUp = null;
+export function configureStepUp(handler) {
+  requestStepUp = handler;
+}
+
+async function request(method, path, options = {}) {
+  const { body, isForm, suppressUnauthorizedHandling, noStepUpRetry } = options;
+  const headers = { ...options.headers };
 
   if (body && !isForm) {
     headers["Content-Type"] = "application/json";
@@ -42,6 +52,12 @@ async function request(method, path, { body, isForm, suppressUnauthorizedHandlin
       onUnauthorized();
     }
 
+    if (response.status === 403 && payload?.error?.code === "STEP_UP_REQUIRED" && requestStepUp && !noStepUpRetry) {
+      if (await requestStepUp(payload.error.details ?? {})) {
+        return request(method, path, { ...options, noStepUpRetry: true });
+      }
+    }
+
     throw new ApiError(
       response.status,
       payload?.error?.code || "UNKNOWN_ERROR",
@@ -53,7 +69,7 @@ async function request(method, path, { body, isForm, suppressUnauthorizedHandlin
   return payload;
 }
 
-async function blobRequest(method, path, body) {
+async function blobRequest(method, path, body, retried = false) {
   const isForm = body instanceof FormData;
   const response = await fetch(`${API_BASE_URL}${path}`, {
     method,
@@ -69,6 +85,9 @@ async function blobRequest(method, path, body) {
 
     const isJson = response.headers.get("content-type")?.includes("application/json");
     const payload = isJson ? await response.json().catch(() => null) : null;
+    if (response.status === 403 && payload?.error?.code === "STEP_UP_REQUIRED" && requestStepUp && !retried && await requestStepUp(payload.error.details ?? {})) {
+      return blobRequest(method, path, body, true);
+    }
 
     throw new ApiError(
       response.status,
@@ -89,3 +108,14 @@ export const apiClient = {
   getBlob: (path) => blobRequest("GET", path),
   postBlob: (path, body) => blobRequest("POST", path, body),
 };
+
+// One key per user submission (Idempotency-Key): reuse it when retrying the
+// same submission so the server returns what it already created (A-4).
+export function newRequestKey() {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  const b = globalThis.crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
