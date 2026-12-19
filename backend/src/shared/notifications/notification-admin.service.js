@@ -24,11 +24,11 @@ export async function health() {
   const pc = pushConfig();
   return {
     providers: [
-      { channel: "IN_APP", state: "CONFIGURED", verification: "Delivered inside D-set; no external provider." },
+      { channel: "IN_APP", state: "CONFIGURED", verification: "Delivered inside D-SET; no external provider." },
       { channel: "PUSH", state: pc.configured ? "CONFIGURED" : "NOT_CONFIGURED",
         verification: pc.configured ? (push.last ? `Last delivery accepted by a push service: ${push.last.toISOString()}` : "Configured but no delivery seen yet") : "VAPID keys are not set on this server.",
         activeDevices: push.active },
-      { channel: "WHATSAPP", state: whatsapp ? "CONFIGURED" : "SIMULATED", verification: whatsapp ? "Official provider configured; production delivery not verified by D-set." : "Simulated: messages are recorded, nothing is sent." },
+      { channel: "WHATSAPP", state: whatsapp ? "CONFIGURED" : "SIMULATED", verification: whatsapp ? "Official provider configured; production delivery not verified by D-SET." : "Simulated: messages are recorded, nothing is sent." },
       { channel: "EMAIL", state: "NOT_AVAILABLE", verification: "Not implemented. A company system sender is planned separately from Company Mail (Phase 10)." },
     ],
     activity: rows,

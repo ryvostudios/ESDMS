@@ -79,7 +79,7 @@ export function MobileNav({ open, onClose, triggerRef }) {
         <div className={styles.header}>
           <div className={styles.brand}>
             <CompanyMark logoUrl={logoUrl} logoClassName={styles.brandLogo} fallbackClassName={styles.brandMark} />
-            <span className={styles.brandName}>D-set</span>
+            <span className={styles.brandName}>D-SET</span>
           </div>
           <button ref={closeButtonRef} type="button" className={styles.closeButton} onClick={onClose} aria-label="Close navigation menu">
             <CloseIcon />

@@ -129,7 +129,7 @@ export function IpoDetailPage() {
       {ipo.status === "COMPLETED" && (
         <p className={styles.notice}>
           The procurement and receiving workflow for this IPO is complete. This does not mean the material has
-          been consumed — D-set does not track stock levels.
+          been consumed — D-SET does not track stock levels.
         </p>
       )}
 
