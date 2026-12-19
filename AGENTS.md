@@ -296,6 +296,15 @@ without developer intervention, scripts or direct database access.
 - **Audit and confirm.** Consequential operations require confirmation in the
   UI, a reason where the change alters meaning or history, step-up where the
   operation is security-sensitive, and a governance audit record.
+- **Bulk and import follow one pattern.** Preview first (same checks, nothing
+  saved), then either all rows in one transaction or the normal single-record
+  operation per row with a per-row result. Imports create only; unique indexes
+  are the final arbiter.
+- **Permanent deletion lives in the database.** The API never holds owner
+  credentials; any new permanent-deletion scope is added to the
+  `dset_operation_*` SECURITY DEFINER functions (with retention, legal-hold,
+  backup and authority checks) and never as an ad-hoc DELETE in application
+  code. Database first, then storage.
 - **Keep the boundaries.** Administrative authority never implies
   confidential HR/financial data access; never add unrestricted SQL, arbitrary
   table editing or secrets access to the administration UI; never affect the

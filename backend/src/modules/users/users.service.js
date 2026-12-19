@@ -635,3 +635,26 @@ async function withGovernanceMutation(actor, targetUserId, action, callback) {
     throw error;
   }
 }
+
+// V2.1 Phase F: every temporary or scheduled delegation that is still in
+// force or yet to start, across the actor's scope. Revoking uses the normal
+// per-user endpoints (and their takeover protection).
+export async function listDelegations(actor) {
+  const siteId = hasCompanyWideAdministration(actor) ? null : actor.siteId;
+  const { rows } = await pool.query(
+    `SELECT 'PERMISSION' AS kind, p.code, p.description AS label, o.starts_at, o.expires_at, o.reason,
+            u.id AS user_id, u.full_name, u.email, g.full_name AS granted_by
+       FROM user_permission_overrides o JOIN permissions p ON p.id = o.permission_id
+       JOIN users u ON u.id = o.user_id JOIN users g ON g.id = o.granted_by_user_id
+      WHERE (o.starts_at IS NOT NULL OR o.expires_at IS NOT NULL) AND (o.expires_at IS NULL OR o.expires_at > now())
+        AND ($1::uuid IS NULL OR u.site_id = $1)
+     UNION ALL
+     SELECT 'BUNDLE', b.code, b.display_name, a.starts_at, a.expires_at, NULL,
+            u.id, u.full_name, u.email, g.full_name
+       FROM user_permission_bundle_assignments a JOIN permission_bundles b ON b.id = a.bundle_id
+       JOIN users u ON u.id = a.user_id LEFT JOIN users g ON g.id = a.assigned_by_user_id
+      WHERE (a.starts_at IS NOT NULL OR a.expires_at IS NOT NULL) AND (a.expires_at IS NULL OR a.expires_at > now())
+        AND ($1::uuid IS NULL OR u.site_id = $1)
+     ORDER BY expires_at NULLS LAST, full_name`, [siteId]);
+  return rows.map((r) => ({ ...r, status: r.starts_at && new Date(r.starts_at) > new Date() ? "SCHEDULED" : "ACTIVE" }));
+}

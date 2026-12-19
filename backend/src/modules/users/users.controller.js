@@ -38,6 +38,10 @@ export const create = asyncHandler(async (req, res) => {
   });
 });
 
+export const delegations = asyncHandler(async (req, res) => {
+  res.set("Cache-Control", "no-store").json({ success: true, data: await service.listDelegations(req.user) });
+});
+
 export const list = asyncHandler(async (req, res) => {
   const rows = await service.listUsers(req.user);
   res.status(200).json({ success: true, data: rows.map(toUserDto) });

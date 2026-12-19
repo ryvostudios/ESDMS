@@ -23,6 +23,24 @@ export function LeaveReviewPage() {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState(null);
   const [selected, setSelected] = useState(null);
+  // V2.1 Phase F: approve several submitted requests at once. Each request
+  // goes through the same approval (authority, stage, revision) one by one.
+  const canBulk = hasPermission("leave.approve");
+  const [picked, setPicked] = useState(new Set());
+  const [bulkResult, setBulkResult] = useState(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  async function approvePicked() {
+    setBulkBusy(true);
+    const outcomes = [];
+    for (const r of rows.filter((row) => picked.has(row.id))) {
+      try { await leaveApi.approve(r.id, { revision: r.revision }); outcomes.push({ name: r.full_legal_name, ok: true }); }
+      catch (e) { outcomes.push({ name: r.full_legal_name, ok: false, error: e.message }); }
+    }
+    setBulkResult(outcomes);
+    setPicked(new Set());
+    setBulkBusy(false);
+    load();
+  }
 
   const load = useCallback(() => {
     setError(null);
@@ -30,7 +48,6 @@ export function LeaveReviewPage() {
     return leaveApi.queue(params).then((r) => setRows(r.data)).catch((e) => setError(e.message));
   }, [filters]);
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
   }, [load]);
 
@@ -77,11 +94,20 @@ export function LeaveReviewPage() {
         <div className={styles.workspace}>
           <section aria-label="Requests">
             {rows.length === 0 && <p className={styles.empty}>Nothing here. New requests appear as soon as employees submit them.</p>}
+            {canBulk && rows.length > 0 && (
+              <p><Button variant="secondary" disabled={!picked.size || bulkBusy} loading={bulkBusy} onClick={approvePicked}>Approve selected ({picked.size})</Button></p>
+            )}
+            {bulkResult && (
+              <div role="status">{bulkResult.filter((o) => o.ok).length} approved{bulkResult.some((o) => !o.ok) ? `; not approved: ${bulkResult.filter((o) => !o.ok).map((o) => `${o.name} (${o.error})`).join("; ")}` : ""}.</div>
+            )}
             <ul className={styles.list}>
               {rows.map((r) => {
                 const s = statusOf(r);
                 return (
-                  <li key={r.id}>
+                  <li key={r.id} style={canBulk ? { display: "flex", alignItems: "center", gap: 8 } : undefined}>
+                    {canBulk && (r.status === "SUBMITTED"
+                      ? <input type="checkbox" aria-label={`Select ${r.full_legal_name}`} checked={picked.has(r.id)} onChange={() => setPicked((prev) => { const next = new Set(prev); if (next.has(r.id)) next.delete(r.id); else next.add(r.id); return next; })} />
+                      : <span style={{ width: 13 }} />)}
                     <button type="button" className={[styles.row, styles.rowButton, selected === r.id ? styles.rowSelected : ""].join(" ")} onClick={() => setSelected(r.id)} aria-current={selected === r.id}>
                       <span className={styles.rowMain}>
                         <span className={styles.rowTitle}>{r.full_legal_name} · {categoryOf(r)}</span>

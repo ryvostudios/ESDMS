@@ -49,4 +49,6 @@ export const changeEmailSchema = z.object({
 
 export const revokeSessionsSchema = z.object({ reason: z.string().trim().min(5).max(500) });
 
-export const capabilityBundleCodeSchema = z.enum(["PROCUREMENT_STAFF", "FORMAL_APPROVER", "ADMIN_ACCESS", "ADMIN_CONFIGURATION"]);
+// Format only: the service resolves the code against permission_bundles, so a
+// bundle added by a migration is assignable without a code change here.
+export const capabilityBundleCodeSchema = z.string().regex(/^[A-Z][A-Z0-9_]{1,59}$/, "Unknown capability bundle.");

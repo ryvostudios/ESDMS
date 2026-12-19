@@ -8,6 +8,7 @@ import {
   createEmployeeSchema,
   updateEmployeeSchema,
   correctAssignmentSchema,
+  bulkEmployeesSchema,
   reverseTransferSchema,
   changeEmployeeIdSchema,
   changeStatusSchema,
@@ -114,6 +115,10 @@ export const changeStatus = asyncHandler(async (req, res) => {
   const input = parseBody(changeStatusSchema, req.body);
   const updated = await service.changeEmployeeStatus(req.user, req.params.id, input);
   res.status(200).json({ success: true, data: updated });
+});
+
+export const bulk = asyncHandler(async (req, res) => {
+  res.status(200).json({ success: true, data: await service.bulkEmployees(req.user, parseBody(bulkEmployeesSchema, req.body)) });
 });
 
 export const correctAssignment = asyncHandler(async (req, res) => {

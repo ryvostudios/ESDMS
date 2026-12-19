@@ -22,6 +22,7 @@ import { previewDocumentTemplate } from './document-template-preview.js';
 import { organizationAdminRouter } from './organization-admin.js';
 import { securityOverview } from './security-monitoring.js';
 import { dataManagementRouter } from './data-management.js';
+import { masterDataImportRouter } from './master-data-import.js';
 const router = Router();
 const reply = fn => asyncHandler(async(req,res)=>{res.set('Cache-Control','no-store');res.json({success:true,data:await fn(req)});});
 // Only explicitly public plain-text content is returned, never configuration credentials.
@@ -53,6 +54,8 @@ router.use(authenticate);
 router.use(requirePasswordChanged, organizationAdminRouter);
 // V2.1 Phase E: Data Management Center, retention and legal holds.
 router.use(requirePasswordChanged, dataManagementRouter);
+// V2.1 Phase F: master-data imports (each kind checks its own permission).
+router.use(requirePasswordChanged, masterDataImportRouter);
 router.param('articleId', validateUuidParam('articleId'));
 router.get('/branding/document-templates', requirePasswordChanged, requirePermission('cms.branding.manage'), reply(templateSettings));
 router.put('/branding/document-templates/:type', requirePasswordChanged, requirePermission('cms.branding.manage'), requireStepUp(),

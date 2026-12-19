@@ -83,6 +83,18 @@ export const correctAssignmentSchema = z.object({
 }).strict();
 export const reverseTransferSchema = z.object({ reason: z.string().trim().min(5).max(500) }).strict();
 
+export const bulkEmployeesSchema = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("status"), employeeIds: z.array(z.string().uuid()).min(1).max(200),
+    status: z.enum(EMPLOYMENT_STATUSES), reason: z.string().trim().min(3).max(500), separationReason: optionCode().optional(), apply: z.boolean().default(false),
+  }).strict().refine((v) => !v.separationReason || PERMANENT_OFFBOARDING_STATUSES.includes(v.status), { message: "A separation reason applies only to a resignation or termination.", path: ["separationReason"] }),
+  z.object({
+    action: z.literal("transfer"), employeeIds: z.array(z.string().uuid()).min(1).max(200),
+    departmentId: z.string().uuid().nullable().optional(), positionId: z.string().uuid().nullable().optional(),
+    effectiveDate: z.string().date(), reason: z.string().trim().min(3).max(500), apply: z.boolean().default(false),
+  }).strict(),
+]);
+
 export const linkExistingUserSchema = z.object({
   userId: z.string().uuid(),
 });

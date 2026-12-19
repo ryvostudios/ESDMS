@@ -35,6 +35,8 @@ export function GovernancePage() {
   const [revokeOpen, setRevokeOpen] = useState(false);
   const [revokeNotice, setRevokeNotice] = useState(null);
   const [pendingBundleAction, setPendingBundleAction] = useState(null);
+  // V2.1 Phase F: assign several bundles in one confirmation.
+  const [pickedBundles, setPickedBundles] = useState(new Set());
 
   const load = () =>
     api
@@ -85,7 +87,15 @@ export function GovernancePage() {
   async function applyBundleAction() {
     const action = pendingBundleAction;
     if (!action) return;
-    if (action.type === "assign") await api.assignUserBundle(selected.id, action.bundle.code, expiresAt ? { expiresAt: new Date(expiresAt).toISOString() } : {});
+    const window = expiresAt ? { expiresAt: new Date(expiresAt).toISOString() } : {};
+    if (action.type === "assign-many") {
+      const failed = [];
+      for (const bundle of action.bundles) {
+        try { await api.assignUserBundle(selected.id, bundle.code, window); } catch (e) { failed.push(`${bundle.displayName}: ${e.message}`); }
+      }
+      setPickedBundles(new Set());
+      if (failed.length) setError(`Not assigned — ${failed.join("; ")}`);
+    } else if (action.type === "assign") await api.assignUserBundle(selected.id, action.bundle.code, window);
     else await api.removeUserBundle(selected.id, action.bundle.code);
     setPendingBundleAction(null);
     await selectUser(selected);
@@ -272,6 +282,10 @@ export function GovernancePage() {
                       const assigned = Boolean(assignment);
                       return (
                         <li key={bundle.code} className={styles.overrideRow}>
+                          {canTargetSelected && hasPermission("permission_overrides.manage") && bundle.canDelegate !== false && !assigned && (
+                            <input type="checkbox" aria-label={`Select ${bundle.displayName}`} checked={pickedBundles.has(bundle.code)}
+                              onChange={() => setPickedBundles((prev) => { const next = new Set(prev); if (next.has(bundle.code)) next.delete(bundle.code); else next.add(bundle.code); return next; })} />
+                          )}
                           <span>
                             <span className={styles.overrideCode}>{bundle.displayName}</span>
                             <span className={styles.emptySelection}>{bundle.description}</span>
@@ -290,6 +304,11 @@ export function GovernancePage() {
                       );
                     })}
                   </ul>
+                  {pickedBundles.size > 1 && (
+                    <Button onClick={() => setPendingBundleAction({ type: "assign-many", bundles: overview.availableBundles.filter((b) => pickedBundles.has(b.code)) })}>
+                      Assign selected bundles ({pickedBundles.size})
+                    </Button>
+                  )}
 
                   <h3 className={styles.actionGroupTitle}>Permission overrides</h3>
 
@@ -343,11 +362,13 @@ export function GovernancePage() {
               <ConfirmActionDialog
                 open={Boolean(pendingBundleAction)}
                 onClose={() => setPendingBundleAction(null)}
-                title={`${pendingBundleAction?.type === "remove" ? "Remove" : "Assign"} ${pendingBundleAction?.bundle.displayName || "capability bundle"}?`}
+                title={pendingBundleAction?.type === "assign-many"
+                  ? `Assign ${pendingBundleAction.bundles.map((b) => b.displayName).join(", ")}?`
+                  : `${pendingBundleAction?.type === "remove" ? "Remove" : "Assign"} ${pendingBundleAction?.bundle?.displayName || "capability bundle"}?`}
                 message={pendingBundleAction?.type === "remove"
                   ? "This removes only authority supplied by this bundle. Unrelated explicit grants and role permissions are preserved."
                   : "This grants the listed application capabilities. Department and Position remain unchanged."}
-                confirmLabel={pendingBundleAction?.type === "remove" ? "Remove bundle" : "Assign bundle"}
+                confirmLabel={pendingBundleAction?.type === "remove" ? "Remove bundle" : pendingBundleAction?.type === "assign-many" ? "Assign bundles" : "Assign bundle"}
                 variant={pendingBundleAction?.type === "remove" ? "danger" : "primary"}
                 onConfirm={applyBundleAction}
               />

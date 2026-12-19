@@ -25,6 +25,7 @@ router.post("/import/confirm", requirePermission("employees.bulk_import"), emplo
 
 router.post("/check-duplicates", requirePermission("employees.create"), controller.checkDuplicates);
 router.post("/", requirePermission("employees.create"), controller.create);
+router.post("/bulk", requirePermission("employees.status_change", "employees.transfer"), controller.bulk);
 router.get("/", requirePermission("employees.view"), controller.list);
 router.get("/:id", requirePermission("employees.view"), controller.detail);
 router.patch("/:id", requirePermission("employees.update"), controller.update);

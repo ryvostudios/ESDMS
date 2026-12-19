@@ -21,8 +21,8 @@ test('CMS areas require effective capabilities; HR and explicitly authorized UM/
   assert.equal((await call(null,'GET','/cms')).status,401);
   for(const path of ['/cms','/cms/permissions','/cms/audit','/cms/system','/cms/settings/content','/cms/sites','/cms/integrations']) assert.equal((await call(tokens.employee,'GET',path)).status,403,path);
   // 18 after Phase 9 adds Help Content; 19 with V2.1 Phase A's Recycle Bin; 22 with Phase C's Sites, Option Lists and Units of Measure; 23 with Security Monitoring; 25 with Data Management and Retention.
-  const ceo=await call(tokens.ceo,'GET','/cms');assert.equal(ceo.status,200);assert.equal(ceo.body.data.length,25);
-  const hr=await call(tokens.hr,'GET','/cms');assert.equal(hr.status,200);assert.ok(hr.body.data.some(a=>a.id==='organization'));assert.ok(hr.body.data.every(a=>['organization','users','roles','it-authority','workforce','recycle-bin'].includes(a.id)));
+  const ceo=await call(tokens.ceo,'GET','/cms');assert.equal(ceo.status,200);assert.equal(ceo.body.data.length,28);
+  const hr=await call(tokens.hr,'GET','/cms');assert.equal(hr.status,200);assert.ok(hr.body.data.some(a=>a.id==='organization'));assert.ok(hr.body.data.every(a=>['organization','users','roles','it-authority','workforce','recycle-bin','imports','records'].includes(a.id)));
   for(const token of [tokens.hr,tokens.um,tokens.manager]) assert.equal((await call(token,'GET','/cms/settings/content')).status,403);
   for(const id of [users.upperManagement,users.siteManager])assert.equal((await grant(id,'cms.permissions.view')).status,200);
   for(const token of [tokens.um,tokens.manager]){
@@ -223,7 +223,7 @@ test('audit projection retains historical site, paginates deterministically and 
 test('system and integration status only expose fixed safe projections, no credential endpoints',async()=>{
   const system=await call(tokens.ceo,'GET','/cms/system');assert.equal(system.status,200,JSON.stringify(system.body));
   assert.deepEqual(Object.keys(system.body.data).sort(),['backendRevision','environment','expectedMigration','latestMigration','expectedProvisioning','actualProvisioning','ready','schemaCompatible','authServingHealthy','runtimeAccessHealthy','runtimeProvisioningCompatible'].sort());
-  assert.equal(system.body.data.expectedMigration,'1787462000000_administration-phase-e');
+  assert.equal(system.body.data.expectedMigration,'1787463000000_administration-phase-f');
   const integrations=await call(tokens.ceo,'GET','/cms/integrations');assert.equal(integrations.status,200);
   assert.ok(integrations.body.data.filter(i=>['Dropbox','Google Drive','Attendance'].includes(i.name)).every(i=>i.state==='not_configured'));
   assert.equal((await call(tokens.ceo,'POST','/cms/integrations',{token:'not accepted'})).status,404);

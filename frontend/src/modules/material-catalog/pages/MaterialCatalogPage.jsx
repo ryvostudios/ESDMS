@@ -51,7 +51,57 @@ function EditCompanyItemDialog({ row, onClose, onSaved }) {
         <Button type="submit" loading={saving}>Save Company Item</Button>{" "}
         <Button type="button" variant="secondary" onClick={onClose} disabled={saving}>Cancel</Button>
       </form>
+      <MergeCompanyItem row={row} onMerged={async () => { await onSaved(); onClose(); }} />
     </Dialog>
+  );
+}
+
+// V2.1 Phase F: merge a duplicate into the item to keep. History keeps the
+// original names; the duplicate is archived for good.
+function MergeCompanyItem({ row, onMerged }) {
+  const [query, setQuery] = useState("");
+  const [matches, setMatches] = useState([]);
+  const [intoItemId, setIntoItemId] = useState("");
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  async function search() {
+    setError(null);
+    try {
+      const r = await api.searchCompanyItems(query);
+      setMatches(r.data.filter((m) => m.id !== row.company_item_id));
+    } catch (e) { setError(apiErrorMessage(e, "Search failed.")); }
+  }
+  async function merge() {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.mergeCompanyItem(row.company_item_id, { intoItemId, reason: reason.trim() });
+      await onMerged();
+    } catch (e) { setError(apiErrorMessage(e, "Unable to merge.")); } finally { setBusy(false); }
+  }
+  return (
+    <details>
+      <summary>Merge into another item (duplicate)</summary>
+      <p>Departments that order this item get the item you keep. Past demands and IPOs keep the name they were recorded with. This item is archived and can't be restored.</p>
+      <FormField label="Find the item to keep" htmlFor="merge-search">
+        <Input id="merge-search" value={query} onChange={(e) => setQuery(e.target.value)} />
+      </FormField>
+      <Button type="button" variant="secondary" disabled={query.trim().length < 2} onClick={search}>Search</Button>
+      {matches.length > 0 && (
+        <FormField label="Item to keep" htmlFor="merge-into">
+          <Select id="merge-into" value={intoItemId} onChange={(e) => setIntoItemId(e.target.value)}>
+            <option value="">Select…</option>
+            {matches.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+          </Select>
+        </FormField>
+      )}
+      <FormField label="Reason" htmlFor="merge-reason">
+        <Textarea id="merge-reason" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </FormField>
+      {error && <p role="alert">{error}</p>}
+      <Button type="button" variant="danger" disabled={!intoItemId || reason.trim().length < 5} loading={busy} onClick={merge}>Merge and archive this item</Button>
+    </details>
   );
 }
 

@@ -48,6 +48,14 @@ export const update = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, data: updated });
 });
 
+export const mergeCompanyItem = asyncHandler(async (req, res) => {
+  const body = req.body ?? {};
+  const intoItemId = typeof body.intoItemId === "string" && /^[0-9a-f-]{36}$/i.test(body.intoItemId) ? body.intoItemId : null;
+  const reason = typeof body.reason === "string" ? body.reason.trim() : "";
+  if (!intoItemId || reason.length < 5 || reason.length > 500) throw new ValidationError("Choose the item to keep and give a reason (5–500 characters).");
+  res.status(200).json({ success: true, data: await service.mergeCompanyItem(req.user, req.params.companyItemId, { intoItemId, reason }) });
+});
+
 export const updateCompanyItem = asyncHandler(async (req, res) => {
   const input = parseBody(updateCompanyItemSchema, req.body);
   const updated = await service.updateCompanyItem(req.user, req.params.companyItemId, input);

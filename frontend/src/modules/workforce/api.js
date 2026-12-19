@@ -181,3 +181,4 @@ export const cancelDocumentRequest = (id, requestId) => apiClient.del(`/employee
 export const correctEmployeeName = (id, fullLegalName) => apiClient.patch(`/employees/${id}`, { fullLegalName });
 export const correctAssignment = (id, assignmentId, body) => apiClient.post(`/employees/${id}/assignments/${assignmentId}/correct`, body);
 export const reverseTransfer = (id, assignmentId, reason) => apiClient.post(`/employees/${id}/assignments/${assignmentId}/reverse`, { reason });
+export const bulkEmployees = (body) => apiClient.post("/employees/bulk", body);

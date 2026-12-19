@@ -7,7 +7,7 @@ export async function listActiveUnitsOfMeasure() {
 
 export async function findCompanyItemById(id, executor = pool) {
   const result = await executor.query(
-    "SELECT id, name, description, is_active FROM company_items WHERE id = $1",
+    "SELECT id, name, description, is_active, merged_into_id FROM company_items WHERE id = $1",
     [id],
   );
   return result.rows[0] || null;
@@ -97,7 +97,8 @@ const NORMALIZED_COLUMN = "lower(regexp_replace(btrim(ci.name), '\\s+', ' ', 'g'
 // for the same physical thing.
 export async function findCompanyItemByNormalizedName(name, executor = pool) {
   const result = await executor.query(
-    `SELECT ci.id, ci.name, ci.description, ci.is_active
+    `SELECT ci.id, ci.name, ci.description, ci.is_active, ci.merged_into_id,
+            (SELECT s.name FROM company_items s WHERE s.id = ci.merged_into_id) AS merged_into_name
      FROM company_items ci
      WHERE ${NORMALIZED_COLUMN} = ${NORMALIZED_NAME}
      LIMIT 1`,

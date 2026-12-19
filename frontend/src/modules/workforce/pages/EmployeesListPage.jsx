@@ -13,6 +13,7 @@ import { EMPLOYEE_STATUS_TONE } from "../constants.js";
 import { formatEnumLabel } from "../../../shared/utilities/format.js";
 import * as api from "../api.js";
 import styles from "./EmployeesListPage.module.css";
+import { BulkEmployeesDialog } from "./BulkEmployeesDialog.jsx";
 
 const PAGE_SIZE = 25;
 
@@ -27,6 +28,10 @@ export function EmployeesListPage() {
   const [status, setStatus] = useState("");
   const [siteId, setSiteId] = useState("");
   const [page, setPage] = useState(1);
+  // V2.1 Phase F: bulk status / department change for the selected employees.
+  const [picked, setPicked] = useState(new Set());
+  const [bulkAction, setBulkAction] = useState(null);
+  const [bulkEmployees, setBulkEmployees] = useState([]);
 
   // Sites list is used only to resolve a human-readable Site column/filter
   // — the same existing endpoint already used by Add Employee/Transfer.
@@ -37,6 +42,11 @@ export function EmployeesListPage() {
       .catch(() => {});
   }, []);
 
+  const canBulkStatus = hasPermission("employees.status_change");
+  const canBulkTransfer = hasPermission("employees.transfer");
+  // A department change stays within one site: all selected employees must share it.
+  const pickedSites = [...new Set(rows.filter((r) => picked.has(r.id)).map((r) => r.primarySiteId))];
+  const bulkSiteId = pickedSites.length === 1 ? pickedSites[0] : null;
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -140,6 +150,15 @@ export function EmployeesListPage() {
         )}
       </div>
 
+      {bulkAction && (
+            <BulkEmployeesDialog
+              action={bulkAction}
+              employees={bulkEmployees}
+              siteId={bulkSiteId}
+              onClose={() => { setBulkAction(null); setBulkEmployees([]); }}
+              onDone={() => { setPicked(new Set()); load(); }}
+            />
+          )}
       {loading && <LoadingState />}
       {error && <ErrorState message={error} onRetry={load} />}
 
@@ -154,9 +173,17 @@ export function EmployeesListPage() {
 
       {!loading && !error && rows.length > 0 && (
         <>
+          {(canBulkStatus || canBulkTransfer) && (
+            <div className={styles.filters} role="toolbar" aria-label="Bulk actions">
+              <span>{picked.size} selected</span>
+              {canBulkStatus && <Button variant="secondary" disabled={!picked.size} onClick={() => { setBulkEmployees(rows.filter((r) => picked.has(r.id))); setBulkAction("status"); }}>Change status</Button>}
+              {canBulkTransfer && <Button variant="secondary" disabled={!picked.size || !bulkSiteId} onClick={() => { setBulkEmployees(rows.filter((r) => picked.has(r.id))); setBulkAction("transfer"); }}>Change department</Button>}
+            </div>
+          )}
           <table className={styles.table}>
             <thead>
               <tr>
+                {(canBulkStatus || canBulkTransfer) && <th><span className={styles.code}>Select</span></th>}
                 <th>Employee</th>
                 <th>Position</th>
                 <th>Department</th>
@@ -168,6 +195,9 @@ export function EmployeesListPage() {
             <tbody>
               {rows.map((row) => (
                 <tr key={row.id}>
+                  {(canBulkStatus || canBulkTransfer) && (
+                    <td><input type="checkbox" aria-label={`Select ${row.fullLegalName}`} checked={picked.has(row.id)} onChange={() => setPicked((prev) => { const next = new Set(prev); if (next.has(row.id)) next.delete(row.id); else next.add(row.id); return next; })} /></td>
+                  )}
                   <td>
                     <Link to={`/workforce/employees/${row.id}`} className={styles.identity}>
                       <span className={styles.name}>{row.fullLegalName}</span>

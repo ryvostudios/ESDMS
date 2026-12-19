@@ -25,3 +25,5 @@
 /* V2.1 Phase C inline rename */
 .inlineForm { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin: 8px 0; }
 .inlineForm > *:first-child { flex: 1 1 200px; }
+.table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); display: block; overflow-x: auto; }
+.table th, .table td { text-align: left; padding: var(--space-2); border-bottom: 1px solid var(--color-border); vertical-align: top; }

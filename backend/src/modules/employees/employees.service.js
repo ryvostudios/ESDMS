@@ -1067,3 +1067,33 @@ export async function resetEmployeeLoginPassword(actor, employeeId) {
 export async function findEmployeeForUser(userId) {
   return findEmployeeByUserId(userId);
 }
+
+// --- V2.1 Phase F: bulk status change and transfer ------------------------------
+// Each employee is independent, so apply runs the same single-employee
+// operation per person (with its own locking, scope and coordination rules)
+// and reports every outcome. Preview runs the same checks without writing.
+export async function bulkEmployees(actor, input) {
+  const results = [];
+  for (const [index, employeeId] of [...new Set(input.employeeIds)].entries()) {
+    try {
+      const employee = await findEmployeeById(employeeId);
+      if (!employee) throw new NotFoundError("Employee not found.");
+      if (input.action === "status") {
+        assertEmployeeManageable(actor, employee, "employees.status_change");
+        assertValidStatusTransition(employee.status, input.status);
+        if (input.apply) await changeEmployeeStatus(actor, employee.id, { status: input.status, reason: input.reason, separationReason: input.separationReason });
+      } else {
+        assertEmployeeManageable(actor, employee, "employees.transfer");
+        if (input.apply) await createTransfer(actor, employee.id, {
+          ...(input.departmentId !== undefined ? { departmentId: input.departmentId } : {}),
+          ...(input.positionId !== undefined ? { positionId: input.positionId } : {}),
+          effectiveDate: input.effectiveDate, reason: input.reason,
+        });
+      }
+      results.push({ index, employeeId, name: employee.full_legal_name, code: employee.employee_code, ok: true });
+    } catch (error) {
+      results.push({ index, employeeId, ok: false, error: error.message });
+    }
+  }
+  return { applied: Boolean(input.apply), succeeded: results.filter((r) => r.ok).length, failed: results.filter((r) => !r.ok).length, results };
+}
