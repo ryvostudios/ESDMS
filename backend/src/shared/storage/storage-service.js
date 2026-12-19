@@ -66,6 +66,17 @@ export class LocalStorageProvider {
   // Compensating cleanup for a file whose owning DB write failed after the
   // bytes already landed on disk — never throws, so it can never mask the
   // original error the caller is already unwinding from.
+  // V2.1 Data Management: report the outcome instead of swallowing it.
+  async removeVerified(storageKey) {
+    try {
+      await fs.unlink(assertSafeLocalKey(storageKey));
+      return "DELETED";
+    } catch (error) {
+      if (error.code === "ENOENT") return "MISSING";
+      throw new Error("Local file could not be deleted.");
+    }
+  }
+
   async remove(storageKey) {
     try {
       await fs.unlink(assertSafeLocalKey(storageKey));
@@ -218,6 +229,15 @@ export class SupabaseStorageProvider {
   }
 
   // Same never-throws contract as LocalStorageProvider.remove.
+  async removeVerified(storageKey) {
+    return this.#withTimeout("delete", async (signal) => {
+      const response = await fetch(this.#objectUrl(storageKey), { method: "DELETE", headers: this.#headers, signal });
+      if (response.ok) return "DELETED";
+      if (response.status === 404) return "MISSING";
+      throw new Error(`Storage delete returned HTTP ${response.status}.`);
+    });
+  }
+
   async remove(storageKey) {
     try {
       await this.#withTimeout("delete", async (signal) => {

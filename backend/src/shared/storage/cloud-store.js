@@ -60,6 +60,12 @@ const cloudId = key => {
 export class RoutedStorageService {
   constructor(legacy) { this.legacy=legacy; }
   verifyChecksum(...args) { return this.legacy.verifyChecksum(...args); }
+  // V2.1 Data Management: DELETED / MISSING, or throws. Cloud-routed files use
+  // the cloud cleanup path, which raises on failure.
+  async removeVerified(key) {
+    if (key.startsWith('cloud:')) { await this.remove(key); return 'DELETED'; }
+    return this.legacy.removeVerified(key);
+  }
   async save(buffer, params) {
     // Snapshot selection and reserve ownership under the same lock used by
     // activation/disconnect. Network calls happen AFTER this short transaction.

@@ -25,6 +25,9 @@ export const AREAS = [
   { id: 'backup', group: 'Data & records', label: 'Backup & Recovery', permissions: ['backup.view'] },
   // V2.1 Phase A: withdrawn documents (restorable).
   { id: 'recycle-bin', group: 'Data & records', label: 'Recycle Bin', permissions: ['employee_documents.withdraw'] },
+  // V2.1 Phase E.
+  { id: 'data-management', group: 'Data & records', label: 'Data Management', permissions: ['data_management.view'] },
+  { id: 'retention', group: 'Data & records', label: 'Retention & Legal Holds', permissions: ['retention.manage'] },
 ];
 export const SETTINGS = Object.freeze({
   'company.display_name': { category:'branding', label:'Company display name', description:'Public company name on the sign-in screen. Does not change issued documents.', max:150, min:1 },

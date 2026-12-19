@@ -265,7 +265,9 @@ async function main() {
     const logo = (await client.query("SELECT value FROM cms_settings WHERE key='company.logo'")).rows[0]?.value;
     const preservedLogo = logo ? JSON.parse(logo).storageKey : null;
     // platform_invariants is maintained by its users trigger (last-active-CEO counter).
-    const classified = new Set([...OPERATIONAL_TABLES_IN_DELETE_ORDER,...PRESERVED_TABLES,"cloud_storage_objects","cloud_storage_oauth_states","platform_invariants"]);
+    const classified = new Set([...OPERATIONAL_TABLES_IN_DELETE_ORDER,...PRESERVED_TABLES,"cloud_storage_objects","cloud_storage_oauth_states","platform_invariants",
+      // V2.1 Phase E governance records: retained, may be empty.
+      "retention_policies","legal_holds","purge_evidence","data_operations","data_operation_items"]);
     const archiveIds = (await client.query("SELECT u.id FROM users u JOIN roles r ON r.id=u.role_id WHERE r.name='ARCHIVE_SERVICE' AND u.is_active=false")).rows.map((row) => row.id);
     const unknown = (await client.query("SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename")).rows.filter(row=>!classified.has(row.tablename));
     if (unknown.length) throw new Error("Refusing reset: unclassified public tables require reset-tool review.");

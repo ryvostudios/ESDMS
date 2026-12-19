@@ -19,6 +19,8 @@ export default Object.freeze({
     "sites.",
     "business_options.",
     "units_of_measure.",
+    "data_management.",
+    "retention.",
     "cms.",
     "modules.",
     "dashboard."

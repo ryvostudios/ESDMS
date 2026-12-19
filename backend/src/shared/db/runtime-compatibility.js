@@ -37,6 +37,11 @@ expected_critical_privileges(table_name, privilege_type) AS (
     ('attendance_correction_requests', 'SELECT'), ('attendance_correction_requests', 'INSERT'), ('attendance_correction_requests', 'UPDATE'),
     ('attendance_correction_attachments', 'SELECT'), ('attendance_correction_attachments', 'INSERT'), ('attendance_correction_attachments', 'UPDATE'),
     ('recycle_bin_items', 'SELECT'), ('recycle_bin_items', 'INSERT'), ('recycle_bin_items', 'UPDATE'),
+    ('retention_policies', 'SELECT'), ('retention_policies', 'INSERT'), ('retention_policies', 'UPDATE'),
+    ('legal_holds', 'SELECT'), ('legal_holds', 'INSERT'), ('legal_holds', 'UPDATE'),
+    ('data_operations', 'SELECT'), ('data_operations', 'INSERT'), ('data_operations', 'UPDATE'),
+    ('data_operation_items', 'SELECT'), ('data_operation_items', 'UPDATE'),
+    ('purge_evidence', 'SELECT'),
     ('gate_pass_purposes', 'SELECT'), ('gate_pass_purposes', 'INSERT'), ('gate_pass_purposes', 'UPDATE'), ('gate_pass_purposes', 'DELETE'),
     ('vehicle_types', 'SELECT'), ('vehicle_types', 'INSERT'), ('vehicle_types', 'UPDATE'), ('vehicle_types', 'DELETE'),
     ('driver_types', 'SELECT'), ('driver_types', 'INSERT'), ('driver_types', 'UPDATE'), ('driver_types', 'DELETE'),
@@ -105,7 +110,10 @@ runtime_accessible_tables AS (
 expected_functions(function_name, identity_arguments) AS (
   VALUES
     ('esdms_schema_migration_state', 'expected_name text'),
-    ('esdms_runtime_provisioning_version', '')
+    ('esdms_runtime_provisioning_version', ''),
+    ('dset_operation_plan', 'p_kind text, p_scope jsonb'),
+    ('dset_operation_execute', 'p_operation uuid'),
+    ('dset_plan_hash', 'p_plan jsonb')
 ),
 public_functions AS (
   SELECT p.oid, p.proname, pg_get_function_identity_arguments(p.oid) AS identity_arguments, p.proowner

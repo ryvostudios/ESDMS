@@ -16,8 +16,8 @@ import { USER_PROFILE_QUERY } from "../users/user-profile.query.js";
 // relation in the range table at executor start, before a single row is read.
 const SERVING_PROBE_USER_ID = "00000000-0000-0000-0000-000000000000";
 
-export const EXPECTED_MIGRATION = "1787461000000_administration-phase-d";
-export const EXPECTED_MIGRATION_COUNT = 72;
+export const EXPECTED_MIGRATION = "1787462000000_administration-phase-e";
+export const EXPECTED_MIGRATION_COUNT = 73;
 
 // Readiness answers ONE question: can this instance actually serve traffic
 // right now, as the role it is actually connected as.
@@ -171,6 +171,7 @@ const SCHEMA_STATE_SQL = `
       AND (SELECT count(*)=2 FROM permission_bundles WHERE code IN ('ADMIN_ACCESS','ADMIN_CONFIGURATION'))) AS administration_phase_b_present,
     ((SELECT count(*)=8 FROM pg_constraint WHERE contype='f' AND conname LIKE '%\_option\_fk')
       AND to_regclass('public.separation_reasons') IS NOT NULL AND to_regclass('public.contract_types') IS NOT NULL) AS administration_phase_c_present,
+    (to_regclass('public.data_operations') IS NOT NULL AND to_regclass('public.purge_evidence') IS NOT NULL AND to_regprocedure('public.dset_operation_execute(uuid)') IS NOT NULL) AS administration_phase_e_present,
     ((SELECT count(*)=2 FROM information_schema.columns WHERE table_schema='public'
        AND ((table_name='users' AND column_name='last_sign_in_at') OR (table_name='material_receipts' AND column_name='voided_at')))
       AND EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'material_receipts_void_check')) AS administration_phase_d_present,
@@ -263,6 +264,7 @@ const REQUIRED_SCHEMA_OBJECTS = [
   ["administration_phase_a_present", "Administration Phase A (Employee ID, recycle bin, last-CEO invariant)"],
   ["administration_phase_b_present", "Administration Phase B (time-limited delegation, administrative bundles)"],
   ["administration_phase_c_present", "Administration Phase C (option lists, sites, units of measure)"],
+  ["administration_phase_e_present", "Administration Phase E (retention, legal holds, data operations)"],
   ["administration_phase_d_present", "Administration Phase D (corrections, account administration)"],
   ["cms_help_present", "CMS help article versions"],
   ["module_states_present", "table module_states"],

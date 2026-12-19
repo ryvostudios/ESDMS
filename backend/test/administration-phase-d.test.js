@@ -146,7 +146,8 @@ test("attendance reopen: day returns to draft, consumers are told, and re-finali
   const dept = (await pool.query("INSERT INTO departments (name, site_id) VALUES ($1, $2) RETURNING id", [`Reopen dept ${run}`, site])).rows[0].id;
   const emp = (await pool.query("INSERT INTO employees (employee_code, full_legal_name, primary_site_id, joining_date, created_by_user_id) VALUES ($1,'Reopen Person',$2,'2025-01-01',$3) RETURNING id", [`PDT-E-${run}`, site, users.hr])).rows[0].id;
   await pool.query("INSERT INTO employment_assignments (employee_id, site_id, department_id, effective_date, created_by_user_id) VALUES ($1,$2,$3,'2025-01-01',$4)", [emp, site, dept, users.hr]);
-  await pool.query("INSERT INTO attendance_eligibility (employee_id, effective_from, reason, created_by_user_id) VALUES ($1,'2025-01-01','synthetic',$2)", [emp, users.hr]);
+  // Enrolled for the reopened day only, so other suites never see this site as missing a sheet.
+  await pool.query("INSERT INTO attendance_eligibility (employee_id, effective_from, effective_to, reason, created_by_user_id) VALUES ($1,'2026-12-01','2026-12-01','synthetic',$2)", [emp, users.hr]);
   const date = "2026-12-01";
   const session = (await pool.query("INSERT INTO attendance_sessions (site_id, attendance_date, status, finalized_at, finalized_by_user_id) VALUES ($1,$2,'FINALIZED',now(),$3) RETURNING id, revision", [site, date, users.ceo])).rows[0];
   const record = (await pool.query(
@@ -166,6 +167,7 @@ test("attendance reopen: day returns to draft, consumers are told, and re-finali
   const audit = await pool.query("SELECT metadata->>'reason' AS reason, scope_site_id FROM governance_audit_log WHERE action = 'ATTENDANCE_REOPENED' AND metadata->>'sessionId' = $1", [session.id]);
   assert.equal(audit.rows[0].reason, "Wrong status recorded");
   assert.equal(audit.rows[0].scope_site_id, site, "audit is filed under the attendance site");
+
 });
 
 test("receipt rejection: an unconfirmed receipt is voided (quantity receivable again); a confirmed one never", async () => {
