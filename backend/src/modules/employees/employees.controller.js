@@ -7,6 +7,7 @@ import {
   duplicateCheckSchema,
   createEmployeeSchema,
   updateEmployeeSchema,
+  changeEmployeeIdSchema,
   changeStatusSchema,
   createAssignmentSchema,
   createLoginSchema,
@@ -24,6 +25,7 @@ function toEmployeeDto(row) {
   return {
     id: row.id,
     employeeCode: row.employee_code,
+    revision: row.revision,
     fullLegalName: row.full_legal_name,
     primarySiteId: row.primary_site_id,
     status: row.status,
@@ -97,6 +99,12 @@ export const update = asyncHandler(async (req, res) => {
   const input = parseBody(updateEmployeeSchema, req.body);
   const updated = await service.updateEmployeeCore(req.user, req.params.id, input);
   res.status(200).json({ success: true, data: updated });
+});
+
+export const changeEmployeeId = asyncHandler(async (req, res) => {
+  const input = parseBody(changeEmployeeIdSchema, req.body);
+  const updated = await service.changeEmployeeId(req.user, req.params.id, input);
+  res.status(200).json({ success: true, data: { id: updated.id, employeeCode: updated.employee_code, revision: updated.revision } });
 });
 
 export const changeStatus = asyncHandler(async (req, res) => {

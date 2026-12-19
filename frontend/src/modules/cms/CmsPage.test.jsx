@@ -15,6 +15,10 @@ describe('CMS area and content boundaries',()=>{
   mount('/cms');expect(await screen.findByRole('link',{name:/Open users & access/i})).toBeTruthy();expect(screen.queryByText('Branding')).toBeNull();
   cleanup();mount('/cms/branding');expect(await screen.findByText('Access denied')).toBeTruthy();expect(state.get.mock.calls.every(([url])=>url==='/cms')).toBe(true);
  });
+ test('V2.1: the Administration Center groups areas under headings, including the Recycle Bin',async()=>{
+  state.get.mockResolvedValue({data:[{id:'users',label:'Users & Access',group:'People & access'},{id:'recycle-bin',label:'Recycle Bin',group:'Data & records'}]});
+  mount('/cms');expect(await screen.findByRole('heading',{name:'People & access'})).toBeTruthy();expect(screen.getByRole('heading',{name:'Data & records'})).toBeTruthy();expect(screen.getByRole('link',{name:/Open recycle bin/i})).toBeTruthy();
+ });
  test('catalog uses human labels with immutable code secondary and no edit control for a viewer',async()=>{
   state.get.mockImplementation(url=>Promise.resolve({data:url==='/cms'?[{id:'permissions',label:'Permission Catalog'}]:[{code:'employees.view',display_name:'View Employee Records',description:'View records within permitted scope.',category:'Workforce',help_text:''}]}));
   mount('/cms/permissions');expect(await screen.findByText('View Employee Records')).toBeTruthy();expect(screen.getByText('Immutable code: employees.view')).toBeTruthy();expect(screen.queryByRole('button',{name:'Save metadata'})).toBeNull();

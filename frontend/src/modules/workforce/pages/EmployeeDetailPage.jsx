@@ -3,7 +3,9 @@ import { useParams } from "react-router-dom";
 import { ApiError } from "../../../core/api/client.js";
 import { useAuth } from "../../../core/auth/AuthContext.jsx";
 import { Button } from "../../../shared/components/Button.jsx";
-import { FormField, Input, Select } from "../../../shared/components/FormField.jsx";
+import { FormField, Input, Select, Textarea } from "../../../shared/components/FormField.jsx";
+import { Dialog } from "../../../shared/components/Dialog.jsx";
+import dialogStyles from "../../../shared/components/Dialog.module.css";
 import { LoadingState, EmptyState } from "../../../shared/components/StatePanel.jsx";
 import { RecordErrorState } from "../../../shared/components/RecordErrorState.jsx";
 import { ConfirmActionDialog } from "../../../shared/components/ConfirmActionDialog.jsx";
@@ -45,6 +47,7 @@ export function EmployeeDetailPage() {
   const [error, setError] = useState(null);
   const [tab, setTab] = useState("Overview");
   const [sites, setSites] = useState([]);
+  const [changeIdOpen, setChangeIdOpen] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -85,7 +88,23 @@ export function EmployeeDetailPage() {
           <h1 className={styles.identityName}>{employee.fullLegalName}</h1>
           <StatusBadge tone={EMPLOYEE_STATUS_TONE[employee.status] || "neutral"} label={formatEnumLabel(employee.status)} />
         </div>
-        <p className={styles.identityCode}>{employee.employeeCode}</p>
+        <p className={styles.identityCode}>
+          {employee.employeeCode}
+          {hasPermission("employees.id_change") && (
+            <>
+              {" "}
+              <Button variant="secondary" onClick={() => setChangeIdOpen(true)}>
+                Change Employee ID
+              </Button>
+            </>
+          )}
+        </p>
+        <ChangeEmployeeIdDialog
+          open={changeIdOpen}
+          employee={employee}
+          onClose={() => setChangeIdOpen(false)}
+          onChanged={load}
+        />
         <div className={styles.identityMeta}>
           <span>{employee.positionName || "No position"}</span>
           <span>{employee.departmentName || "No department"}</span>
@@ -549,6 +568,7 @@ function CompensationTab({ employeeId, hasPermission }) {
 function ContractsTab({ employeeId, hasPermission }) {
   const [contracts, setContracts] = useState([]);
   const [message, setMessage] = useState(null);
+  const [deleteDraft, setDeleteDraft] = useState(null);
 
   const load = useCallback(async () => {
     try {
@@ -624,6 +644,15 @@ function ContractsTab({ employeeId, hasPermission }) {
     <div>
       {message && <p role="alert">{message}</p>}
       {hasPermission("contract.create") && <Button onClick={createDraft}>New draft contract</Button>}
+      <ConfirmActionDialog
+        open={Boolean(deleteDraft)}
+        onClose={() => setDeleteDraft(null)}
+        title="Delete draft contract"
+        message={deleteDraft ? `Delete draft ${deleteDraft.contract_number}? Drafts were never issued, so this removes it and any uploaded draft file. Finalized contracts can never be deleted.` : ""}
+        confirmLabel="Delete draft"
+        variant="danger"
+        onConfirm={async () => { await api.deleteContractDraft(employeeId, deleteDraft.id); setDeleteDraft(null); load(); }}
+      />
       {contracts.map((c) => (
         <div key={c.id}>
           <p>
@@ -634,6 +663,11 @@ function ContractsTab({ employeeId, hasPermission }) {
               <ContractDraftFields contract={c} onSave={saveDraftDetails} />
               <input type="file" accept="application/pdf" onChange={(e) => uploadFile(c.id, e)} />
             </>
+          )}
+          {c.status === "DRAFT" && hasPermission("contract.edit_draft") && (
+            <Button variant="danger" onClick={() => setDeleteDraft(c)}>
+              Delete draft
+            </Button>
           )}
           {c.status === "DRAFT" && c.has_file && hasPermission("contract.finalize") && (
             <Button onClick={() => finalize(c.id)}>Finalize (becomes immutable)</Button>
@@ -705,6 +739,7 @@ function DocumentsTab({ employeeId, hasPermission }) {
   const [file, setFile] = useState(null);
   const [openVersionsFor, setOpenVersionsFor] = useState(null);
   const [versions, setVersions] = useState([]);
+  const [withdrawTarget, setWithdrawTarget] = useState(null);
 
   // Loaded on demand rather than with the list: most viewers only ever need
   // the current version, and a request per document type on every open would
@@ -743,11 +778,21 @@ function DocumentsTab({ employeeId, hasPermission }) {
 
   return (
     <div>
+      <ReasonActionDialog
+        open={Boolean(withdrawTarget)}
+        onClose={() => setWithdrawTarget(null)}
+        title="Withdraw document"
+        message={withdrawTarget ? `Withdraw ${withdrawTarget.document_type_name} v${withdrawTarget.version} (uploaded by mistake)? It moves to the Recycle Bin and can be restored there. The previous version, if any, becomes current again.` : ""}
+        confirmLabel="Withdraw"
+        minLength={5}
+        onConfirm={async (reason) => { await api.withdrawDocument(employeeId, withdrawTarget.id, { reason }); setWithdrawTarget(null); load(); }}
+      />
       {hasPermission("employee_documents.manage") && <form onSubmit={upload}><FormField label="Document type" htmlFor="employeeDocumentType"><Select id="employeeDocumentType" value={documentTypeId} onChange={(e) => setDocumentTypeId(e.target.value)}>{types.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}</Select></FormField><FormField label="File" htmlFor="employeeDocumentFile"><input id="employeeDocumentFile" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files?.[0] || null)} required /></FormField><Button type="submit" disabled={!file}>Upload new version</Button></form>}
       {documents.map((d) => (
         <p key={d.id}>
           {d.document_type_name} — v{d.version} — {d.verification_status}
           {hasPermission("employee_documents.download") && <Button variant="secondary" onClick={() => download(d)}>Download</Button>}
+          {hasPermission("employee_documents.withdraw") && <Button variant="danger" onClick={() => setWithdrawTarget(d)}>Withdraw</Button>}
           {/* Superseded versions are retained, never overwritten, so the
               history is the only way to reach an earlier one. The endpoint
               has always existed; nothing called it. */}
@@ -929,4 +974,67 @@ function summaryText(summary) {
 function humanizeKey(key) {
   const words = key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase();
   return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+// V2.1 Phase A: audited Employee ID change. The backend checks the revision,
+// letter-case uniqueness, permission, scope and step-up (prompted by the API
+// client automatically); errors stay inside the dialog.
+function ChangeEmployeeIdDialog({ open, employee, onClose, onChanged }) {
+  const [newEmployeeId, setNewEmployeeId] = useState("");
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  function close() {
+    setNewEmployeeId("");
+    setReason("");
+    setError(null);
+    onClose();
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    if (submitting) return;
+    if (!/^[A-Za-z0-9_-]{2,30}$/.test(newEmployeeId.trim())) {
+      setError("Use 2–30 letters, numbers, hyphens or underscores.");
+      return;
+    }
+    if (reason.trim().length < 5) {
+      setError("Please give a reason of at least 5 characters.");
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    try {
+      await api.changeEmployeeId(employee.id, { newEmployeeId: newEmployeeId.trim(), reason: reason.trim(), revision: employee.revision });
+      close();
+      onChanged();
+    } catch (err) {
+      setError(err.message || "Unable to change the Employee ID.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onClose={close} title="Change Employee ID" labelledBy="change-employee-id-title">
+      <form onSubmit={submit}>
+        <p className={dialogStyles.message}>
+          Current Employee ID: <strong>{employee.employeeCode}</strong>. Attendance, leave, documents and every other
+          record stay linked. Future imports and searches must use the new ID. The change is recorded in History and the audit log.
+        </p>
+        <FormField label="New Employee ID" htmlFor="new-employee-id" required>
+          <Input id="new-employee-id" value={newEmployeeId} maxLength={30} autoComplete="off" onChange={(e) => setNewEmployeeId(e.target.value)} disabled={submitting} />
+        </FormField>
+        <FormField label="Reason" htmlFor="change-employee-id-reason" required>
+          <Textarea id="change-employee-id-reason" value={reason} rows={3} maxLength={500} onChange={(e) => setReason(e.target.value)} disabled={submitting} />
+        </FormField>
+        {error && <p className={dialogStyles.errorMessage} role="alert">{error}</p>}
+        <div className={dialogStyles.actions}>
+          <Button variant="secondary" type="button" onClick={close} disabled={submitting}>Cancel</Button>
+          <Button type="submit" loading={submitting}>Change Employee ID</Button>
+        </div>
+      </form>
+    </Dialog>
+  );
 }

@@ -226,7 +226,7 @@ async function fetchCatalogRows(actor, key, siteId, filters) {
     const result = await pool.query(
       `SELECT e.employee_code AS "Employee ID", e.full_legal_name AS "Full Legal Name", dt.name AS "Document Type", d.version AS "Version",
               d.uploaded_at::date AS "Uploaded On", d.expiry_date AS "Expiry Date", d.verification_status AS "Verification Status"
-       FROM (SELECT DISTINCT ON (employee_id, document_type_id) * FROM employee_documents ORDER BY employee_id, document_type_id, version DESC) d
+       FROM (SELECT DISTINCT ON (employee_id, document_type_id) * FROM employee_documents WHERE withdrawn_at IS NULL ORDER BY employee_id, document_type_id, version DESC) d
        JOIN employees e ON e.id = d.employee_id JOIN employee_document_types dt ON dt.id = d.document_type_id
        WHERE ($1::uuid IS NULL OR e.primary_site_id = $1) AND ($2::boolean OR dt.hr_can_view = true)
        ORDER BY e.full_legal_name, dt.sort_order, dt.name`, [siteId, actor.role === "CEO"]); return result.rows;
@@ -240,7 +240,7 @@ async function fetchCatalogRows(actor, key, siteId, filters) {
        FROM employees e CROSS JOIN employee_document_types dt
        WHERE dt.is_active=true AND dt.is_required=true AND ($1::uuid IS NULL OR e.primary_site_id=$1)
          AND ($2::boolean OR dt.hr_can_view=true)
-         AND NOT EXISTS (SELECT 1 FROM employee_documents d WHERE d.employee_id=e.id AND d.document_type_id=dt.id)
+         AND NOT EXISTS (SELECT 1 FROM employee_documents d WHERE d.employee_id=e.id AND d.document_type_id=dt.id AND d.withdrawn_at IS NULL)
        ORDER BY e.employee_code, dt.sort_order, dt.name`, [siteId, actor.role === "CEO"]); return result.rows;
   }
   if (key === "expiring-documents") {
@@ -260,7 +260,7 @@ async function fetchCatalogRows(actor, key, siteId, filters) {
               d.verification_status AS "Verification Status"
        FROM (
          SELECT DISTINCT ON (employee_id, document_type_id) *
-         FROM employee_documents
+         FROM employee_documents WHERE withdrawn_at IS NULL
          ORDER BY employee_id, document_type_id, version DESC
        ) d
        JOIN employees e ON e.id=d.employee_id
@@ -387,7 +387,7 @@ export async function streamBulkFileExport(actor, filters, response) {
   const documents = ids.length ? await pool.query(
     `SELECT DISTINCT ON (d.employee_id,d.document_type_id) d.*,dt.name AS document_type_name
      FROM employee_documents d JOIN employee_document_types dt ON dt.id=d.document_type_id
-     WHERE d.employee_id=ANY($1::uuid[]) AND ($2::boolean OR dt.hr_can_view=true)
+     WHERE d.employee_id=ANY($1::uuid[]) AND d.withdrawn_at IS NULL AND ($2::boolean OR dt.hr_can_view=true)
      ORDER BY d.employee_id,d.document_type_id,d.version DESC`, [ids, actor.role === "CEO"]) : { rows: [] };
   const photos = ids.length ? await pool.query(
     `SELECT p.*, 'Profile photo' AS document_type_name

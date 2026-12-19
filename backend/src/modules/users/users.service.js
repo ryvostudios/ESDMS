@@ -209,6 +209,35 @@ async function setUserActive(actor, targetUserId, isActive) {
   });
 }
 
+// V2.1 Phase A: Sign out everywhere. Every credential the platform issues
+// (session cookie JWT, step-up confirmation, pending MFA sign-in challenge)
+// carries session_version and is compared on each use, so one increment
+// ends them all on their next request. There are no refresh tokens. Push
+// subscriptions are device registrations, revoked here as well.
+export async function revokeUserSessions(actor, targetUserId, reason) {
+  const target = await getUser(actor, targetUserId);
+  await guardGovernanceTarget(actor, target, {
+    action: "SESSIONS_REVOKED",
+    umPermission: { code: UM_MANAGE_PERMISSION, nextRole: target.role },
+  });
+
+  return withGovernanceMutation(actor, targetUserId, "SESSIONS_REVOKED", async (client) => {
+    await assertLockedGovernanceTarget(client, actor, await lockUserById(client, targetUserId));
+    await client.query("UPDATE users SET session_version = session_version + 1, updated_at = CURRENT_TIMESTAMP WHERE id = $1", [targetUserId]);
+    const push = await client.query(
+      "UPDATE push_subscriptions SET revoked_at = CURRENT_TIMESTAMP WHERE user_id = $1 AND revoked_at IS NULL",
+      [targetUserId],
+    );
+    await recordGovernanceAudit(client, {
+      actorUserId: actor.id,
+      targetUserId,
+      action: "SESSIONS_REVOKED",
+      metadata: { reason, pushSubscriptionsRevoked: push.rowCount },
+    });
+    return { id: targetUserId, sessionsRevoked: true, pushSubscriptionsRevoked: push.rowCount };
+  });
+}
+
 export const activateUser = (actor, targetUserId) => setUserActive(actor, targetUserId, true);
 export const deactivateUser = (actor, targetUserId) => setUserActive(actor, targetUserId, false);
 

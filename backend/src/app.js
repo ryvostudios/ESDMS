@@ -16,6 +16,7 @@ import employeeRoutes from "./modules/employees/employees.routes.js";
 import workforceConfigRoutes from "./modules/workforce-config/workforce-config.routes.js";
 import profileRoutes from "./modules/profile/profile.routes.js";
 import documentRoutes from "./modules/documents/documents.routes.js";
+import { recycleBinRouter } from "./modules/documents/documents.routes.js";
 import documentReportRoutes from "./modules/documents/documents-reports.routes.js";
 import compensationRoutes from "./modules/compensation/compensation.routes.js";
 import contractRoutes from "./modules/contracts/contracts.routes.js";
@@ -116,6 +117,7 @@ app.use("/api/v1/employees/:id/profile", moduleGate("workforce"), profileRoutes)
 app.use("/api/v1/me/profile", moduleGate("workforce"), profileRoutes);
 app.use("/api/v1/employees/:id/documents", moduleGate("workforce"), documentRoutes);
 app.use("/api/v1/me/documents", moduleGate("workforce"), documentRoutes);
+app.use("/api/v1/recycle-bin", moduleGate("workforce"), recycleBinRouter);
 app.use("/api/v1/documents", moduleGate("workforce"), documentReportRoutes);
 app.use("/api/v1/employees/:id/compensation", moduleGate("workforce"), compensationRoutes);
 app.use("/api/v1/me/compensation", moduleGate("workforce"), compensationRoutes);

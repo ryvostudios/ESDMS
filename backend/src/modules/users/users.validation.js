@@ -25,4 +25,6 @@ export const permissionOverrideSchema = z.object({
   reason: z.string().trim().max(500).optional(),
 });
 
+export const revokeSessionsSchema = z.object({ reason: z.string().trim().min(5).max(500) });
+
 export const capabilityBundleCodeSchema = z.enum(["PROCUREMENT_STAFF", "FORMAL_APPROVER"]);

@@ -4,7 +4,7 @@ const DOC_COLUMNS = `
   d.id, d.employee_id, d.document_type_id, d.version, d.storage_key, d.mime_type, d.size_bytes,
   d.checksum_sha256, d.original_filename, d.uploaded_by_user_id, d.uploaded_at, d.expiry_date,
   d.verification_status, d.verified_by_user_id, d.verified_at, d.verification_remark,
-  dt.name AS document_type_name, dt.employee_can_view, dt.hr_can_view
+  d.withdrawn_at, dt.name AS document_type_name, dt.employee_can_view, dt.hr_can_view
 `;
 
 // "Latest" per (employee, document_type) — same DISTINCT ON pattern used
@@ -16,7 +16,7 @@ export async function listLatestDocuments(employeeId) {
     `SELECT DISTINCT ON (d.document_type_id) ${DOC_COLUMNS}
      FROM employee_documents d
      JOIN employee_document_types dt ON dt.id = d.document_type_id
-     WHERE d.employee_id = $1
+     WHERE d.employee_id = $1 AND d.withdrawn_at IS NULL
      ORDER BY d.document_type_id, d.version DESC`,
     [employeeId],
   );
@@ -28,7 +28,7 @@ export async function listDocumentVersions(employeeId, documentTypeId) {
     `SELECT ${DOC_COLUMNS}
      FROM employee_documents d
      JOIN employee_document_types dt ON dt.id = d.document_type_id
-     WHERE d.employee_id = $1 AND d.document_type_id = $2
+     WHERE d.employee_id = $1 AND d.document_type_id = $2 AND d.withdrawn_at IS NULL
      ORDER BY d.version DESC`,
     [employeeId, documentTypeId],
   );
@@ -83,7 +83,7 @@ export async function listExpiring(siteId, withinDays) {
             (d.expiry_date < CURRENT_DATE) AS is_expired
      FROM (
        SELECT DISTINCT ON (employee_id, document_type_id) *
-       FROM employee_documents
+       FROM employee_documents WHERE withdrawn_at IS NULL
        ORDER BY employee_id, document_type_id, version DESC
      ) d
      JOIN employee_document_types dt ON dt.id = d.document_type_id

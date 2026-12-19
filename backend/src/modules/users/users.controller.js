@@ -1,7 +1,7 @@
 import { asyncHandler } from "../../shared/http/async-handler.js";
 import { ValidationError } from "../../shared/errors/app-error.js";
 import * as service from "./users.service.js";
-import { createUserSchema, changeRoleSchema, permissionOverrideSchema, capabilityBundleCodeSchema } from "./users.validation.js";
+import { createUserSchema, changeRoleSchema, permissionOverrideSchema, capabilityBundleCodeSchema, revokeSessionsSchema } from "./users.validation.js";
 
 function parseBody(schema, body) {
   const parsed = schema.safeParse(body);
@@ -56,6 +56,12 @@ export const changeRole = asyncHandler(async (req, res) => {
 
 export const activate = asyncHandler(async (req, res) => {
   const result = await service.activateUser(req.user, req.params.id);
+  res.status(200).json({ success: true, data: result });
+});
+
+export const revokeSessions = asyncHandler(async (req, res) => {
+  const { reason } = parseBody(revokeSessionsSchema, req.body);
+  const result = await service.revokeUserSessions(req.user, req.params.id, reason);
   res.status(200).json({ success: true, data: result });
 });
 

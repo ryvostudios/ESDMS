@@ -36,7 +36,7 @@ async function myEmployment(actor, f, { workbook }) {
 async function myDocuments(actor, f, { workbook }) {
   const { rows } = await pool.query(
     `SELECT dt.name AS type, d.version, d.uploaded_at::date AS uploaded, d.expiry_date, d.verification_status
-       FROM (SELECT DISTINCT ON (document_type_id) * FROM employee_documents WHERE employee_id = $1 ORDER BY document_type_id, version DESC) d
+       FROM (SELECT DISTINCT ON (document_type_id) * FROM employee_documents WHERE employee_id = $1 AND withdrawn_at IS NULL ORDER BY document_type_id, version DESC) d
        JOIN employee_document_types dt ON dt.id = d.document_type_id AND dt.employee_can_view
       ORDER BY dt.sort_order, dt.name`, [actor.employeeId]);
   tableReport(workbook, { brand: await branding(), title: "My documents", context: "Documents on your record (details only, no files)", freezeColumns: 1,

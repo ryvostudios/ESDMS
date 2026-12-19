@@ -131,6 +131,23 @@ before(async () => {
     `INSERT INTO vehicles (site_id, registration_number, created_by_user_id) VALUES ($1, 'DEMO-1', $2)`,
     [site.rows[0].id, ceoId],
   );
+  // V2.1 regression: an audit row pointing at an employee, and a recycle-bin
+  // row, exercised the old delete order's foreign-key conflicts.
+  const employee = await target.query(
+    `INSERT INTO employees (employee_code, full_legal_name, primary_site_id, joining_date, created_by_user_id)
+     VALUES ('RESET-1', 'Reset Fixture', $1, CURRENT_DATE, $2) RETURNING id`,
+    [site.rows[0].id, ceoId],
+  );
+  await target.query(
+    `INSERT INTO governance_audit_log (actor_user_id, target_employee_id, action, metadata)
+     VALUES ($1, $2, 'EMPLOYEE_ID_CHANGED', '{}'::jsonb)`,
+    [ceoId, employee.rows[0].id],
+  );
+  await target.query(
+    `INSERT INTO recycle_bin_items (entity_type, entity_id, employee_id, reason, deleted_by_user_id)
+     VALUES ('EMPLOYEE_DOCUMENT', gen_random_uuid(), $1, 'reset fixture', $2)`,
+    [employee.rows[0].id, ceoId],
+  );
 });
 
 after(async () => {
@@ -217,6 +234,7 @@ test("unclassified tables and undeleted cloud objects fail closed", async () => 
 
 test("the reset clears operational data, preserves the security model, and keeps the permanent original CEO", async () => {
   assert.ok((await count("gate_passes")) > 0, "there is real data to clear");
+  assert.equal(await count("recycle_bin_items"), 1);
 
   const result = runReset();
   assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
@@ -233,6 +251,7 @@ test("the reset clears operational data, preserves the security model, and keeps
     "company_items",
     "notification_outbox",
     "governance_audit_log",
+    "recycle_bin_items",
     "cloud_storage_objects",
     "cloud_storage_oauth_states",
   ]) {
@@ -250,10 +269,12 @@ test("the reset clears operational data, preserves the security model, and keeps
             u.site_id, u.session_version, u.must_change_password, r.name AS role
      FROM users u JOIN roles r ON r.id = u.role_id`,
   );
-  assert.equal(remainingUsers.rowCount, 1, "exactly one permanent original CEO remains");
-  assert.equal(remainingUsers.rows[0].role, "CEO");
-  assert.equal(remainingUsers.rows[0].email, "bootstrap-ceo@test.eset.local");
-  const { role: _role, ...preservedCeo } = remainingUsers.rows[0];
+  // V2.1: the CEO and the protected (inactive) archive service identity remain.
+  assert.deepEqual(remainingUsers.rows.map((row) => row.role).sort(), ["ARCHIVE_SERVICE", "CEO"]);
+  const ceoRow = remainingUsers.rows.find((row) => row.role === "CEO");
+  assert.equal(ceoRow.email, "bootstrap-ceo@test.eset.local");
+  assert.equal(remainingUsers.rows.find((row) => row.role === "ARCHIVE_SERVICE").is_active, false);
+  const { role: _role, ...preservedCeo } = ceoRow;
   assert.deepEqual(preservedCeo, originalCeoBefore, "identity, credentials, status, and authority must be unchanged");
   assert.equal(await count("sites"), 1, "exactly one Site remains");
 
@@ -307,7 +328,7 @@ test("post-reset release verification, restricted-runtime CEO login and readines
   const result=JSON.parse(smoke.stdout.trim().split("\n").at(-1));
   assert.equal(result.loginStatus,200); assert.equal(result.meStatus,200);
   assert.equal(result.invalidLoginStatus,401); assert.equal(result.readinessStatus,200);
-  assert.equal(result.appliedMigrationCount,68); assert.equal(result.runtimeProvisioningCompatible,true);
+  assert.equal(result.appliedMigrationCount,69); assert.equal(result.runtimeProvisioningCompatible,true);
   const cms=spawnSync(process.execPath,["--input-type=module","-e",`
     import app from './src/app.js'; import pool from './src/config/database.js';
     const server=app.listen(0,'127.0.0.1'); await new Promise(r=>server.once('listening',r));
@@ -335,4 +356,23 @@ test("the reset is repeatable", async () => {
   assert.equal(third.status, 0, third.stderr);
   assert.match(third.stdout, /Removed: nothing \(already reset\)\./);
   assert.match(third.stdout, /permanent original CEO login/);
+});
+
+test("the delete order deletes every child before its parent (checked against the live foreign keys)", async () => {
+  const source = fs.readFileSync(new URL("../scripts/reset-operational-data.js", import.meta.url), "utf8");
+  const block = source.match(/OPERATIONAL_TABLES_IN_DELETE_ORDER = \[([\s\S]*?)\n\];/)[1];
+  const order = [...block.matchAll(/"([a-z_0-9]+)"/g)].map((match) => match[1]);
+  const position = new Map(order.map((table, index) => [table, index]));
+  const fks = await target.query(
+    `SELECT DISTINCT child.relname AS child, parent.relname AS parent
+       FROM pg_constraint c
+       JOIN pg_class child ON child.oid = c.conrelid
+       JOIN pg_class parent ON parent.oid = c.confrelid
+       JOIN pg_namespace n ON n.oid = child.relnamespace
+      -- Only blocking references: CASCADE/SET NULL children follow their parent.
+      WHERE c.contype = 'f' AND c.confdeltype IN ('a', 'r') AND n.nspname = 'public' AND child.oid <> parent.oid`,
+  );
+  const conflicts = fks.rows.filter(({ child, parent }) =>
+    position.has(child) && position.has(parent) && position.get(child) > position.get(parent));
+  assert.deepEqual(conflicts, [], "a parent table is deleted before a table that references it");
 });

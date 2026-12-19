@@ -3,7 +3,7 @@ import { ValidationError, NotFoundError } from "../../shared/errors/app-error.js
 import * as service from "./documents.service.js";
 import { extractDocumentFile } from "./document.upload.js";
 import { findDocumentTypeById } from "../workforce-config/workforce-config.repository.js";
-import { uploadDocumentQuerySchema, verifyDocumentSchema, requestDocumentSchema, expiringQuerySchema } from "./documents.validation.js";
+import { uploadDocumentQuerySchema, verifyDocumentSchema, requestDocumentSchema, expiringQuerySchema, withdrawDocumentSchema } from "./documents.validation.js";
 
 function parseBody(schema, body) {
   const parsed = schema.safeParse(body);
@@ -46,6 +46,19 @@ export const download = asyncHandler(async (req, res) => {
     "Cache-Control": "private, no-store",
   });
   res.status(200).send(buffer);
+});
+
+export const withdraw = asyncHandler(async (req, res) => {
+  const input = parseBody(withdrawDocumentSchema, req.body);
+  res.status(200).json({ success: true, data: await service.withdrawDocument(req.user, req.params.documentId, input) });
+});
+
+export const recycleBin = asyncHandler(async (req, res) => {
+  res.status(200).json({ success: true, data: await service.listRecycleBin(req.user) });
+});
+
+export const restoreFromRecycleBin = asyncHandler(async (req, res) => {
+  res.status(200).json({ success: true, data: await service.restoreRecycleBinItem(req.user, req.params.itemId) });
 });
 
 export const verify = asyncHandler(async (req, res) => {

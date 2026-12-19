@@ -19,6 +19,7 @@ import {
   findEmployeeById,
   findEmployeeByUserId,
   employeeCodeExists,
+  changeEmployeeCode,
   findPotentialDuplicates,
   insertEmployee,
   lockEmployeeById,
@@ -282,7 +283,17 @@ export async function createEmployee(actor, input) {
     });
 
     return employee;
-  });
+  }).catch(rethrowEmployeeCodeConflict);
+}
+
+// The case-insensitive unique index is the final arbiter under concurrency:
+// two simultaneous creates/changes to the same Employee ID give one success
+// and one 409, never a 500.
+function rethrowEmployeeCodeConflict(error) {
+  if (error?.code === "23505" && error?.constraint === "employees_employee_code_ci_uniq") {
+    throw new ConflictError("This Employee ID is already in use.");
+  }
+  throw error;
 }
 
 export async function listEmployeesForActor(actor, filters) {
@@ -349,10 +360,6 @@ export async function updateEmployeeCore(actor, employeeId, input) {
   if (!employee) throw new NotFoundError("Employee not found.");
   assertEmployeeManageable(actor, employee, "employees.update");
 
-  if (input.employeeCode && input.employeeCode !== employee.employee_code && (await employeeCodeExists(input.employeeCode))) {
-    throw new ConflictError("This Employee ID is already in use.");
-  }
-
   return withTransaction(async (client) => {
     const updated = await updateEmployeeCoreFields(client, employee.id, input);
 
@@ -363,17 +370,38 @@ export async function updateEmployeeCore(actor, employeeId, input) {
       actorUserId: actor.id,
     });
 
-    if (input.employeeCode && input.employeeCode !== employee.employee_code) {
-      await recordGovernanceAudit(client, {
-        actorUserId: actor.id,
-        targetEmployeeId: employee.id,
-        action: "EMPLOYEE_TRANSFERRED",
-        metadata: { field: "employeeCode", previous: employee.employee_code, next: input.employeeCode },
-      });
-    }
-
     return updated;
   });
+}
+
+// V2.1 Phase A: audited Employee ID change. Every linked record references
+// the employee by its internal id, so only the visible code changes.
+export async function changeEmployeeId(actor, employeeId, input) {
+  const employee = await findEmployeeById(employeeId);
+  if (!employee) throw new NotFoundError("Employee not found.");
+  assertEmployeeManageable(actor, employee, "employees.id_change");
+
+  return withTransaction(async (client) => {
+    const locked = await lockEmployeeById(client, employee.id);
+    if (!locked) throw new NotFoundError("Employee not found.");
+    assertEmployeeManageable(actor, locked, "employees.id_change");
+    if (locked.revision !== input.revision) {
+      throw new ConflictError("This employee was changed by someone else. Reload and try again.");
+    }
+    if (locked.employee_code.toLowerCase() === input.newEmployeeId.toLowerCase()) {
+      throw new ValidationError("The new Employee ID must differ from the current one (letter case alone is not a change).");
+    }
+    if (await employeeCodeExists(input.newEmployeeId, { excludeEmployeeId: locked.id, client })) {
+      throw new ConflictError("This Employee ID is already in use.");
+    }
+    const updated = await changeEmployeeCode(client, locked.id, input.newEmployeeId, input.revision);
+    if (!updated) throw new ConflictError("This employee was changed by someone else. Reload and try again.");
+
+    const change = { previous: locked.employee_code, next: updated.employee_code, reason: input.reason };
+    await recordHistory(client, { employeeId: locked.id, eventType: "EMPLOYEE_ID_CHANGED", summary: change, actorUserId: actor.id });
+    await recordGovernanceAudit(client, { actorUserId: actor.id, targetEmployeeId: locked.id, action: "EMPLOYEE_ID_CHANGED", metadata: change });
+    return updated;
+  }).catch(rethrowEmployeeCodeConflict);
 }
 
 export async function changeEmployeeStatus(actor, employeeId, input) {

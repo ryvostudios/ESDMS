@@ -3,7 +3,7 @@ import ExcelJS from "exceljs";
 import pool from "../../config/database.js";
 import { config } from "../../config/env.js";
 import { withTransaction } from "../../shared/db/with-transaction.js";
-import { ForbiddenError, ValidationError } from "../../shared/errors/app-error.js";
+import { ConflictError, ForbiddenError, ValidationError } from "../../shared/errors/app-error.js";
 import { recordGovernanceAudit } from "../../shared/audit/governance-audit.repository.js";
 import { sanitizeCell, safeExportFilename } from "../../shared/reports/excel-safety.js";
 import { employeeSiteFilter } from "../workforce/workforce.authorization.js";
@@ -313,6 +313,12 @@ export async function confirmEmployeeImport(actor, buffer, confirmationToken, co
       metadata: { employeeCount: created.length, siteIds: [...new Set(validation.rows.map((row) => row.siteId))] },
     });
     return created;
+  }).catch((error) => {
+    // A concurrent create took one of these Employee IDs after validation.
+    if (error?.code === "23505" && error?.constraint === "employees_employee_code_ci_uniq") {
+      throw new ConflictError("An Employee ID in this workbook was taken while importing. Preview again.");
+    }
+    throw error;
   });
   return { importedCount: imported.length, imported, warningsAccepted: validation.warnings.length };
 }
