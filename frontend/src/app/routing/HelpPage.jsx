@@ -14,17 +14,17 @@ export function HelpPage() {
 
   return (
     <>
-      <PageHeader title="Help" description="Install ESDMS on this device and find support." />
+      <PageHeader title="Help" description="Install D-set on this device and find support." />
       <section className={styles.card} aria-labelledby="help-install">
-        <h2 id="help-install" className={styles.heading}>Install ESDMS</h2>
+        <h2 id="help-install" className={styles.heading}>Install D-set</h2>
         {installed ? (
-          <p className={styles.text}>ESDMS is running as an installed app on this device.</p>
+          <p className={styles.text}>D-set is running as an installed app on this device.</p>
         ) : (
           <>
             <p className={styles.text}>
               {installing
-                ? "Your browser is installing ESDMS. It will appear in your apps when the browser finishes."
-                : "Install ESDMS to open it from your home screen, Dock or Start menu in its own window."}
+                ? "Your browser is installing D-set. It will appear in your apps when the browser finishes."
+                : "Install D-set to open it from your home screen, Dock or Start menu in its own window."}
             </p>
             <InstallButton />
             <InstallInstructions platform={detectPlatform()} />

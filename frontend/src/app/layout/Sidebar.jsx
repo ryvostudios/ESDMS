@@ -22,7 +22,7 @@ export function Sidebar() {
       <div className={styles.brand}>
         <CompanyMark logoUrl={logoUrl} logoClassName={styles.brandLogo} fallbackClassName={styles.brandMark} />
         <span className={styles.brandText}>
-          <span className={styles.brandName}>E-Set DMS</span>
+          <span className={styles.brandName}>D-set</span>
           <span className={styles.brandSub}>Digital Management</span>
         </span>
       </div>

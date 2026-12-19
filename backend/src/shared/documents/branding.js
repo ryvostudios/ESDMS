@@ -14,7 +14,7 @@ import { decodeDocumentTemplates } from "./templates.js";
 
 export const DEFAULT_BRANDING = Object.freeze({
   companyName: "E-Set Engineering Services",
-  system: "E-Set Digital Management System",
+  system: "D-set",
   contactDetails: "",
 });
 

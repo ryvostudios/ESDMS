@@ -39,8 +39,8 @@ export default defineConfig({
       registerType: 'prompt',
       includeAssets: ['favicon.png', 'apple-touch-icon.png'],
       manifest: {
-        name: 'E-Set Digital Management System',
-        short_name: 'E-Set DMS',
+        name: 'D-set',
+        short_name: 'D-set',
         description: 'Secure Gate Pass and Workforce operations for E-Set sites.',
         theme_color: '#15191e',
         background_color: '#eef2f5',

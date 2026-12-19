@@ -35,7 +35,7 @@ const PENDING_NOTICE = {
     "Final approval is complete and the official IPO has been generated. Procurement now purchases against it.",
   IPO_CANCELLED: "The IPO generated from this Demand was cancelled. Its number and history are preserved.",
   COMPLETED:
-    "The Demand, procurement and receiving workflow is complete. This does not mean the material has been consumed — ESDMS does not track stock levels.",
+    "The Demand, procurement and receiving workflow is complete. This does not mean the material has been consumed — D-set does not track stock levels.",
 };
 
 function DemandPricingSection({ demandId, reloadDemand }) {

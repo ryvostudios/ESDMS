@@ -296,7 +296,7 @@ export async function adjustBalance(actor, employeeId, body) {
   });
 }
 
-export const openingTemplate = () => template("The leave category name exactly as it appears in ESDMS (limited-balance categories only).");
+export const openingTemplate = () => template("The leave category name exactly as it appears in D-set (limited-balance categories only).");
 
 export async function importOpening(actor, buffer, { apply }) {
   if (!actor.permissions.has("leave.opening_balance.manage")) throw new ForbiddenError();

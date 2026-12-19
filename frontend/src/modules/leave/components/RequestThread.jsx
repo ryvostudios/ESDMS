@@ -77,7 +77,7 @@ export function RequestThread({ request, staff = false, onChanged }) {
             ) : (
               <div className={[styles.bubble, m.internal ? styles.bubbleInternal : "", m.mine ? styles.bubbleMine : ""].join(" ")}>
                 <div className={styles.bubbleHead}>
-                  <strong>{m.authorName ?? "ESDMS"}</strong>
+                  <strong>{m.authorName ?? "D-set"}</strong>
                   <span>{formatDateTime(m.createdAt)}</span>
                   {m.kind === "CLARIFICATION" && <span>Question</span>}
                   {m.kind === "RESPONSE" && <span>Answer</span>}

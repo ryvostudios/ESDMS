@@ -17,7 +17,7 @@ function fakeWindow({ standalone = false } = {}) {
 describe("InstallButton", () => {
   beforeEach(() => resetPwaStateForTests());
 
-  test("renders nothing when ESDMS already runs installed", () => {
+  test("renders nothing when D-set already runs installed", () => {
     initPwaState(fakeWindow({ standalone: true }));
     const { container } = render(<InstallButton />);
     expect(container.innerHTML).toBe("");
@@ -32,7 +32,7 @@ describe("InstallButton", () => {
     event.userChoice = Promise.resolve({ outcome: "accepted" });
     act(() => win.dispatchEvent(event));
 
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Install ESDMS" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Install D-set" })));
     expect(event.prompt).toHaveBeenCalledOnce();
     expect(screen.queryByRole("dialog")).toBeNull();
     // Accepted is not installed: the label says so until appinstalled arrives.
@@ -44,8 +44,8 @@ describe("InstallButton", () => {
   test("without a native prompt it opens accessible, platform-specific instructions", async () => {
     initPwaState(fakeWindow());
     render(<InstallButton variant="nav" />);
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Install ESDMS" })));
-    const dialog = screen.getByRole("dialog", { name: "Install ESDMS" });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Install D-set" })));
+    const dialog = screen.getByRole("dialog", { name: "Install D-set" });
     expect(dialog).toBeTruthy();
     expect(dialog.querySelectorAll("li").length).toBeGreaterThan(1);
     fireEvent.click(screen.getByRole("button", { name: "Close" }));

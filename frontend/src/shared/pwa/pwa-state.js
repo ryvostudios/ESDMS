@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 // One shared, honest view of PWA install/update/connection state for every
-// "Install ESDMS" entry point. Nothing here is persisted and nothing is
+// "Install D-set" entry point. Nothing here is persisted and nothing is
 // claimed that the browser hasn't actually reported:
 //   - `installed` is true only in standalone display mode or after the
 //     browser's own `appinstalled` event;

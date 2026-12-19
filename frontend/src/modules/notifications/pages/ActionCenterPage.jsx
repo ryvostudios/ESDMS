@@ -43,7 +43,7 @@ export function ActionCenterPage() {
       <div className={styles.header}>
         <div>
           <h1 className={styles.title}>Action Center</h1>
-          <p className={styles.subtitle}>Work waiting for you across ESDMS. Items leave this list when the work is done in its module.</p>
+          <p className={styles.subtitle}>Work waiting for you across D-set. Items leave this list when the work is done in its module.</p>
         </div>
       </div>
       {summary && (

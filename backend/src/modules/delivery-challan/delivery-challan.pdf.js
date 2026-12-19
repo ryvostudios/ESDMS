@@ -95,7 +95,7 @@ export async function generateDeliveryChallanPdf({ deliveryChallan, lines }, bra
     .fontSize(9)
     .fillColor("#475569")
     .text(
-      "To be completed by the receiving department at the time of delivery. Record any shortage, damage or discrepancy below and in ESDMS.",
+      "To be completed by the receiving department at the time of delivery. Record any shortage, damage or discrepancy below and in D-set.",
       doc.page.margins.left,
       doc.y,
       { width: doc.page.width - doc.page.margins.left - doc.page.margins.right },
@@ -112,7 +112,7 @@ export async function generateDeliveryChallanPdf({ deliveryChallan, lines }, bra
 
   footer(
     doc,
-    `${brand.footer} Receipt must also be recorded in ESDMS by the receiving department. This document is not a stock or inventory statement.`,
+    `${brand.footer} Receipt must also be recorded in D-set by the receiving department. This document is not a stock or inventory statement.`,
     brand,
   );
 

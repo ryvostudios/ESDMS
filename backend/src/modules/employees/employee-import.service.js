@@ -46,14 +46,14 @@ async function parseWorkbook(buffer) {
   if (!sheet) throw new ValidationError("The workbook has no Employees worksheet.");
   if (sheet.actualRowCount - 1 > MAX_ROWS) throw new ValidationError(`Imports are limited to ${MAX_ROWS} employee rows.`);
   if (sheet.actualColumnCount !== HEADERS.length) {
-    throw new ValidationError("The workbook columns do not match the ESDMS Employee import template.", {
+    throw new ValidationError("The workbook columns do not match the D-set Employee import template.", {
       expectedHeaders: HEADERS,
     });
   }
 
   const actualHeaders = HEADERS.map((_header, index) => String(sheet.getRow(1).getCell(index + 1).text || "").trim());
   if (actualHeaders.some((header, index) => header !== HEADERS[index])) {
-    throw new ValidationError("The workbook headers do not match the ESDMS Employee import template.", {
+    throw new ValidationError("The workbook headers do not match the D-set Employee import template.", {
       expectedHeaders: HEADERS,
     });
   }
@@ -182,7 +182,7 @@ async function validateRows(actor, parsedRows) {
       || (row.cnic && record.cnic === row.cnic)
       || (row.mobile && record.mobile === row.mobile)
       || (row.personalEmail && record.personal_email?.toLowerCase() === row.personalEmail));
-    if (possible && !codeMatch) warnings.push({ rowNumber: row.rowNumber, message: "Possible duplicate employee found in ESDMS." });
+    if (possible && !codeMatch) warnings.push({ rowNumber: row.rowNumber, message: "Possible duplicate employee found in D-set." });
   }
   const combinedErrors = new Map();
   for (const item of errors) {

@@ -63,7 +63,7 @@ export function present(row, viewer = null) {
 }
 
 // Lock-screen push text: the generic title only.
-export const pushText = (row) => ({ title: "E-Set DMS", body: definitionOf(row.event_type)?.title ?? "You have a new notification", url: present(row).link ?? "/notifications" });
+export const pushText = (row) => ({ title: "D-set", body: definitionOf(row.event_type)?.title ?? "You have a new notification", url: present(row).link ?? "/notifications" });
 
 export function catalog() {
   return [...EVENTS.values()].map((e) => ({ type: e.type, module: e.module, category: typeof e.category === "function" ? "LEAVE/ROTATION" : e.category,

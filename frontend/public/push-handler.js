@@ -13,7 +13,7 @@ function readPushPayload(message) {
 self.addEventListener("push", (event) => {
   const data = readPushPayload(event.data);
   const url = typeof data.url === "string" && data.url.startsWith("/") && !data.url.startsWith("//") ? data.url : "/notifications";
-  event.waitUntil(self.registration.showNotification(data.title || "E-Set DMS", {
+  event.waitUntil(self.registration.showNotification(data.title || "D-set", {
     body: data.body || "You have a new notification", icon: "/icon-192.png", badge: "/icon-192.png", data: { url },
   }));
 });

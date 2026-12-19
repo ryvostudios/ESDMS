@@ -47,7 +47,7 @@ async function enroll(cookie, who) {
   const stepped = cookie.includes("esdms_step_up=") ? cookie : await withStepUp(server.baseUrl, cookie);
   const started = await call(stepped, "POST", "/security/mfa/enroll");
   assert.equal(started.status, 200, JSON.stringify(started.body));
-  assert.match(started.body.data.otpauthUri, /^otpauth:\/\/totp\/ESDMS/);
+  assert.match(started.body.data.otpauthUri, /^otpauth:\/\/totp\/D-set%3A[^?]+\?secret=[A-Z2-7]+&issuer=D-set&/);
   assert.match(started.body.data.qrDataUrl, /^data:image\/png;base64,/);
   secrets[who] = base32Decode(started.body.data.secret);
   // Kept so the replay test resends this exact code; recomputing it later

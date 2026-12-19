@@ -4,7 +4,7 @@ export const INSTALL_INSTRUCTIONS = {
   ios: {
     title: "Install on iPhone",
     steps: [
-      "Open ESDMS in Safari (Chrome and Edge also work on iOS 16.4 or later).",
+      "Open D-set in Safari (Chrome and Edge also work on iOS 16.4 or later).",
       "Tap the Share button (the square with an upward arrow).",
       "Scroll down and choose “Add to Home Screen”.",
       "If you see “Open as Web App”, leave it on, then tap “Add”.",
@@ -13,7 +13,7 @@ export const INSTALL_INSTRUCTIONS = {
   ipados: {
     title: "Install on iPad",
     steps: [
-      "Open ESDMS in Safari (Chrome and Edge also work on iPadOS 16.4 or later).",
+      "Open D-set in Safari (Chrome and Edge also work on iPadOS 16.4 or later).",
       "Tap the Share button next to the address bar.",
       "Choose “Add to Home Screen”.",
       "If you see “Open as Web App”, leave it on, then tap “Add”.",
@@ -48,21 +48,21 @@ export const INSTALL_INSTRUCTIONS = {
     steps: [
       "Requires Safari 17 or later (macOS Sonoma or newer).",
       "Choose File → “Add to Dock” (or Share → “Add to Dock”).",
-      "Click “Add”. ESDMS then opens from the Dock or Launchpad.",
+      "Click “Add”. D-set then opens from the Dock or Launchpad.",
     ],
   },
   firefox: {
-    title: "Firefox can't install ESDMS",
+    title: "Firefox can't install D-set",
     steps: [
       "Firefox on desktop doesn't support installing web apps.",
-      "Open ESDMS in Chrome, Edge or Safari, then choose Install ESDMS there.",
+      "Open D-set in Chrome, Edge or Safari, then choose Install D-set there.",
     ],
   },
   other: {
-    title: "Install ESDMS",
+    title: "Install D-set",
     steps: [
       "Look for “Install app” or “Add to Home Screen” in your browser's menu.",
-      "If your browser has neither option, open ESDMS in Chrome, Edge or Safari.",
+      "If your browser has neither option, open D-set in Chrome, Edge or Safari.",
     ],
   },
 };
