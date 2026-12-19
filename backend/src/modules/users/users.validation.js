@@ -20,11 +20,26 @@ export const changeRoleSchema = z.object({
   role: assignableRole,
 });
 
+// V2.1 Phase B: optional delegation window (ISO 8601 with offset).
+const delegationWindow = {
+  startsAt: z.string().datetime({ offset: true }).nullable().optional(),
+  expiresAt: z.string().datetime({ offset: true }).nullable().optional(),
+};
+
 export const permissionOverrideSchema = z.object({
   effect: z.enum(["GRANT", "DENY"]),
   reason: z.string().trim().max(500).optional(),
+  ...delegationWindow,
+});
+
+export const bundleAssignmentSchema = z.object(delegationWindow);
+
+export const accountActionReasonSchema = z.object({ reason: z.string().trim().min(5).max(500) });
+export const changeEmailSchema = z.object({
+  email: z.string().trim().toLowerCase().email().max(255),
+  reason: z.string().trim().min(5).max(500),
 });
 
 export const revokeSessionsSchema = z.object({ reason: z.string().trim().min(5).max(500) });
 
-export const capabilityBundleCodeSchema = z.enum(["PROCUREMENT_STAFF", "FORMAL_APPROVER"]);
+export const capabilityBundleCodeSchema = z.enum(["PROCUREMENT_STAFF", "FORMAL_APPROVER", "ADMIN_ACCESS", "ADMIN_CONFIGURATION"]);

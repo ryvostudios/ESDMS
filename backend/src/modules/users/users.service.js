@@ -238,6 +238,60 @@ export async function revokeUserSessions(actor, targetUserId, reason) {
   });
 }
 
+// V2.1 Phase B account administration. Same protections as every
+// governance write (protected identities, self-target, UM authority,
+// row lock, site scope) plus: the actor must be able to delegate every
+// non-ordinary permission the target holds, because controlling an account's
+// credentials is controlling its authority.
+async function governAccount(actor, targetUserId, action, mutate) {
+  const target = await getUser(actor, targetUserId);
+  await guardGovernanceTarget(actor, target, { action, umPermission: { code: UM_MANAGE_PERMISSION, nextRole: target.role } });
+  return withGovernanceMutation(actor, targetUserId, action, async (client) => {
+    const locked = await lockUserById(client, targetUserId);
+    await assertLockedGovernanceTarget(client, actor, locked);
+    const profile = await getUserProfileById(targetUserId, client);
+    assertDelegablePermissions(actor, profile.permissions.filter((code) => !ORDINARY_ROLE_PERMISSIONS.has(code)));
+    return mutate(client, locked);
+  });
+}
+
+export const changeUserEmail = (actor, targetUserId, { email, reason }) =>
+  governAccount(actor, targetUserId, "USER_EMAIL_CHANGED", async (client) => {
+    const previous = (await client.query("SELECT email FROM users WHERE id = $1", [targetUserId])).rows[0].email;
+    if (previous.toLowerCase() === email) throw new ValidationError("This is already the user's email address.");
+    const taken = await client.query("SELECT 1 FROM users WHERE LOWER(email) = $1 AND id <> $2", [email, targetUserId]);
+    if (taken.rowCount) throw new ConflictError("This email address is already in use.");
+    await client.query("UPDATE users SET email = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $1", [targetUserId, email]);
+    await recordGovernanceAudit(client, { actorUserId: actor.id, targetUserId, action: "USER_EMAIL_CHANGED", metadata: { previous, next: email, reason } });
+    return { id: targetUserId, email };
+  }).catch((error) => {
+    if (error?.code === "23505") throw new ConflictError("This email address is already in use.");
+    throw error;
+  });
+
+export const requirePasswordChange = (actor, targetUserId, { reason }) =>
+  governAccount(actor, targetUserId, "PASSWORD_CHANGE_REQUIRED", async (client) => {
+    await client.query(
+      "UPDATE users SET must_change_password = true, session_version = session_version + 1, updated_at = CURRENT_TIMESTAMP WHERE id = $1",
+      [targetUserId],
+    );
+    await recordGovernanceAudit(client, { actorUserId: actor.id, targetUserId, action: "PASSWORD_CHANGE_REQUIRED", metadata: { reason } });
+    return { id: targetUserId, mustChangePassword: true };
+  });
+
+// The temporary password is returned once and never stored or audited.
+export const resetUserPassword = (actor, targetUserId, { reason }) =>
+  governAccount(actor, targetUserId, "USER_PASSWORD_RESET", async (client) => {
+    const temporaryPassword = crypto.randomBytes(16).toString("base64url");
+    await client.query(
+      `UPDATE users SET password_hash = $2, must_change_password = true, session_version = session_version + 1,
+              updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
+      [targetUserId, await argon2.hash(temporaryPassword)],
+    );
+    await recordGovernanceAudit(client, { actorUserId: actor.id, targetUserId, action: "USER_PASSWORD_RESET", metadata: { reason } });
+    return { id: targetUserId, temporaryPassword };
+  });
+
 export const activateUser = (actor, targetUserId) => setUserActive(actor, targetUserId, true);
 export const deactivateUser = (actor, targetUserId) => setUserActive(actor, targetUserId, false);
 
@@ -353,6 +407,8 @@ export async function getPermissionOverview(actor, targetUserId) {
       reason: row.reason,
       grantedBy: { id: row.granted_by_user_id, fullName: row.granted_by_full_name },
       createdAt: row.created_at,
+      startsAt: row.starts_at,
+      expiresAt: row.expires_at,
     })),
     availableBundles: availableBundles.map((row) => ({
       code: row.code,
@@ -365,6 +421,8 @@ export async function getPermissionOverview(actor, targetUserId) {
       code: row.code,
       displayName: row.display_name,
       assignedAt: row.assigned_at,
+      startsAt: row.starts_at,
+      expiresAt: row.expires_at,
       assignedBy: { id: row.assigned_by_user_id, fullName: row.assigned_by_full_name },
     })),
   };
@@ -381,7 +439,20 @@ async function assertOverridable(actor, targetUserId) {
   return target;
 }
 
-export async function setPermissionOverride(actor, targetUserId, permissionCode, effect, reason) {
+// V2.1 Phase B: temporary delegation. Only a GRANT can be time-limited; the
+// window is enforced at request time by the effective-permission query.
+function delegationWindow({ startsAt, expiresAt } = {}, effect = "GRANT") {
+  const start = startsAt ? new Date(startsAt) : null;
+  const end = expiresAt ? new Date(expiresAt) : null;
+  if ((start || end) && effect !== "GRANT") throw new ValidationError("Only a grant can be time-limited.");
+  if (end && end <= new Date()) throw new ValidationError("The expiry must be in the future.");
+  if (start && end && end <= start) throw new ValidationError("The expiry must be after the start.");
+  return { startsAt: start, expiresAt: end };
+}
+const windowMetadata = ({ startsAt, expiresAt }) => ({ startsAt: startsAt?.toISOString() ?? null, expiresAt: expiresAt?.toISOString() ?? null });
+
+export async function setPermissionOverride(actor, targetUserId, permissionCode, effect, reason, window = {}) {
+  const span = delegationWindow(window, effect);
   const target = await assertOverridable(actor, targetUserId);
 
   const permission = await findPermissionByCode(permissionCode);
@@ -399,13 +470,14 @@ export async function setPermissionOverride(actor, targetUserId, permissionCode,
       effect,
       grantedByUserId: actor.id,
       reason,
+      ...span,
     });
 
     await recordGovernanceAudit(client, {
       actorUserId: actor.id,
       targetUserId: target.id,
       action: effect === "GRANT" ? "PERMISSION_GRANTED" : "PERMISSION_DENIED",
-      metadata: { permissionCode, reason: reason || null },
+      metadata: { permissionCode, reason: reason || null, ...windowMetadata(span) },
     });
 
     return { userId: target.id, permissionCode, effect };
@@ -440,7 +512,8 @@ export async function removePermissionOverride(actor, targetUserId, permissionCo
   });
 }
 
-export async function assignCapabilityBundle(actor, targetUserId, bundleCode) {
+export async function assignCapabilityBundle(actor, targetUserId, bundleCode, window = {}) {
+  const span = delegationWindow(window);
   const target = await assertOverridable(actor, targetUserId);
   const bundle = await findCapabilityBundleByCode(bundleCode);
   if (!bundle || !bundle.is_active) throw new ValidationError("Unknown or inactive capability bundle.");
@@ -452,6 +525,7 @@ export async function assignCapabilityBundle(actor, targetUserId, bundleCode) {
       userId: target.id,
       bundleId: bundle.id,
       assignedByUserId: actor.id,
+      ...span,
     });
     if (!assigned) throw new ConflictError("This capability bundle is already assigned.");
 
@@ -459,7 +533,7 @@ export async function assignCapabilityBundle(actor, targetUserId, bundleCode) {
       actorUserId: actor.id,
       targetUserId: target.id,
       action: "CAPABILITY_BUNDLE_ASSIGNED",
-      metadata: { bundleCode: bundle.code },
+      metadata: { bundleCode: bundle.code, ...windowMetadata(span) },
     });
     return { userId: target.id, bundleCode: bundle.code };
   });

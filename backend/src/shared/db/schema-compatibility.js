@@ -16,8 +16,8 @@ import { USER_PROFILE_QUERY } from "../users/user-profile.query.js";
 // relation in the range table at executor start, before a single row is read.
 const SERVING_PROBE_USER_ID = "00000000-0000-0000-0000-000000000000";
 
-export const EXPECTED_MIGRATION = "1787458000000_administration-phase-a";
-export const EXPECTED_MIGRATION_COUNT = 69;
+export const EXPECTED_MIGRATION = "1787459000000_administration-phase-b";
+export const EXPECTED_MIGRATION_COUNT = 70;
 
 // Readiness answers ONE question: can this instance actually serve traffic
 // right now, as the role it is actually connected as.
@@ -166,6 +166,9 @@ const SCHEMA_STATE_SQL = `
       AND (SELECT count(*)=4 FROM information_schema.columns WHERE table_schema='public'
            AND ((table_name='employee_documents' AND column_name IN ('withdrawn_at','withdrawn_by_user_id','withdrawal_reason'))
              OR (table_name='employees' AND column_name='revision')))) AS administration_phase_a_present,
+    ((SELECT count(*)=4 FROM information_schema.columns WHERE table_schema='public' AND column_name IN ('starts_at','expires_at')
+        AND table_name IN ('user_permission_overrides','user_permission_bundle_assignments'))
+      AND (SELECT count(*)=2 FROM permission_bundles WHERE code IN ('ADMIN_ACCESS','ADMIN_CONFIGURATION'))) AS administration_phase_b_present,
     to_regclass('public.help_article_versions') IS NOT NULL AS cms_help_present,
     to_regclass('public.module_states') IS NOT NULL AS module_states_present,
     to_regclass('public.it_authority_requests') IS NOT NULL AS it_authority_requests_present,
@@ -253,6 +256,7 @@ const REQUIRED_SCHEMA_OBJECTS = [
   ["rotation_settings_present", "Rotation approaching-eligibility settings"],
   ["create_idempotency_present", "Create idempotency keys"],
   ["administration_phase_a_present", "Administration Phase A (Employee ID, recycle bin, last-CEO invariant)"],
+  ["administration_phase_b_present", "Administration Phase B (time-limited delegation, administrative bundles)"],
   ["cms_help_present", "CMS help article versions"],
   ["module_states_present", "table module_states"],
   ["it_authority_requests_present", "table it_authority_requests"],

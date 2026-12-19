@@ -1,7 +1,7 @@
 import { asyncHandler } from "../../shared/http/async-handler.js";
 import { ValidationError } from "../../shared/errors/app-error.js";
 import * as service from "./users.service.js";
-import { createUserSchema, changeRoleSchema, permissionOverrideSchema, capabilityBundleCodeSchema, revokeSessionsSchema } from "./users.validation.js";
+import { createUserSchema, changeRoleSchema, permissionOverrideSchema, capabilityBundleCodeSchema, revokeSessionsSchema, bundleAssignmentSchema, accountActionReasonSchema, changeEmailSchema } from "./users.validation.js";
 
 function parseBody(schema, body) {
   const parsed = schema.safeParse(body);
@@ -59,6 +59,17 @@ export const activate = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, data: result });
 });
 
+export const changeEmail = asyncHandler(async (req, res) => {
+  res.status(200).json({ success: true, data: await service.changeUserEmail(req.user, req.params.id, parseBody(changeEmailSchema, req.body)) });
+});
+export const requirePasswordChange = asyncHandler(async (req, res) => {
+  res.status(200).json({ success: true, data: await service.requirePasswordChange(req.user, req.params.id, parseBody(accountActionReasonSchema, req.body)) });
+});
+export const resetPassword = asyncHandler(async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.status(200).json({ success: true, data: await service.resetUserPassword(req.user, req.params.id, parseBody(accountActionReasonSchema, req.body)) });
+});
+
 export const revokeSessions = asyncHandler(async (req, res) => {
   const { reason } = parseBody(revokeSessionsSchema, req.body);
   const result = await service.revokeUserSessions(req.user, req.params.id, reason);
@@ -83,6 +94,7 @@ export const setPermission = asyncHandler(async (req, res) => {
     req.params.code,
     input.effect,
     input.reason,
+    { startsAt: input.startsAt, expiresAt: input.expiresAt },
   );
   res.status(200).json({ success: true, data: result });
 });
@@ -94,7 +106,8 @@ export const removePermission = asyncHandler(async (req, res) => {
 
 export const assignBundle = asyncHandler(async (req, res) => {
   const bundleCode = parseBody(capabilityBundleCodeSchema, req.params.code);
-  const result = await service.assignCapabilityBundle(req.user, req.params.id, bundleCode);
+  const window = parseBody(bundleAssignmentSchema, req.body ?? {});
+  const result = await service.assignCapabilityBundle(req.user, req.params.id, bundleCode, window);
   res.status(200).json({ success: true, data: result });
 });
 

@@ -100,7 +100,7 @@ export async function findPermissionByCode(code) {
 
 export async function listOverridesForUser(userId) {
   const result = await pool.query(
-    `SELECT o.id, p.code AS permission_code, o.effect, o.reason, o.created_at,
+    `SELECT o.id, p.code AS permission_code, o.effect, o.reason, o.created_at, o.starts_at, o.expires_at,
             g.id AS granted_by_user_id, g.full_name AS granted_by_full_name
      FROM user_permission_overrides o
      JOIN permissions p ON p.id = o.permission_id
@@ -113,14 +113,15 @@ export async function listOverridesForUser(userId) {
   return result.rows;
 }
 
-export async function upsertOverride(client, { userId, permissionId, effect, grantedByUserId, reason }) {
+export async function upsertOverride(client, { userId, permissionId, effect, grantedByUserId, reason, startsAt = null, expiresAt = null }) {
   await client.query(
-    `INSERT INTO user_permission_overrides (user_id, permission_id, effect, granted_by_user_id, reason)
-     VALUES ($1, $2, $3, $4, $5)
+    `INSERT INTO user_permission_overrides (user_id, permission_id, effect, granted_by_user_id, reason, starts_at, expires_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
      ON CONFLICT (user_id, permission_id)
      DO UPDATE SET effect = EXCLUDED.effect, granted_by_user_id = EXCLUDED.granted_by_user_id,
-                   reason = EXCLUDED.reason, created_at = CURRENT_TIMESTAMP`,
-    [userId, permissionId, effect, grantedByUserId, reason || null],
+                   reason = EXCLUDED.reason, created_at = CURRENT_TIMESTAMP,
+                   starts_at = EXCLUDED.starts_at, expires_at = EXCLUDED.expires_at`,
+    [userId, permissionId, effect, grantedByUserId, reason || null, startsAt, expiresAt],
   );
 }
 
@@ -149,7 +150,7 @@ export async function listCapabilityBundles(executor = pool) {
 
 export async function listBundleAssignmentsForUser(userId, executor = pool) {
   const result = await executor.query(
-    `SELECT b.code, b.display_name, a.assigned_at,
+    `SELECT b.code, b.display_name, a.assigned_at, a.starts_at, a.expires_at,
             a.assigned_by_user_id, u.full_name AS assigned_by_full_name
      FROM user_permission_bundle_assignments a
      JOIN permission_bundles b ON b.id = a.bundle_id
@@ -169,13 +170,13 @@ export async function findCapabilityBundleByCode(code, executor = pool) {
   return result.rows[0] || null;
 }
 
-export async function insertBundleAssignment(client, { userId, bundleId, assignedByUserId }) {
+export async function insertBundleAssignment(client, { userId, bundleId, assignedByUserId, startsAt = null, expiresAt = null }) {
   const result = await client.query(
-    `INSERT INTO user_permission_bundle_assignments (user_id, bundle_id, assigned_by_user_id)
-     VALUES ($1, $2, $3)
+    `INSERT INTO user_permission_bundle_assignments (user_id, bundle_id, assigned_by_user_id, starts_at, expires_at)
+     VALUES ($1, $2, $3, $4, $5)
      ON CONFLICT (user_id, bundle_id) DO NOTHING
      RETURNING user_id`,
-    [userId, bundleId, assignedByUserId],
+    [userId, bundleId, assignedByUserId, startsAt, expiresAt],
   );
   return result.rowCount > 0;
 }

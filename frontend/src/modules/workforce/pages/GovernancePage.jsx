@@ -10,6 +10,9 @@ import { StatusBadge } from "../../../shared/components/StatusBadge.jsx";
 import { KpiCard } from "../../../shared/components/KpiCard.jsx";
 import { UsersIcon } from "../../../shared/icons.jsx";
 import { formatEnumLabel } from "../../../shared/utilities/format.js";
+import { formatDateTime } from "../../../shared/utilities/datetime.js";
+import { Dialog } from "../../../shared/components/Dialog.jsx";
+import dialogStyles from "../../../shared/components/Dialog.module.css";
 import styles from "./GovernancePage.module.css";
 import * as api from "../api.js";
 
@@ -21,6 +24,9 @@ export function GovernancePage() {
   const [permissionCode, setPermissionCode] = useState("");
   const [effect, setEffect] = useState("DENY");
   const [reason, setReason] = useState("");
+  // V2.1 Phase B: optional expiry for a grant or bundle (datetime-local, browser time).
+  const [expiresAt, setExpiresAt] = useState("");
+  const [accountAction, setAccountAction] = useState(null);
   const [error, setError] = useState(null);
   const [regenOpen, setRegenOpen] = useState(false);
   const [tempPassword, setTempPassword] = useState(null);
@@ -58,7 +64,7 @@ export function GovernancePage() {
   async function saveOverride(event) {
     event.preventDefault();
     try {
-      await api.setUserPermission(selected.id, permissionCode, { effect, reason });
+      await api.setUserPermission(selected.id, permissionCode, { effect, reason, ...(effect === "GRANT" && expiresAt ? { expiresAt: new Date(expiresAt).toISOString() } : {}) });
       await selectUser(selected);
       setPermissionCode("");
     } catch (e) {
@@ -78,7 +84,7 @@ export function GovernancePage() {
   async function applyBundleAction() {
     const action = pendingBundleAction;
     if (!action) return;
-    if (action.type === "assign") await api.assignUserBundle(selected.id, action.bundle.code);
+    if (action.type === "assign") await api.assignUserBundle(selected.id, action.bundle.code, expiresAt ? { expiresAt: new Date(expiresAt).toISOString() } : {});
     else await api.removeUserBundle(selected.id, action.bundle.code);
     setPendingBundleAction(null);
     await selectUser(selected);
@@ -106,6 +112,8 @@ export function GovernancePage() {
     (selected.role !== "UPPER_MANAGEMENT" || hasPermission("users.manage_um"));
   const canToggleSelected = canTargetSelected && hasPermission(selected.isActive ? "users.deactivate" : "users.activate");
   const canRevokeSelected = canTargetSelected && hasPermission("users.sessions.revoke");
+  const accountPermissions = ["users.email.change", "users.require_password_change", "users.password.reset"];
+  const canAccountSelected = (code) => canTargetSelected && hasPermission(code);
   // users.update is independently delegable from permission_overrides.view.
   // Keep role changes usable when the permission overview is unavailable;
   // the API enforces the delegation ceiling for every submitted role.
@@ -248,9 +256,15 @@ export function GovernancePage() {
                   <p className={styles.emptySelection}>
                     Bundles are application authority, separate from Department and Position. Explicit DENY overrides still win. Delegated managers can assign only permissions they hold; CEO controls governance and company-wide delegation.
                   </p>
+                  {canTargetSelected && hasPermission("permission_overrides.manage") && (
+                    <FormField label="Access expires (optional)" htmlFor="delegationExpiresAt" hint="Applies to the next bundle you assign or grant you save. Leave empty for no expiry.">
+                      <Input id="delegationExpiresAt" type="datetime-local" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} />
+                    </FormField>
+                  )}
                   <ul className={styles.overrideList}>
                     {overview.availableBundles.map((bundle) => {
-                      const assigned = overview.assignedBundles.some((entry) => entry.code === bundle.code);
+                      const assignment = overview.assignedBundles.find((entry) => entry.code === bundle.code);
+                      const assigned = Boolean(assignment);
                       return (
                         <li key={bundle.code} className={styles.overrideRow}>
                           <span>
@@ -258,7 +272,7 @@ export function GovernancePage() {
                             <span className={styles.emptySelection}>{bundle.description}</span>
                             <span className={styles.emptySelection}>{bundle.permissionCodes.join(" · ")}</span>
                           </span>
-                          <StatusBadge tone={assigned ? "success" : "neutral"} label={assigned ? "Assigned" : "Not assigned"} />
+                          <StatusBadge tone={assigned ? "success" : "neutral"} label={assigned ? (assignment.expiresAt ? `Until ${formatDateTime(assignment.expiresAt)}` : "Assigned") : "Not assigned"} />
                           {canTargetSelected && hasPermission("permission_overrides.manage") && bundle.canDelegate !== false && (
                             <Button
                               variant={assigned ? "secondary" : "primary"}
@@ -291,7 +305,7 @@ export function GovernancePage() {
                     {overview.overrides.map((item) => (
                       <li key={item.permissionCode} className={styles.overrideRow}>
                         <span className={styles.overrideCode}>{item.permissionCode}</span>
-                        <StatusBadge tone={item.effect === "GRANT" ? "success" : "danger"} label={item.effect} />
+                        <StatusBadge tone={item.effect === "GRANT" ? "success" : "danger"} label={item.expiresAt ? `${item.effect} until ${formatDateTime(item.expiresAt)}` : item.effect} />
                         {canTargetSelected && hasPermission("permission_overrides.manage") && item.canEdit !== false && (
                           <Button variant="secondary" onClick={() => remove(item.permissionCode)}>
                             Remove
@@ -333,7 +347,7 @@ export function GovernancePage() {
                 onConfirm={applyBundleAction}
               />
 
-              {(canToggleSelected || canRevokeSelected || (canTargetSelected && hasPermission("users.regenerate_temp_password"))) && (
+              {(canToggleSelected || canRevokeSelected || accountPermissions.some(canAccountSelected) || (canTargetSelected && hasPermission("users.regenerate_temp_password"))) && (
                 <div className={styles.actionGroup}>
                   <h3 className={styles.actionGroupTitle}>Credential &amp; security-sensitive</h3>
 
@@ -361,6 +375,15 @@ export function GovernancePage() {
                           Activate
                         </Button>
                       ))}
+                    {canAccountSelected("users.email.change") && (
+                      <Button variant="secondary" onClick={() => setAccountAction("email")}>Change email</Button>
+                    )}
+                    {canAccountSelected("users.require_password_change") && (
+                      <Button variant="secondary" onClick={() => setAccountAction("require")}>Require password change</Button>
+                    )}
+                    {canAccountSelected("users.password.reset") && (
+                      <Button variant="danger" onClick={() => setAccountAction("reset")}>Reset password</Button>
+                    )}
                     {canRevokeSelected && (
                       <Button variant="danger" onClick={() => setRevokeOpen(true)}>
                         Sign out everywhere
@@ -383,6 +406,38 @@ export function GovernancePage() {
                     onConfirm={regenerateTempPassword}
                   />
                   {revokeNotice?.userId === selected.id && <p role="status">{revokeNotice.text}</p>}
+                  <ChangeEmailDialog
+                    open={accountAction === "email"}
+                    user={selected}
+                    onClose={() => setAccountAction(null)}
+                    onChanged={async (email) => { setAccountAction(null); setSelected((current) => ({ ...current, email })); await load(); }}
+                  />
+                  <ReasonActionDialog
+                    open={accountAction === "require"}
+                    onClose={() => setAccountAction(null)}
+                    title="Require password change"
+                    message={`${selected.fullName} will be signed out everywhere and must choose a new password at their next sign-in.`}
+                    confirmLabel="Require password change"
+                    minLength={5}
+                    onConfirm={async (reasonText) => {
+                      await api.requireUserPasswordChange(selected.id, reasonText);
+                      setAccountAction(null);
+                      setRevokeNotice({ userId: selected.id, text: `${selected.fullName} must choose a new password at next sign-in.` });
+                    }}
+                  />
+                  <ReasonActionDialog
+                    open={accountAction === "reset"}
+                    onClose={() => setAccountAction(null)}
+                    title="Reset password"
+                    message={`Issue a one-time temporary password for ${selected.fullName}. Their current password and every sign-in stop working, and they must choose a new password after signing in. Give the temporary password to them privately.`}
+                    confirmLabel="Reset password"
+                    minLength={5}
+                    onConfirm={async (reasonText) => {
+                      const result = await api.resetUserPassword(selected.id, reasonText);
+                      setAccountAction(null);
+                      setTempPassword(result.data.temporaryPassword);
+                    }}
+                  />
                   <ReasonActionDialog
                     open={revokeOpen}
                     onClose={() => setRevokeOpen(false)}
@@ -412,5 +467,49 @@ export function GovernancePage() {
         </section>
       </div>
     </div>
+  );
+}
+
+// V2.1 Phase B: change a user's sign-in email (reason required; step-up is
+// prompted by the API client). Errors stay inside the dialog.
+function ChangeEmailDialog({ open, user, onClose, onChanged }) {
+  const [email, setEmail] = useState("");
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+  function close() { setEmail(""); setReason(""); setError(null); onClose(); }
+  async function submit(event) {
+    event.preventDefault();
+    if (submitting) return;
+    if (reason.trim().length < 5) { setError("Please give a reason of at least 5 characters."); return; }
+    setSubmitting(true);
+    setError(null);
+    try {
+      const result = await api.changeUserEmail(user.id, { email: email.trim(), reason: reason.trim() });
+      setEmail(""); setReason("");
+      await onChanged(result.data.email);
+    } catch (err) {
+      setError(err.message || "Unable to change the email address.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+  return (
+    <Dialog open={open} onClose={close} title="Change sign-in email" labelledBy="change-email-title">
+      <form onSubmit={submit}>
+        <p className={dialogStyles.message}>Current email: <strong>{user?.email}</strong>. {user?.fullName} will sign in with the new address from now on.</p>
+        <FormField label="New email" htmlFor="new-user-email" required>
+          <Input id="new-user-email" type="email" value={email} autoComplete="off" onChange={(e) => setEmail(e.target.value)} disabled={submitting} required />
+        </FormField>
+        <FormField label="Reason" htmlFor="change-email-reason" required>
+          <Input id="change-email-reason" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} disabled={submitting} />
+        </FormField>
+        {error && <p className={dialogStyles.errorMessage} role="alert">{error}</p>}
+        <div className={dialogStyles.actions}>
+          <Button variant="secondary" type="button" onClick={close} disabled={submitting}>Cancel</Button>
+          <Button type="submit" loading={submitting}>Change email</Button>
+        </div>
+      </form>
+    </Dialog>
   );
 }

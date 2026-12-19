@@ -470,6 +470,11 @@ test("governance-temp-password-regeneration migration down() safely removes a de
     await client.query(
       "DELETE FROM role_permissions WHERE permission_id = (SELECT id FROM permissions WHERE code = 'users.regenerate_temp_password')",
     );
+    // Migration 1787459000000 (forward-only) later puts this permission in the
+    // ADMIN_ACCESS bundle, so a rollback past it must clear that mapping too.
+    await client.query(
+      "DELETE FROM permission_bundle_permissions WHERE permission_id = (SELECT id FROM permissions WHERE code = 'users.regenerate_temp_password')",
+    );
     await client.query("DELETE FROM permissions WHERE code = 'users.regenerate_temp_password'");
 
     const overrideGone = await client.query(

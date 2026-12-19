@@ -1,3 +1,4 @@
+import { DELEGATION_WINDOW_OPEN } from "../../shared/users/user-profile.query.js";
 import { z } from "zod";
 import pool from "../../config/database.js";
 import { withTransaction } from "../../shared/db/with-transaction.js";
@@ -281,7 +282,8 @@ export async function previewEffective(actor, { permissions, userId }) {
   const user = await pool.query("SELECT id FROM users WHERE id = $1 AND ($2::uuid IS NULL OR site_id = $2)", [userId, scope]);
   if (!user.rowCount) throw new NotFoundError("User not found.");
   const overrides = await pool.query(
-    `SELECT p.code, o.effect FROM user_permission_overrides o JOIN permissions p ON p.id = o.permission_id WHERE o.user_id = $1`,
+    `SELECT p.code, o.effect FROM user_permission_overrides o JOIN permissions p ON p.id = o.permission_id
+      WHERE o.user_id = $1 AND ${DELEGATION_WINDOW_OPEN("o")}`,
     [userId],
   );
   const bundles = await pool.query(
@@ -289,7 +291,7 @@ export async function previewEffective(actor, { permissions, userId }) {
        JOIN permission_bundles b ON b.id = uba.bundle_id AND b.is_active
        JOIN permission_bundle_permissions bp ON bp.bundle_id = b.id
        JOIN permissions p ON p.id = bp.permission_id
-      WHERE uba.user_id = $1`,
+      WHERE uba.user_id = $1 AND ${DELEGATION_WINDOW_OPEN("uba")}`,
     [userId],
   );
   const grants = overrides.rows.filter((row) => row.effect === "GRANT").map((row) => row.code);
