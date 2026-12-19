@@ -57,6 +57,7 @@ requestRouter.post("/:requestId/respond", reply((req) => requests.respond(req.us
 // /api/v1/leave — review workspace, conversation, attachments, administration.
 const approvalRouter = Router();
 approvalRouter.use(authenticate, requirePasswordChanged);
+approvalRouter.post("/adjustments/bulk", requirePermission("leave.adjust"), reply((req) => config.bulkAdjust(req.user, req.body)));
 approvalRouter.param("requestId", validateUuidParam("requestId"));
 approvalRouter.param("attachmentId", validateUuidParam("attachmentId"));
 approvalRouter.get("/pending", requirePermission("leave.approve"), reply((req) => requests.pendingLegacy(req.user)));

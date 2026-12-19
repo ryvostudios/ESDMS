@@ -31,6 +31,9 @@ router.patch("/:id", requirePermission("employees.update"), controller.update);
 router.post("/:id/employee-id", requirePermission("employees.id_change"), requireStepUp(), controller.changeEmployeeId);
 router.get("/:id/assignments", requirePermission("employees.view"), controller.assignmentHistory);
 router.post("/:id/transfer", requirePermission("employees.transfer"), controller.transfer);
+router.param("assignmentId", validateUuidParam("assignmentId"));
+router.post("/:id/assignments/:assignmentId/correct", requirePermission("employees.transfer"), requireStepUp(), controller.correctAssignment);
+router.post("/:id/assignments/:assignmentId/reverse", requirePermission("employees.transfer"), requireStepUp(), controller.reverseTransfer);
 router.post("/:id/status", requirePermission("employees.status_change"), controller.changeStatus);
 router.post(
   "/:id/login/link-existing",

@@ -18,6 +18,7 @@ export const rotationApi = {
   enroll: (id, body) => apiClient.post(`/employees/${id}/rotation/enrollment`, body),
   confirmOpening: (id, body) => apiClient.post(`/employees/${id}/rotation/opening-balance`, body),
   adjust: (id, body) => apiClient.post(`/employees/${id}/rotation/adjust`, body),
+  bulkAdjust: (body) => apiClient.post("/rotation/adjustments/bulk", body),
   runAccrual: (id) => apiClient.post(`/employees/${id}/rotation/accrual/run`, {}),
   resolve: (lotId, note) => apiClient.post(`/rotation/lots/${lotId}/resolve`, { note }),
   openingTemplate: () => apiClient.getBlob("/rotation/opening-balances/template"),

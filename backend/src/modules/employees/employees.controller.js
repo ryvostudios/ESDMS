@@ -7,6 +7,8 @@ import {
   duplicateCheckSchema,
   createEmployeeSchema,
   updateEmployeeSchema,
+  correctAssignmentSchema,
+  reverseTransferSchema,
   changeEmployeeIdSchema,
   changeStatusSchema,
   createAssignmentSchema,
@@ -112,6 +114,13 @@ export const changeStatus = asyncHandler(async (req, res) => {
   const input = parseBody(changeStatusSchema, req.body);
   const updated = await service.changeEmployeeStatus(req.user, req.params.id, input);
   res.status(200).json({ success: true, data: updated });
+});
+
+export const correctAssignment = asyncHandler(async (req, res) => {
+  res.status(200).json({ success: true, data: await service.correctAssignment(req.user, req.params.id, req.params.assignmentId, parseBody(correctAssignmentSchema, req.body)) });
+});
+export const reverseTransfer = asyncHandler(async (req, res) => {
+  res.status(200).json({ success: true, data: await service.reverseTransfer(req.user, req.params.id, req.params.assignmentId, parseBody(reverseTransferSchema, req.body)) });
 });
 
 export const transfer = asyncHandler(async (req, res) => {

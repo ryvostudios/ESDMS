@@ -27,6 +27,7 @@ export const saveSchema = z.object({
   }).strict()).min(1).max(1000),
 }).strict();
 export const finalizeSchema = z.object({ siteId: z.string().uuid(), date: DATE, revision: z.number().int().min(1) }).strict();
+export const reopenSchema = z.object({ siteId: z.string().uuid(), date: DATE, revision: z.number().int().min(1), reason: z.string().trim().min(5).max(500) }).strict();
 
 async function leaveAvailable(siteId) {
   const state = effectiveStates(await restrictedStateRows(), siteId).leave;
@@ -223,6 +224,15 @@ export async function finalize(actor, body) {
       "UPDATE attendance_sessions SET status = 'FINALIZED', finalized_at = CURRENT_TIMESTAMP, finalized_by_user_id = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $1",
       [session.id, actor.id],
     );
+    // V2.1: after a reopen, a record's current revision may already have an
+    // event (FINALIZED or REOPENED). Bump it so re-finalizing is announced to
+    // consumers (rotation accrual) instead of being swallowed by ON CONFLICT.
+    const { rows: bumped } = await client.query(
+      `UPDATE attendance_records r SET revision = r.revision + 1
+        WHERE r.session_id = $1 AND EXISTS (SELECT 1 FROM attendance_events e WHERE e.record_id = r.id AND e.record_revision = r.revision)
+        RETURNING r.id, r.revision`, [session.id]);
+    const revisionOf = new Map(bumped.map((row) => [row.id, row.revision]));
+    for (const record of records) record.revision = revisionOf.get(record.id) ?? record.revision;
     for (const record of records) {
       await client.query(
         `INSERT INTO attendance_events (record_id, employee_id, attendance_date, record_revision, event_type, category, credit)
@@ -242,5 +252,36 @@ export async function finalize(actor, body) {
       });
     }
     return { sessionId: session.id, status: "FINALIZED", records: records.length };
+  });
+}
+
+// V2.1 Phase D: reopen a finalized day for correction (attendance.reopen).
+// The day returns to draft, every record announces REOPENED (so rotation
+// accrual stops counting it until it is finalized again), and the reason and
+// person are audited. Amendments and events stay as historical evidence.
+export async function reopen(actor, body) {
+  const input = parse(reopenSchema, body);
+  assertActAtSite(actor, input.siteId, "attendance.reopen");
+  return withTransaction(async (client) => {
+    const session = await lockSession(client, input.siteId, input.date, actor, false);
+    if (!session) throw new NotFoundError("There is no attendance sheet for this day.");
+    if (session.status !== "FINALIZED") throw new ConflictError("This day is not finalized.");
+    if (session.revision !== input.revision) throw new ConflictError("The sheet changed since you reviewed it. Reload and try again.");
+    await client.query(
+      `UPDATE attendance_sessions SET status = 'DRAFT', finalized_at = NULL, finalized_by_user_id = NULL, revision = revision + 1,
+              updated_at = CURRENT_TIMESTAMP WHERE id = $1`, [session.id]);
+    const { rows: records } = await client.query(
+      `UPDATE attendance_records SET revision = revision + 1 WHERE session_id = $1
+        RETURNING id, employee_id, revision`, [session.id]);
+    for (const record of records) {
+      await client.query(
+        `INSERT INTO attendance_events (record_id, employee_id, attendance_date, record_revision, event_type)
+         VALUES ($1, $2, $3, $4, 'REOPENED')`, [record.id, record.employee_id, input.date, record.revision]);
+    }
+    await recordGovernanceAudit(client, {
+      actorUserId: actor.id, action: "ATTENDANCE_REOPENED",
+      metadata: { siteId: input.siteId, date: input.date, sessionId: session.id, records: records.length, reason: input.reason },
+    });
+    return { sessionId: session.id, status: "DRAFT", revision: session.revision + 1, records: records.length };
   });
 }

@@ -7,7 +7,8 @@ import { LoadingState } from "../../../shared/components/StatePanel.jsx";
 import { RecordErrorState } from "../../../shared/components/RecordErrorState.jsx";
 import { ConfirmActionDialog } from "../../../shared/components/ConfirmActionDialog.jsx";
 import { formatDateTime } from "../../../shared/utilities/datetime.js";
-import { acknowledgeHandover, confirmReceipt, getReceipt } from "../api.js";
+import { acknowledgeHandover, confirmReceipt, getReceipt, voidReceipt } from "../api.js";
+import { ReasonActionDialog } from "../../../shared/components/ReasonActionDialog.jsx";
 import { RECEIPT_STATUS_LABEL, RECEIPT_STATUS_TONE } from "../../ipo/constants.js";
 import styles from "../../ipo/pages/IpoDetailPage.module.css";
 
@@ -40,6 +41,8 @@ export function ReceiptDetailPage() {
   const pendingConfirmation = receipt.status === "PENDING_CONFIRMATION";
   const canAcknowledge = awaitingHandover && hasPermission("receiving.receive");
   const canConfirm = pendingConfirmation && hasPermission("receiving.confirm");
+  // V2.1: a receipt not yet confirmed can be rejected (voided) with a reason.
+  const canVoid = (awaitingHandover || pendingConfirmation) && hasPermission("receiving.confirm");
 
   return (
     <div>
@@ -59,6 +62,7 @@ export function ReceiptDetailPage() {
         <div className={styles.actions}>
           {canAcknowledge && <Button onClick={() => setDialog("handover")}>Acknowledge handover</Button>}
           {canConfirm && <Button onClick={() => setDialog("confirm")}>Confirm completion</Button>}
+          {canVoid && <Button variant="danger" onClick={() => setDialog("void")}>Reject receipt</Button>}
         </div>
       </div>
 
@@ -158,6 +162,19 @@ export function ReceiptDetailPage() {
         confirmLabel="Acknowledge"
         onConfirm={async () => {
           await acknowledgeHandover(id);
+          await load();
+        }}
+      />
+      <ReasonActionDialog
+        open={dialog === "void"}
+        onClose={() => setDialog(null)}
+        title="Reject this receipt?"
+        message="Use this when the receipt was recorded wrongly (wrong quantity, wrong challan). It stays on record as rejected, and its quantity can be received again correctly. A confirmed receipt can never be rejected."
+        confirmLabel="Reject receipt"
+        minLength={5}
+        onConfirm={async (reason) => {
+          await voidReceipt(id, reason);
+          setDialog(null);
           await load();
         }}
       />

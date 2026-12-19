@@ -1,3 +1,4 @@
+import { runBulk } from "../../shared/entitlements/bulk.js";
 import { z } from "zod";
 import pool from "../../config/database.js";
 import { recordGovernanceAudit } from "../../shared/audit/governance-audit.repository.js";
@@ -282,7 +283,10 @@ const adjustSchema = z.object({
 export async function adjustBalance(actor, employeeId, body) {
   const input = parse(adjustSchema, body, "Invalid adjustment.");
   const employee = await employeeFor(actor, employeeId, "leave.adjust");
-  return withTransaction(async (client) => {
+  return withTransaction((client) => applyLeaveAdjustment(client, actor, employee, input));
+}
+
+async function applyLeaveAdjustment(client, actor, employee, input) {
     await meteredType(client, input.leaveTypeId);
     const a = await adjust(client, { employeeId: employee.id, module: "LEAVE", leaveTypeId: input.leaveTypeId, direction: input.days > 0 ? "CREDIT" : "DEBIT",
       amountUnits: toUnits(Math.abs(input.days)), effectiveDate: input.effectiveDate, reason: input.reason, expiresOn: input.expiresOn ?? null, actorId: actor.id, today: today() });
@@ -293,7 +297,27 @@ export async function adjustBalance(actor, employeeId, body) {
     await notifyUsers(client, [employee.user_id], { eventType: "ENTITLEMENT_ADJUSTED", entityType: "LEAVE_ENTITLEMENT", entityId: a.id,
       siteId: employee.primary_site_id, key: `leave-adjusted:${a.id}`, payload: { days: input.days } });
     return { id: a.id, direction: a.direction, days: toDays(a.amount_units), balanceBeforeDays: toDays(a.balance_before_units), balanceAfterDays: toDays(a.balance_after_units) };
-  });
+}
+
+// V2.1 Phase D: the same adjustment for many employees (preview, then apply).
+const bulkAdjustSchema = z.object({
+  employeeIds: z.array(z.string().uuid()).min(1).max(200),
+  leaveTypeId: z.string().uuid(),
+  days: z.number().refine((n) => n !== 0 && Math.abs(n) <= 3660, "Adjustment cannot be zero."),
+  reason,
+  effectiveDate: DATE,
+  expiresOn: DATE.nullable().optional(),
+  apply: z.boolean().default(false),
+}).strict();
+
+export async function bulkAdjust(actor, body) {
+  const input = parse(bulkAdjustSchema, body, "Invalid bulk adjustment.");
+  const unique = [...new Set(input.employeeIds)];
+  return runBulk(unique, async (client, employeeId) => {
+    const employee = await employeeFor(actor, employeeId, "leave.adjust");
+    const result = await applyLeaveAdjustment(client, actor, employee, input);
+    return { employeeId, name: employee.full_legal_name, balanceBeforeDays: result.balanceBeforeDays, balanceAfterDays: result.balanceAfterDays };
+  }, { apply: input.apply });
 }
 
 export const openingTemplate = () => template("The leave category name exactly as it appears in D-SET (limited-balance categories only).");

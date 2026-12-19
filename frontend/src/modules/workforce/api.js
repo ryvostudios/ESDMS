@@ -179,3 +179,5 @@ export const userAssignmentOptions = () => apiClient.get("/users/assignment-opti
 export const listDocumentRequests = (id) => apiClient.get(`/employees/${id}/documents/requests`);
 export const cancelDocumentRequest = (id, requestId) => apiClient.del(`/employees/${id}/documents/requests/${requestId}`);
 export const correctEmployeeName = (id, fullLegalName) => apiClient.patch(`/employees/${id}`, { fullLegalName });
+export const correctAssignment = (id, assignmentId, body) => apiClient.post(`/employees/${id}/assignments/${assignmentId}/correct`, body);
+export const reverseTransfer = (id, assignmentId, reason) => apiClient.post(`/employees/${id}/assignments/${assignmentId}/reverse`, { reason });

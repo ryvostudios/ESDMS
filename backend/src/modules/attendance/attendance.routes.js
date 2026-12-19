@@ -2,6 +2,7 @@ import { Router } from "express";
 import pool from "../../config/database.js";
 import { authenticate } from "../../middleware/authenticate.js";
 import { requirePermission } from "../../shared/authorization/require-permission.js";
+import { requireStepUp } from "../../shared/authorization/require-step-up.js";
 import { requirePasswordChanged } from "../../shared/authorization/require-password-changed.js";
 import { asyncHandler } from "../../shared/http/async-handler.js";
 import { validateUuidParam } from "../../shared/http/validate-uuid-param.js";
@@ -40,6 +41,7 @@ router.get("/sites", requirePermission(...VIEW), reply(async (req) => (await poo
 router.get("/sheet", requirePermission(...VIEW), reply((req) => sheet.getSheet(req.user, req.query)));
 router.put("/sheet", requirePermission("attendance.mark"), reply((req) => sheet.saveDraft(req.user, req.body)));
 router.post("/sheet/finalize", requirePermission("attendance.finalize"), reply((req) => sheet.finalize(req.user, req.body)));
+router.post("/sheet/reopen", requirePermission("attendance.reopen"), requireStepUp(), reply((req) => sheet.reopen(req.user, req.body)));
 router.get("/overview", requirePermission(...VIEW), reply((req) => insights.overview(req.user, req.query)));
 
 // Employee self-service

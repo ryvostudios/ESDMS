@@ -1,3 +1,4 @@
+import { runBulk } from "../../shared/entitlements/bulk.js";
 import { z } from "zod";
 import pool from "../../config/database.js";
 import { recordGovernanceAudit } from "../../shared/audit/governance-audit.repository.js";
@@ -308,8 +309,11 @@ const adjustSchema = z.object({
 export async function adjustBalance(actor, employeeId, body) {
   const input = parse(adjustSchema, body);
   const employee = await employeeFor(actor, employeeId, "rotation.adjust");
-  const confirmed = (await pool.query("SELECT 1 FROM rotation_enrollments WHERE employee_id = $1 AND opening_confirmed_at IS NOT NULL LIMIT 1", [employee.id])).rowCount > 0;
-  return withTransaction(async (client) => {
+  return withTransaction((client) => applyRotationAdjustment(client, actor, employee, input));
+}
+
+async function applyRotationAdjustment(client, actor, employee, input) {
+    const confirmed = (await client.query("SELECT 1 FROM rotation_enrollments WHERE employee_id = $1 AND opening_confirmed_at IS NOT NULL LIMIT 1", [employee.id])).rowCount > 0;
     if (!confirmed) {
       // Before the opening balance is confirmed, the pre-V2 ledger keeps
       // working exactly as before (legacy entries need reconciliation).
@@ -330,7 +334,29 @@ export async function adjustBalance(actor, employeeId, body) {
       siteId: employee.primary_site_id, key: `rotation-adjusted:${adjustment.id}`, payload: { days: input.days } });
     return { id: adjustment.id, direction: adjustment.direction, days: toDays(adjustment.amount_units),
       balanceBeforeDays: toDays(adjustment.balance_before_units), balanceAfterDays: toDays(adjustment.balance_after_units) };
-  });
+}
+
+// V2.1 Phase D: the same adjustment for many employees (preview, then apply).
+// Bulk requires confirmed opening balances (the V2 ledger); legacy entries
+// need reconciliation one by one.
+const bulkAdjustSchema = z.object({
+  employeeIds: z.array(z.string().uuid()).min(1).max(200),
+  days: z.number().refine((n) => n !== 0, "Adjustment cannot be zero.").refine((n) => Math.abs(n) <= 3660),
+  reason: z.string().trim().min(3).max(500),
+  effectiveDate: DATE,
+  expiresOn: DATE.nullable().optional(),
+  apply: z.boolean().default(false),
+}).strict();
+
+export async function bulkAdjust(actor, body) {
+  const input = parse(bulkAdjustSchema, body);
+  return runBulk([...new Set(input.employeeIds)], async (client, employeeId) => {
+    const employee = await employeeFor(actor, employeeId, "rotation.adjust");
+    const confirmed = (await client.query("SELECT 1 FROM rotation_enrollments WHERE employee_id = $1 AND opening_confirmed_at IS NOT NULL LIMIT 1", [employee.id])).rowCount > 0;
+    if (!confirmed) throw new ValidationError("Opening balance not confirmed yet; adjust this employee individually.");
+    const result = await applyRotationAdjustment(client, actor, employee, input);
+    return { employeeId, name: employee.full_legal_name, balanceBeforeDays: result.balanceBeforeDays, balanceAfterDays: result.balanceAfterDays };
+  }, { apply: input.apply });
 }
 
 export async function resolveReconciliation(actor, lotId, body) {

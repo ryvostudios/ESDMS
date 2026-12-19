@@ -237,10 +237,13 @@ function AssignmentsTab({ employee, hasPermission, onChanged }) {
       <h3 className={styles.actionGroupTitle}>Assignment history</h3>
       {history.length === 0 && <p className={styles.detailValue}>No assignment history yet.</p>}
       <ul className={styles.historyList}>
-        {history.map((item) => (
+        {history.map((item, index) => (
           <li key={item.id} className={styles.historyRow}>
             <span className={styles.historyDate}>{item.effective_date}</span>
             <span>{item.department_name || "No department"} · {item.position_name || "No position"}</span>
+            {index === 0 && hasPermission("employees.transfer") && (
+              <AssignmentCorrection employeeId={employee.id} item={item} canReverse={history.length > 1} onDone={() => { load(); onChanged(); }} />
+            )}
           </li>
         ))}
       </ul>
@@ -1122,5 +1125,82 @@ function CorrectNameDialog({ open, employee, onClose, onChanged }) {
         </div>
       </form>
     </Dialog>
+  );
+}
+
+// V2.1 Phase D: correct the current assignment in place (same site) or
+// reverse a mistaken latest transfer. Earlier assignments are history.
+function AssignmentCorrection({ employeeId, item, canReverse, onDone }) {
+  const [mode, setMode] = useState(null);
+  const [departments, setDepartments] = useState([]);
+  const [positions, setPositions] = useState([]);
+  const [values, setValues] = useState({ departmentId: item.department_id ?? "", positionId: item.position_id ?? "", effectiveDate: item.effective_date, reason: "" });
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  function openCorrect() {
+    setMode("correct");
+    api.listDepartments(item.site_id).then((r) => setDepartments(r.data)).catch(() => {});
+    api.listPositions(item.site_id).then((r) => setPositions(r.data)).catch(() => {});
+  }
+  async function submit(event) {
+    event.preventDefault();
+    if (values.reason.trim().length < 5) { setError("Please give a reason of at least 5 characters."); return; }
+    setBusy(true);
+    setError(null);
+    try {
+      await api.correctAssignment(employeeId, item.id, {
+        departmentId: values.departmentId || null, positionId: values.positionId || null,
+        effectiveDate: values.effectiveDate, reason: values.reason.trim(),
+      });
+      setMode(null);
+      onDone();
+    } catch (err) {
+      setError(err.message || "Unable to correct this assignment.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      {" "}<Button variant="secondary" onClick={openCorrect}>Correct</Button>
+      {canReverse && <>{" "}<Button variant="danger" onClick={() => setMode("reverse")}>Reverse transfer</Button></>}
+      <Dialog open={mode === "correct"} onClose={() => setMode(null)} title="Correct current assignment" labelledBy="correct-assignment-title">
+        <form onSubmit={submit}>
+          <p className={dialogStyles.message}>Fix a mistake in the current assignment at the same site. The previous values stay in History. To move the employee to another site, use a transfer.</p>
+          <FormField label="Department" htmlFor="correct-department">
+            <Select id="correct-department" value={values.departmentId} onChange={(e) => setValues({ ...values, departmentId: e.target.value })}>
+              <option value="">No department</option>
+              {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+            </Select>
+          </FormField>
+          <FormField label="Position" htmlFor="correct-position">
+            <Select id="correct-position" value={values.positionId} onChange={(e) => setValues({ ...values, positionId: e.target.value })}>
+              <option value="">No position</option>
+              {positions.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </Select>
+          </FormField>
+          <FormField label="Effective date" htmlFor="correct-effective">
+            <Input id="correct-effective" type="date" value={values.effectiveDate} onChange={(e) => setValues({ ...values, effectiveDate: e.target.value })} />
+          </FormField>
+          <FormField label="Reason" htmlFor="correct-reason" required>
+            <Textarea id="correct-reason" rows={2} maxLength={500} value={values.reason} onChange={(e) => setValues({ ...values, reason: e.target.value })} />
+          </FormField>
+          {error && <p className={dialogStyles.errorMessage} role="alert">{error}</p>}
+          <div className={dialogStyles.actions}>
+            <Button variant="secondary" type="button" onClick={() => setMode(null)} disabled={busy}>Cancel</Button>
+            <Button type="submit" loading={busy}>Save correction</Button>
+          </div>
+        </form>
+      </Dialog>
+      <ReasonActionDialog
+        open={mode === "reverse"}
+        onClose={() => setMode(null)}
+        title="Reverse transfer"
+        message="Remove this transfer because it was recorded by mistake. The previous assignment (and site) becomes current again; the removed transfer stays in History and the audit log."
+        confirmLabel="Reverse transfer"
+        minLength={5}
+        onConfirm={async (reason) => { await api.reverseTransfer(employeeId, item.id, reason); setMode(null); onDone(); }}
+      />
+    </>
   );
 }

@@ -8,6 +8,7 @@ export const attendanceApi = {
   sheet: (siteId, date) => apiClient.get(`/attendance/sheet${buildQuery({ siteId, date })}`),
   saveSheet: (body) => apiClient.put("/attendance/sheet", body),
   finalize: (body) => apiClient.post("/attendance/sheet/finalize", body),
+  reopen: (body) => apiClient.post("/attendance/sheet/reopen", body),
   overview: (siteId, date, month) => apiClient.get(`/attendance/overview${buildQuery({ siteId, date, month })}`),
   me: (month) => apiClient.get(`/attendance/me${buildQuery({ month })}`),
   requestCorrection: (body) => apiClient.post("/attendance/me/corrections", body),

@@ -171,7 +171,9 @@ const SCHEMA_STATE_SQL = `
       AND (SELECT count(*)=2 FROM permission_bundles WHERE code IN ('ADMIN_ACCESS','ADMIN_CONFIGURATION'))) AS administration_phase_b_present,
     ((SELECT count(*)=8 FROM pg_constraint WHERE contype='f' AND conname LIKE '%\_option\_fk')
       AND to_regclass('public.separation_reasons') IS NOT NULL AND to_regclass('public.contract_types') IS NOT NULL) AS administration_phase_c_present,
-    (SELECT count(*)=1 FROM information_schema.columns WHERE table_schema='public' AND table_name='users' AND column_name='last_sign_in_at') AS administration_phase_d_present,
+    ((SELECT count(*)=2 FROM information_schema.columns WHERE table_schema='public'
+       AND ((table_name='users' AND column_name='last_sign_in_at') OR (table_name='material_receipts' AND column_name='voided_at')))
+      AND EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'material_receipts_void_check')) AS administration_phase_d_present,
     to_regclass('public.help_article_versions') IS NOT NULL AS cms_help_present,
     to_regclass('public.module_states') IS NOT NULL AS module_states_present,
     to_regclass('public.it_authority_requests') IS NOT NULL AS it_authority_requests_present,

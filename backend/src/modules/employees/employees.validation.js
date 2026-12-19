@@ -70,6 +70,19 @@ export const createAssignmentSchema = z.object({
   reason: z.string().trim().max(500).optional(),
 });
 
+// V2.1 Phase D: correct the CURRENT assignment in place (same site), or
+// reverse a mistaken latest transfer.
+export const correctAssignmentSchema = z.object({
+  departmentId: z.string().uuid().nullable().optional(),
+  positionId: z.string().uuid().nullable().optional(),
+  employmentTypeId: z.string().uuid().nullable().optional(),
+  rotationPolicyId: z.string().uuid().nullable().optional(),
+  reportingManagerEmployeeId: z.string().uuid().nullable().optional(),
+  effectiveDate: z.string().date().optional(),
+  reason: z.string().trim().min(5).max(500),
+}).strict();
+export const reverseTransferSchema = z.object({ reason: z.string().trim().min(5).max(500) }).strict();
+
 export const linkExistingUserSchema = z.object({
   userId: z.string().uuid(),
 });

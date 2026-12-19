@@ -103,8 +103,9 @@ export async function findDcLines(clientOrPool, dcId) {
               AS unresolved_quantity
      FROM delivery_challan_lines dcl
      LEFT JOIN LATERAL (
-       SELECT SUM(received_quantity) AS received, SUM(discrepancy_quantity) AS discrepancy
-       FROM material_receipt_lines WHERE dc_line_id = dcl.id
+       SELECT SUM(mrl.received_quantity) AS received, SUM(mrl.discrepancy_quantity) AS discrepancy
+       FROM material_receipt_lines mrl JOIN material_receipts mr ON mr.id = mrl.receipt_id
+       WHERE mrl.dc_line_id = dcl.id AND mr.status <> 'VOIDED'
      ) r ON true
      LEFT JOIN LATERAL (
        SELECT SUM(mrl.received_quantity + mrl.discrepancy_quantity) AS confirmed
@@ -150,7 +151,8 @@ export async function markCancelled(client, id, actorId, reason) {
 }
 
 export async function hasAnyReceipt(client, dcId) {
-  const result = await client.query("SELECT 1 FROM material_receipts WHERE dc_id = $1 LIMIT 1", [dcId]);
+  // A voided receipt (V2.1) never happened for this purpose.
+  const result = await client.query("SELECT 1 FROM material_receipts WHERE dc_id = $1 AND status <> 'VOIDED' LIMIT 1", [dcId]);
   return result.rowCount > 0;
 }
 
