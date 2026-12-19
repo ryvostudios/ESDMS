@@ -141,3 +141,20 @@ test("the IT Manager cannot take over an account holding confidential authority"
   assert.equal((await call(it, "POST", `/users/${hrLike.id}/email`, { email: `takeover-${run}@test.eset.local`, reason: "Attempted takeover" })).status, 403);
   assert.equal((await call(ceo, "POST", `/users/${hrLike.id}/password/reset`, { reason: "CEO may" })).status, 200);
 });
+
+test("security: a grant of confidential authority scheduled for later still blocks IT takeover; reset keeps MFA and changes no authority", async () => {
+  const u = await makeUser("scheduled", "EMPLOYEE");
+  await pool.query(
+    `INSERT INTO user_permission_overrides (user_id, permission_id, effect, granted_by_user_id, reason, starts_at, expires_at)
+     SELECT $1, id, 'GRANT', $2, 'future cover', now() + interval '1 day', now() + interval '3 days' FROM permissions WHERE code = 'compensation.view'`,
+    [u.id, users.ceo]);
+  assert.equal((await call(it, "POST", `/users/${u.id}/password/reset`, { reason: "Attempted takeover" })).status, 403);
+  assert.equal((await call(it, "POST", `/users/${u.id}/require-password-change`, { reason: "Attempted takeover" })).status, 403);
+
+  const plain = await makeUser("plain", "EMPLOYEE");
+  const before = (await pool.query("SELECT role_id, (SELECT count(*) FROM user_permission_overrides WHERE user_id=$1) AS o FROM users WHERE id=$1", [plain.id])).rows[0];
+  assert.equal((await call(it, "POST", `/users/${plain.id}/password/reset`, { reason: "Locked out" })).status, 200);
+  const afterReset = (await pool.query("SELECT role_id, (SELECT count(*) FROM user_permission_overrides WHERE user_id=$1) AS o FROM users WHERE id=$1", [plain.id])).rows[0];
+  assert.deepEqual(afterReset, before, "a reset changes credentials only, never role or permissions");
+  assert.equal((await call(it, "POST", `/users/${itUserId}/password/reset`, { reason: "Self reset" })).status, 403, "never self");
+});

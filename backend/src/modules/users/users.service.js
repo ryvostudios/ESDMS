@@ -250,7 +250,19 @@ async function governAccount(actor, targetUserId, action, mutate) {
     const locked = await lockUserById(client, targetUserId);
     await assertLockedGovernanceTarget(client, actor, locked);
     const profile = await getUserProfileById(targetUserId, client);
-    assertDelegablePermissions(actor, profile.permissions.filter((code) => !ORDINARY_ROLE_PERMISSIONS.has(code)));
+    // Include grants and bundles scheduled to start later: controlling the
+    // credentials now must not hand over authority the account gains later.
+    const scheduled = await client.query(
+      `SELECT p.code FROM user_permission_overrides o JOIN permissions p ON p.id = o.permission_id
+        WHERE o.user_id = $1 AND o.effect = 'GRANT' AND (o.expires_at IS NULL OR o.expires_at > now())
+       UNION
+       SELECT p.code FROM user_permission_bundle_assignments a
+         JOIN permission_bundle_permissions bp ON bp.bundle_id = a.bundle_id JOIN permissions p ON p.id = bp.permission_id
+        WHERE a.user_id = $1 AND (a.expires_at IS NULL OR a.expires_at > now())`,
+      [targetUserId],
+    );
+    const authority = new Set([...profile.permissions, ...scheduled.rows.map((row) => row.code)]);
+    assertDelegablePermissions(actor, [...authority].filter((code) => !ORDINARY_ROLE_PERMISSIONS.has(code)));
     return mutate(client, locked);
   });
 }
