@@ -17,6 +17,9 @@ let server, users, tokens = {}, site, dept, emp = {}, leaveTypeId;
 const run = Date.now().toString(36);
 const today = currentDateInAppTimezone();
 const D = (n) => addDays(today, n);
+const STAFFING_START = D(50);
+// The calendar test anchors its absences on the 1st of the month containing D(40).
+const calendarFixtureWindow = (day) => { const first = `${addDays(day, 40).slice(0, 7)}-01`; return [addDays(first, -2), addDays(first, 4)]; };
 const call = (token, method, path, body) => apiRequest(server.baseUrl, method, `/api/v1${path}`, { token, body });
 const ok = (r, status = 200) => assert.equal(r.status, status, JSON.stringify(r.body));
 const ids = (r) => r.body.data.widgets.map((w) => w.id);
@@ -196,7 +199,10 @@ test("staffing: thresholds are advisory, scoped and audited; reviewers see a war
   const o = (await call(tokens.ceo, "GET", `/workforce-insights/overview?siteId=${site}`)).body.data;
   assert.equal(o.departments[0].minimum, 8);
   assert.equal(o.departments[0].shortage, true, "5 expected available < 8");
-  const pending = await absence("present", "LEAVE", D(10), D(11), "SUBMITTED");
+  // D(50)–D(51): clear of every approved-absence fixture. The calendar test's
+  // cross-month absences always fall within D(8)–D(44); the earlier D(10)–D(11)
+  // collided with them on ~4 days each month (e.g. 19–22 Dec), giving 6 not 7.
+  const pending = await absence("present", "LEAVE", STAFFING_START, addDays(STAFFING_START, 1), "SUBMITTED");
   const detail = (await call(tokens.ceo, "GET", `/leave/requests/${pending}`)).body.data;
   assert.ok(detail.staffing.length >= 1 && detail.staffing[0].minimum === 8 && detail.staffing[0].available === 7 && detail.staffing[0].scope === "department");
   ok(await call(tokens.ceo, "PUT", "/workforce-insights/staffing", { siteId: site, departmentId: dept, minAvailable: null }));
@@ -273,4 +279,13 @@ test("exports: workforce summary follows the overview's classification and filte
 test("malformed calendar dates return validation errors instead of throwing in date refinements", async () => {
   const { DATE } = await import("../src/modules/workforce-insights/insights.scope.js");
   for (const date of ["2026-13-01", "2026-01-00", "2026-02-30"]) assert.equal(DATE.safeParse(date).success, false);
+});
+
+test("regression: staffing and calendar fixtures never overlap, on any day of the year", () => {
+  for (let i = 0; i < 2 * 366; i++) {
+    const day = addDays("2026-01-01", i);
+    const [from, to] = calendarFixtureWindow(day);
+    const [start, end] = [addDays(day, 50), addDays(day, 51)];
+    assert.ok(end < from || start > to, `staffing dates ${start}..${end} overlap calendar fixtures ${from}..${to} when today is ${day}`);
+  }
 });
