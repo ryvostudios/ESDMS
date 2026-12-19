@@ -29,7 +29,7 @@ export function errorHandler(error, req, res, next) {
   if (error?.code === "23514" && error?.constraint === "platform_invariants_last_active_ceo") {
     return res.status(409).json({
       success: false,
-      error: { code: "CONFLICT", message: "D-set must always keep at least one active CEO account." },
+      error: { code: "CONFLICT", message: "D-SET must always keep at least one active CEO account." },
     });
   }
   if (error instanceof AppError) {

@@ -1,4 +1,4 @@
-// D-set V2.1 Phase A: Employee ID change, Sign out everywhere, last-CEO
+// D-SET V2.1 Phase A: Employee ID change, Sign out everywhere, last-CEO
 // invariant (independent connections), protected identities, document
 // withdrawal / recycle bin, and contract draft deletion audit.
 import { test, before, after } from "node:test";

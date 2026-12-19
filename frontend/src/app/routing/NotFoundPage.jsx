@@ -7,7 +7,7 @@ export function NotFoundPage() {
   const navigate = useNavigate();
   return (
     <div>
-      <PageHeader title="Page not found" description="This address doesn't match anything in D-set." />
+      <PageHeader title="Page not found" description="This address doesn't match anything in D-SET." />
       <EmptyState
         title="Page not found"
         message="The link may be out of date, or the address may have been typed incorrectly."

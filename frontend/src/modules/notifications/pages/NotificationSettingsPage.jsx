@@ -54,7 +54,7 @@ export function NotificationSettingsPage() {
       <section className={styles.card} aria-labelledby="push-title">
         <h2 id="push-title" className={styles.cardTitle}>Push on this device</h2>
         {!push.config.configured ? <p className={styles.notice}>Push notifications aren&apos;t set up on this server yet. You&apos;ll still see everything in the app.</p>
-          : !pushSupported() ? <p className={styles.notice}>This browser doesn&apos;t support push notifications. On iPhone and iPad, add D-set to your Home Screen first.</p>
+          : !pushSupported() ? <p className={styles.notice}>This browser doesn&apos;t support push notifications. On iPhone and iPad, add D-SET to your Home Screen first.</p>
             : push.thisDevice ? (
               <div className={styles.actions}><span>Push is on for this device.</span>
                 <Button variant="secondary" loading={busy} onClick={() => run(releaseThisDevice, "Push turned off on this device.")}>Turn off on this device</Button></div>

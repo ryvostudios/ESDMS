@@ -36,7 +36,7 @@ export function InstallButton({ variant = "inline", className }) {
     setDialogOpen(true);
   }
 
-  const label = installing ? "Installing…" : "Install D-set";
+  const label = installing ? "Installing…" : "Install D-SET";
   const button =
     variant === "nav" ? (
       <button type="button" className={[styles.navButton, className].filter(Boolean).join(" ")} onClick={handleClick} disabled={installing}>
@@ -54,12 +54,12 @@ export function InstallButton({ variant = "inline", className }) {
       {button}
       {installing && (
         <span className={styles.srOnly} role="status">
-          Your browser is installing D-set.
+          Your browser is installing D-SET.
         </span>
       )}
-      <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} title="Install D-set" labelledBy={titleId}>
+      <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} title="Install D-SET" labelledBy={titleId}>
         <p className={styles.intro}>
-          Installing adds D-set to your home screen or app list so it opens in its own window. It's the same secure
+          Installing adds D-SET to your home screen or app list so it opens in its own window. It's the same secure
           site; you still sign in as usual.
         </p>
         <InstallInstructions platform={detectPlatform()} />

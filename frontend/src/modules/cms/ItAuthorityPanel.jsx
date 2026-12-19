@@ -45,7 +45,7 @@ export function ItAuthorityPanel() {
   return (
     <div className={styles.wrap}>
       <p className={styles.lead}>
-        The IT Manager administers D-set company-wide: modules, users, roles, branding, integrations and audit. It
+        The IT Manager administers D-SET company-wide: modules, users, roles, branding, integrations and audit. It
         includes no access to employee, payroll or procurement records. A job title never grants it: HR requests it for an
         employee with a login, and only the CEO can approve.
       </p>

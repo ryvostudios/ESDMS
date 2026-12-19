@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { apiClient } from '../../core/api/client.js';
 const DEFAULTS = {
-  'company.display_name':'D-set','company.short_name':'D-set',
+  'company.display_name':'D-SET','company.short_name':'D-SET',
   'login.heading':'Sign in','login.help':'Use your E-Set account to continue.',
   'dashboard.announcement':'','support.help':'','maintenance.notice':'',
 };

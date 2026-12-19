@@ -10,12 +10,12 @@ export function AppStatusBanner() {
     <>
       {!online && (
         <div className={`${styles.banner} ${styles.offline}`} role="status">
-          You're offline. D-set can't load or save anything until your connection returns.
+          You're offline. D-SET can't load or save anything until your connection returns.
         </div>
       )}
       {updateReady && (
         <div className={`${styles.banner} ${styles.update}`} role="status">
-          <span>A new version of D-set is available.</span>
+          <span>A new version of D-SET is available.</span>
           <button type="button" className={styles.action} onClick={reloadForUpdate}>
             Reload to update
           </button>

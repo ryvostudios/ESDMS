@@ -72,7 +72,7 @@ async function evidence(actor, f, { workbook }) {
       WHERE gp.site_id = $1 AND ($2::uuid IS NULL OR gp.issuing_department_id = $2) AND (f.created_at AT TIME ZONE $5)::date BETWEEN $3 AND $4
       ORDER BY f.created_at LIMIT 50001`, [s.siteId, s.departmentId, f.from, f.to, config.appTimezone]);
   assertRowLimit(rows);
-  tableReport(workbook, { brand: await branding(), title: "Gate evidence references", context: `${f.from} to ${f.to} · references only; files stay in D-set`,
+  tableReport(workbook, { brand: await branding(), title: "Gate evidence references", context: `${f.from} to ${f.to} · references only; files stay in D-SET`,
     columns: [{ key: "gate_pass_number", header: "Gate pass", width: 16 }, { key: "status", header: "Status", width: 16 }, { key: "file_type", header: "Evidence", width: 18 },
       { key: "version", header: "Version", type: "number" }, { key: "mime_type", header: "Format", width: 16 }, { key: "size_bytes", header: "Bytes", type: "number" },
       { key: "created_at", header: "Captured", type: "datetime", width: 17 }, { key: "checksum_sha256", header: "SHA-256", width: 66 }], rows });

@@ -64,7 +64,7 @@ export function BackupPanel() {
       {can("backup.retention.manage") && (
         <section className={styles.card} aria-labelledby="bk-retention">
           <h2 id="bk-retention" className={styles.cardTitle}>Retention</h2>
-          <p className={styles.meta}>Backups older than {data.settings.retentionDays} days are removed, except the newest {data.settings.minVerifiedPoints} verified full backup(s). Only ESDMS backup folders are ever deleted.</p>
+          <p className={styles.meta}>Backups older than {data.settings.retentionDays} days are removed, except the newest {data.settings.minVerifiedPoints} verified full backup(s). Only D-SET backup folders are ever deleted.</p>
           <div className={styles.actions}><Button variant="secondary" onClick={() => api.retention().then((r) => setPlan(r.data)).catch((e) => setMessage(e.message))}>Preview</Button></div>
           {plan && <>
             {plan.delete.length === 0 ? <p className={styles.empty}>Nothing to remove.</p> : (
@@ -124,7 +124,7 @@ function Destinations({ data, can, act }) {
           <FormField label="Provider" htmlFor="bk-provider"><Select id="bk-provider" value={form.provider} onChange={(e) => setForm({ ...form, provider: e.target.value })}>
             {Object.entries(PROVIDER).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></FormField>
           <FormField label="Name" htmlFor="bk-label" required><Input id="bk-label" value={form.label} maxLength={80} required onChange={(e) => setForm({ ...form, label: e.target.value })} /></FormField>
-          <FormField label="Folder" htmlFor="bk-folder" hint="Created if missing. Use a folder only D-set writes to."><Input id="bk-folder" value={form.folder} maxLength={200} required onChange={(e) => setForm({ ...form, folder: e.target.value })} /></FormField>
+          <FormField label="Folder" htmlFor="bk-folder" hint="Created if missing. Use a folder only D-SET writes to."><Input id="bk-folder" value={form.folder} maxLength={200} required onChange={(e) => setForm({ ...form, folder: e.target.value })} /></FormField>
           <FormField label="Role" htmlFor="bk-role"><Select id="bk-role" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}><option value="PRIMARY">Primary</option><option value="SECONDARY">Secondary</option></Select></FormField>
           <div className={styles.actions}><Button type="submit">Add destination</Button></div>
         </form>
@@ -141,7 +141,7 @@ function Schedules({ data, can, act }) {
   return (
     <section className={styles.card} aria-labelledby="bk-sched">
       <h2 id="bk-sched" className={styles.cardTitle}>Schedule</h2>
-      <p className={styles.meta}>Schedules run only when an external scheduler calls D-set (docs/v2/BACKUP.md §7). They start switched off and are never switched on automatically.</p>
+      <p className={styles.meta}>Schedules run only when an external scheduler calls D-SET (docs/v2/BACKUP.md §7). They start switched off and are never switched on automatically.</p>
       <ul className={styles.list}>{data.schedules.map((s) => {
         const e = edit(s);
         return (
@@ -174,7 +174,7 @@ function History({ data, can, act, setMessage }) {
             <div className={styles.itemBody}>
               <p className={styles.itemTitle}>{r.kindLabel} · {STATUS[r.status] ?? r.status}{r.status === "COMPLETED" && r.verifiedAt ? " and verified" : ""}</p>
               <p className={styles.meta}>{formatDateTime(r.createdAt)}{r.sizeBytes ? ` · ${SIZE(r.sizeBytes)}` : ""}{r.kind === "FULL" && r.fileCount !== null ? ` · ${r.fileCount} file(s)` : ""}{r.filesMissing ? ` · ${r.filesMissing} missing` : ""}{r.restoreTestedAt ? ` · restore-tested ${formatDateTime(r.restoreTestedAt)}` : ""}</p>
-              {r.kind === "DATABASE_ONLY" && <p className={styles.meta}>Database only: private files aren&apos;t included, so this alone can&apos;t fully restore D-set.</p>}
+              {r.kind === "DATABASE_ONLY" && <p className={styles.meta}>Database only: private files aren&apos;t included, so this alone can&apos;t fully restore D-SET.</p>}
               {r.error && <p className={styles.meta}>{r.error}</p>}
               {r.uploads.map((u) => <p key={u.destination} className={styles.meta}>{u.destination}: {u.deletedAt ? "removed by retention" : u.status.toLowerCase()}{u.error ? ` — ${u.error}` : ""}</p>)}
             </div>
