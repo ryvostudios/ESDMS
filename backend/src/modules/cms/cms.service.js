@@ -25,9 +25,13 @@ const isManaged = key => Boolean(SETTINGS[key]?.managed);
 // into cms_settings; a stored value that still equals that historical seed is
 // treated as unset so it cannot override the current default. Any other value is
 // a deliberate customization and is kept.
-export const PRODUCT_NAME = Object.freeze({ 'company.display_name':'D-set', 'company.short_name':'D-set' });
+export const PRODUCT_NAME = Object.freeze({ 'company.display_name':'D-SET', 'company.short_name':'D-SET' });
 const LEGACY_SEEDED_NAME = Object.freeze({ 'company.display_name':'E-Set Digital Management System', 'company.short_name':'E-Set DMS' });
-export const effectiveSettingValue = (key,value) => Object.hasOwn(LEGACY_SEEDED_NAME,key) && value===LEGACY_SEEDED_NAME[key] ? PRODUCT_NAME[key] : value;
+// The product name is D-SET: the legacy seeded names and any stored spelling of
+// "D-set" (e.g. saved through the CMS before the capitalization correction)
+// always display as D-SET. Other custom names are left as configured.
+export const effectiveSettingValue = (key,value) => Object.hasOwn(LEGACY_SEEDED_NAME,key) &&
+  (value===LEGACY_SEEDED_NAME[key] || (typeof value==='string' && value.trim().toLowerCase()==='d-set')) ? PRODUCT_NAME[key] : value;
 export async function publicContent() {
   const rows = await repo.settings();
   return Object.fromEntries(rows.filter(row => Object.hasOwn(SETTINGS,row.key) && !isManaged(row.key)).map(row => [row.key,effectiveSettingValue(row.key,row.value)]));

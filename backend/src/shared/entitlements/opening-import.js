@@ -22,11 +22,11 @@ export async function template(categoryHint) {
     columns: [{ key: "c", header: "Column", width: 16 }, { key: "d", header: "How to fill it", width: 90 }],
   });
   for (const [c, d] of [
-    ["Employee ID", "The employee's D-set Employee ID."],
+    ["Employee ID", "The employee's D-SET Employee ID."],
     ["Category", categoryHint],
     ["Days", "Unused days at the start date, up to two decimals. Enter 0 to confirm that the employee starts with nothing."],
     ["Earned on", "Date the days were earned (YYYY-MM-DD). Use the real date from your records."],
-    ["Expires on", "Date the days stop being usable (YYYY-MM-DD), or leave blank if they never expire. D-set never invents an expiry."],
+    ["Expires on", "Date the days stop being usable (YYYY-MM-DD), or leave blank if they never expire. D-SET never invents an expiry."],
     ["Source", "Where the figure comes from, e.g. 'HR register 2026'."],
     ["Reason", "Why this balance is being recorded."],
   ]) addRow(help, [c, d]);
@@ -47,7 +47,7 @@ export async function parseOpeningWorkbook(buffer) {
   if (sheet.actualRowCount - 1 > MAX_ROWS) throw new ValidationError(`Imports are limited to ${MAX_ROWS} rows.`);
   const actual = HEADERS.map((_h, i) => String(sheet.getRow(1).getCell(i + 1).text || "").trim());
   if (actual.some((h, i) => h !== HEADERS[i])) {
-    throw new ValidationError("The workbook headers don't match the D-set opening balance template.", { expectedHeaders: HEADERS });
+    throw new ValidationError("The workbook headers don't match the D-SET opening balance template.", { expectedHeaders: HEADERS });
   }
   const rows = [];
   for (let n = 2; n <= sheet.actualRowCount; n += 1) {

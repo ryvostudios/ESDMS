@@ -145,7 +145,7 @@ export function ReceiptDetailPage() {
           </table>
         </div>
         <p className={styles.empty}>
-          This records what physically arrived. It is not a stock balance — D-set does not yet track material
+          This records what physically arrived. It is not a stock balance — D-SET does not yet track material
           consumption.
         </p>
       </section>

@@ -44,9 +44,9 @@ function renderPage() {
 }
 
 describe("LoginPage — visual/structural", () => {
-  test("renders the D-set product title", () => {
+  test("renders the D-SET product title", () => {
     renderPage();
-    expect(screen.getByRole("heading", { name: "D-set" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "D-SET" })).toBeTruthy();
   });
 });
 

@@ -129,8 +129,8 @@ export async function startEnrollment(user) {
   );
   if (!saved.rowCount) throw new ConflictError("Two-step verification was enabled while setup was starting. Reload your security settings.");
   const base32 = base32Encode(secret);
-  const label = encodeURIComponent(`D-set:${user.email}`);
-  const otpauthUri = `otpauth://totp/${label}?secret=${base32}&issuer=D-set&algorithm=SHA1&digits=6&period=30`;
+  const label = encodeURIComponent(`D-SET:${user.email}`);
+  const otpauthUri = `otpauth://totp/${label}?secret=${base32}&issuer=D-SET&algorithm=SHA1&digits=6&period=30`;
   return { secret: base32, otpauthUri, qrDataUrl: await QRCode.toDataURL(otpauthUri, { margin: 1, width: 220 }) };
 }
 

@@ -77,7 +77,7 @@ function RulesFields({ rules, set }) {
           <option value="no">Not limited (e.g. unpaid leave)</option>
         </Select>
       </FormField>
-      {rules.metered && <FormField label="Days per year" htmlFor="r-allow" hint="Enter your company's figure. D-set doesn't assume one."><Input id="r-allow" type="number" min="0" step="0.5" value={rules.annualAllowanceDays} onChange={(e) => set({ annualAllowanceDays: e.target.value })} /></FormField>}
+      {rules.metered && <FormField label="Days per year" htmlFor="r-allow" hint="Enter your company's figure. D-SET doesn't assume one."><Input id="r-allow" type="number" min="0" step="0.5" value={rules.annualAllowanceDays} onChange={(e) => set({ annualAllowanceDays: e.target.value })} /></FormField>}
       {rules.metered && (
         <FormField label="Year basis" htmlFor="r-basis">
           <Select id="r-basis" value={rules.allocationBasis} onChange={(e) => set({ allocationBasis: e.target.value })}>
@@ -308,7 +308,7 @@ function BalanceDialog({ dialog, typeId, onClose, onDone }) {
           <FormField label={adjust ? "Days (+ to add, − to deduct)" : "Days"} htmlFor="d-days"><Input id="d-days" type="number" step="0.5" value={f.days} onChange={set("days")} /></FormField>
           {adjust ? <FormField label="Effective date" htmlFor="d-eff"><Input id="d-eff" type="date" value={f.effectiveDate} onChange={set("effectiveDate")} /></FormField>
             : <FormField label="Earned on" htmlFor="d-earned"><Input id="d-earned" type="date" value={f.earnedOn} onChange={set("earnedOn")} /></FormField>}
-          {(!adjust || Number(f.days) > 0) && <FormField label="Expires on" htmlFor="d-exp" hint="Blank = never. D-set doesn't invent one."><Input id="d-exp" type="date" value={f.expiresOn} onChange={set("expiresOn")} /></FormField>}
+          {(!adjust || Number(f.days) > 0) && <FormField label="Expires on" htmlFor="d-exp" hint="Blank = never. D-SET doesn't invent one."><Input id="d-exp" type="date" value={f.expiresOn} onChange={set("expiresOn")} /></FormField>}
           {!adjust && <FormField label="Source" htmlFor="d-src"><Input id="d-src" maxLength={200} value={f.source} onChange={set("source")} placeholder="e.g. HR register 2026" /></FormField>}
           <FormField label="Reason (required)" htmlFor="d-reason"><Textarea id="d-reason" maxLength={500} value={f.reason} onChange={set("reason")} /></FormField>
         </div>
@@ -347,7 +347,7 @@ function Reminders() {
         <Input id="rem-days" value={text} onChange={(e) => setText(e.target.value)} />
       </FormField>
       <label className={styles.check}><input type="checkbox" checked={s.upcomingAbsenceReminders} onChange={(e) => setS({ ...s, upcomingAbsenceReminders: e.target.checked })} /> Remind employees the day before approved time off, and tell HR when someone is due back</label>
-      <p className={styles.meta}>Reminders run inside D-set while it's online. A dependable external scheduler comes later (Phase 8).</p>
+      <p className={styles.meta}>Reminders run inside D-SET while it's online. A dependable external scheduler comes later (Phase 8).</p>
       {message?.ok && <p className={styles.success} role="status">{message.ok}</p>}
       {message?.error && <p className={styles.error} role="alert">{message.error}</p>}
       <div className={styles.formActions}><Button onClick={save}>Save</Button></div>
