@@ -21,6 +21,7 @@ const MODULES = ["gate_pass", "fleet", "procurement", "catalog", "attendance", "
 export const CONFIRMATION = {
   PURGE_RECORDS: "DELETE PERMANENTLY", DOCUMENT_CLEANUP: "DELETE PERMANENTLY", ACCOUNT_CLEANUP: "REMOVE ACCOUNTS",
   MODULE_RESET: "RESET MODULE", BUSINESS_RESET: "RESET BUSINESS DATA", FULL_RESET: "RESET ALL OPERATIONAL DATA",
+  RETENTION_PURGE: "DELETE PERMANENTLY",
 };
 
 const reason = z.string().trim().min(5).max(500);
@@ -36,6 +37,7 @@ const previewSchema = z.object({
     module: z.enum(MODULES).optional(),
     documentIds: z.array(z.string().uuid()).max(500).optional(),
     userIds: z.array(z.string().uuid()).max(200).optional(),
+    recordType: z.enum(RECORD_TYPES).optional(),
   }).strict().default({}),
   idempotencyKey: z.string().trim().min(8).max(80).optional(),
 }).strict();
@@ -48,6 +50,7 @@ function parse(schema, body) {
 }
 // Database refusals become ordinary, explained responses.
 function translate(error) {
+  if (error?.code === "55P03") throw new ConflictError("Records in scope are being changed right now. Try again in a moment.");
   if (error?.code === "40001") throw new ConflictError("The data changed since the preview. Preview again.");
   if (error?.code === "55000") throw new ConflictError(error.message.replace(/^blocked: /, ""));
   if (error?.code === "42501") throw new ForbiddenError(error.message);
@@ -126,6 +129,9 @@ export async function previewOperation(actor, input) {
     if (existing.requested_by_user_id !== actor.id) throw new ConflictError("This request key belongs to another operation.");
     return existing;
   }
+  if (input.kind === "RETENTION_PURGE" && !input.scope.recordType) throw new ValidationError("Choose the record type to purge.");
+  // The database binds the operation to the person who previewed it.
+  input.scope = { ...input.scope, requester: actor.id };
   const plan = await pool.query("SELECT dset_operation_plan($1, $2::jsonb) AS plan", [input.kind, input.scope]).then((r) => r.rows[0].plan).catch(translate);
   const hash = (await pool.query("SELECT dset_plan_hash($1::jsonb) AS h", [plan])).rows[0].h;
   return withTransaction(async (client) => {

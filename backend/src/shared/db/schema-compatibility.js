@@ -16,8 +16,8 @@ import { USER_PROFILE_QUERY } from "../users/user-profile.query.js";
 // relation in the range table at executor start, before a single row is read.
 const SERVING_PROBE_USER_ID = "00000000-0000-0000-0000-000000000000";
 
-export const EXPECTED_MIGRATION = "1787463000000_administration-phase-f";
-export const EXPECTED_MIGRATION_COUNT = 74;
+export const EXPECTED_MIGRATION = "1787464000000_data-management-hardening";
+export const EXPECTED_MIGRATION_COUNT = 75;
 
 // Readiness answers ONE question: can this instance actually serve traffic
 // right now, as the role it is actually connected as.
@@ -171,6 +171,7 @@ const SCHEMA_STATE_SQL = `
       AND (SELECT count(*)=2 FROM permission_bundles WHERE code IN ('ADMIN_ACCESS','ADMIN_CONFIGURATION'))) AS administration_phase_b_present,
     ((SELECT count(*)=8 FROM pg_constraint WHERE contype='f' AND conname LIKE '%\_option\_fk')
       AND to_regclass('public.separation_reasons') IS NOT NULL AND to_regclass('public.contract_types') IS NOT NULL) AS administration_phase_c_present,
+    (to_regprocedure('public.dset_purge_graph(text)') IS NOT NULL) AS data_management_hardening_present,
     (EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'company_items_merge_consistent')) AS administration_phase_f_present,
     (to_regclass('public.data_operations') IS NOT NULL AND to_regclass('public.purge_evidence') IS NOT NULL AND to_regprocedure('public.dset_operation_execute(uuid)') IS NOT NULL) AS administration_phase_e_present,
     ((SELECT count(*)=2 FROM information_schema.columns WHERE table_schema='public'
@@ -265,6 +266,7 @@ const REQUIRED_SCHEMA_OBJECTS = [
   ["administration_phase_a_present", "Administration Phase A (Employee ID, recycle bin, last-CEO invariant)"],
   ["administration_phase_b_present", "Administration Phase B (time-limited delegation, administrative bundles)"],
   ["administration_phase_c_present", "Administration Phase C (option lists, sites, units of measure)"],
+  ["data_management_hardening_present", "Data-management hardening (record-level retention purge)"],
   ["administration_phase_f_present", "Administration Phase F (company item merge, master-data import)"],
   ["administration_phase_e_present", "Administration Phase E (retention, legal holds, data operations)"],
   ["administration_phase_d_present", "Administration Phase D (corrections, account administration)"],

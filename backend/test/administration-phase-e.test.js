@@ -18,9 +18,12 @@ let server, users, ceo, hr, backupId;
 const run = Date.now().toString(36);
 const call = (token, method, p, body) => apiRequest(server.baseUrl, method, `/api/v1${p}`, { token, body });
 
+const createdBackups = [];
 async function verifiedBackup(executor = pool) {
-  return (await executor.query(
+  const id = (await executor.query(
     `INSERT INTO backup_runs (kind, trigger, status, verified_at, summary) VALUES ('FULL','TEST','COMPLETED', now(), '{"complete": true}'::jsonb) RETURNING id`)).rows[0].id;
+  if (executor === pool) createdBackups.push(id);
+  return id;
 }
 async function withdrawnDocument(label) {
   const emp = (await call(hr, "POST", "/employees", { employeeCode: `PE-${label}-${run}`, fullLegalName: `Purge ${label}`, joiningDate: "2026-01-01", confirmDuplicateOverride: true })).body.data.id;
@@ -43,7 +46,7 @@ before(async () => {
 });
 after(async () => {
   // Leave the shared database as other suites expect it.
-  if (backupId) await pool.query("DELETE FROM backup_runs WHERE id = $1", [backupId]);
+  if (createdBackups.length) await pool.query("DELETE FROM backup_runs WHERE id = ANY($1::uuid[])", [createdBackups]);
   await pool.query("UPDATE retention_policies SET is_active = false");
   await pool.query("UPDATE legal_holds SET released_at = now(), released_by_name = 'test cleanup' WHERE released_at IS NULL");
   await server.close();
@@ -122,6 +125,7 @@ test("account clean-up removes only inactive, unused, unprotected accounts; a fu
   const active = await mk("active", true);
   const withHistory = await mk("history", false);
   await pool.query("INSERT INTO governance_audit_log (actor_user_id, action, metadata) VALUES ($1, 'USER_ACTIVATED', '{}'::jsonb)", [withHistory]);
+  await verifiedBackup(); // the backup must postdate the accounts in scope
   const blocked = await call(ceo, "POST", "/cms/data-operations/preview", { kind: "ACCOUNT_CLEANUP", scope: { userIds: [active, withHistory, users.ceo] } });
   const text = blocked.body.data.plan.blockers.join(" ");
   assert.match(text, /active, a CEO or a protected/);
@@ -186,6 +190,7 @@ test("resets run inside the database: rows removed in FK order, CEOs and archive
     await verifiedBackup(db);
 
     const prepare = async (kind, scope = {}) => {
+      scope = { ...scope, requester: ceoId };
       const plan = (await db.query("SELECT dset_operation_plan($1, $2::jsonb) AS p", [kind, scope])).rows[0].p;
       assert.deepEqual(plan.blockers, [], JSON.stringify(plan.blockers));
       const hash = (await db.query("SELECT dset_plan_hash($1::jsonb) AS h", [plan])).rows[0].h;
@@ -200,8 +205,16 @@ test("resets run inside the database: rows removed in FK order, CEOs and archive
     assert.equal((await db.query("SELECT count(*)::int AS n FROM notification_outbox")).rows[0].n, 0);
     assert.equal((await db.query("SELECT count(*)::int AS n FROM purge_evidence WHERE operation_id = $1 AND entity_type = 'notification_outbox'", [moduleOp])).rows[0].n, 1);
 
+    // Protected records need approved retention (synthetic policies here) and must be past it.
+    for (const t of ["EMPLOYEE_RECORD", "EMPLOYEE_DOCUMENT", "EMPLOYEE_CONTRACT", "ATTENDANCE", "LEAVE", "GATE_PASS", "PROCUREMENT", "GOVERNANCE_AUDIT"]) {
+      await db.query("INSERT INTO retention_policies (record_type, retention_months, basis, approved_by_name) VALUES ($1, 1, 'Synthetic test policy', 'Test')", [t]);
+    }
+    await db.query("ALTER TABLE employees DISABLE TRIGGER USER");
+    await db.query("UPDATE employees SET created_at = now() - interval '2 years', updated_at = now() - interval '2 years'");
+    await db.query("ALTER TABLE employees ENABLE TRIGGER USER");
+    await verifiedBackup(db);
     const notCeo = await prepare("FULL_RESET");
-    await db.query("UPDATE data_operations SET requested_by_user_id = $2 WHERE id = $1", [notCeo, hrId]);
+    await db.query("UPDATE data_operations SET requested_by_user_id = $2, scope = scope || jsonb_build_object('requester', $3::text) WHERE id = $1", [notCeo, hrId, hrId]);
     await assert.rejects(db.query("SELECT dset_operation_execute($1)", [notCeo]), /CEO-only/);
     await db.query("UPDATE data_operations SET status = 'CANCELLED' WHERE id = $1", [notCeo]);
 

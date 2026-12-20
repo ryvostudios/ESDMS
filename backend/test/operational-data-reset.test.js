@@ -328,7 +328,7 @@ test("post-reset release verification, restricted-runtime CEO login and readines
   const result=JSON.parse(smoke.stdout.trim().split("\n").at(-1));
   assert.equal(result.loginStatus,200); assert.equal(result.meStatus,200);
   assert.equal(result.invalidLoginStatus,401); assert.equal(result.readinessStatus,200);
-  assert.equal(result.appliedMigrationCount,74); assert.equal(result.runtimeProvisioningCompatible,true);
+  assert.equal(result.appliedMigrationCount,75); assert.equal(result.runtimeProvisioningCompatible,true);
   const cms=spawnSync(process.execPath,["--input-type=module","-e",`
     import app from './src/app.js'; import pool from './src/config/database.js';
     const server=app.listen(0,'127.0.0.1'); await new Promise(r=>server.once('listening',r));

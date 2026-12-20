@@ -17,11 +17,13 @@ const KINDS = {
   PURGE_RECORDS: "Permanently delete selected withdrawn documents",
   DOCUMENT_CLEANUP: "Permanently delete every withdrawn document past retention",
   ACCOUNT_CLEANUP: "Remove unused inactive accounts",
+  RETENTION_PURGE: "Permanently delete records past their approved retention period",
   MODULE_RESET: "Reset one module's records",
   BUSINESS_RESET: "Reset all business records (accounts kept)",
   FULL_RESET: "Full operational reset (CEO only)",
 };
 const MODULE_LABELS = { gate_pass: "Gate passes", fleet: "Drivers and vehicles", procurement: "Demands, IPOs, challans and receiving", catalog: "Material catalog", attendance: "Attendance", leave_rotation: "Leave and rotation", activity: "Notifications, jobs, exports and announcements" };
+const RECORD_LABELS = { EMPLOYEE_RECORD: "Employee records (separated employees)", EMPLOYEE_DOCUMENT: "Withdrawn employee documents", EMPLOYEE_CONTRACT: "Ended employee contracts", ATTENDANCE: "Attendance records", LEAVE: "Decided leave requests", GATE_PASS: "Closed gate passes", PROCUREMENT: "Closed demands and IPOs", GOVERNANCE_AUDIT: "Administration audit (deletion evidence is always kept)" };
 const STATUS_TONE = { PREVIEWED: "neutral", DB_COMMITTED: "warning", COMPLETED: "success", FAILED: "danger", CANCELLED: "neutral" };
 
 export function DataManagementPanel() {
@@ -30,6 +32,7 @@ export function DataManagementPanel() {
   const [error, setError] = useState("");
   const [kind, setKind] = useState("PURGE_RECORDS");
   const [module, setModule] = useState("activity");
+  const [recordType, setRecordType] = useState("EMPLOYEE_RECORD");
   const [candidates, setCandidates] = useState([]);
   const [chosen, setChosen] = useState(new Set());
   const [operation, setOperation] = useState(null);
@@ -55,7 +58,7 @@ export function DataManagementPanel() {
   async function preview() {
     setBusy(true); setMessage(null);
     try {
-      const scope = kind === "MODULE_RESET" ? { module } : kind === "PURGE_RECORDS" ? { documentIds: [...chosen] } : kind === "ACCOUNT_CLEANUP" ? { userIds: [...chosen] } : {};
+      const scope = kind === "RETENTION_PURGE" ? { recordType } : kind === "MODULE_RESET" ? { module } : kind === "PURGE_RECORDS" ? { documentIds: [...chosen] } : kind === "ACCOUNT_CLEANUP" ? { userIds: [...chosen] } : {};
       const r = await apiClient.post("/cms/data-operations/preview", { kind, scope, idempotencyKey: crypto.randomUUID() });
       setOperation(r.data); setConfirmation("");
     } catch (e) { setMessage({ tone: "error", text: e.message }); } finally { setBusy(false); }
@@ -91,6 +94,13 @@ export function DataManagementPanel() {
             </Select>
           </FormField>
         )}
+        {kind === "RETENTION_PURGE" && (
+          <FormField label="Record type" htmlFor="dm-record-type" hint="Only records past an approved retention policy, not under a legal hold, with nothing else still referring to them.">
+            <Select id="dm-record-type" value={recordType} onChange={(e) => { setRecordType(e.target.value); setOperation(null); }}>
+              {Object.entries(RECORD_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </Select>
+          </FormField>
+        )}
         {selectable && (
           <fieldset>
             <legend>{kind === "PURGE_RECORDS" ? "Withdrawn documents" : "Inactive accounts"}</legend>
@@ -107,6 +117,9 @@ export function DataManagementPanel() {
             <h3>Preview</h3>
             <p>{plan.tables.filter((t) => Number(t.rows) > 0).reduce((sum, t) => sum + Number(t.rows), 0)} record(s) and {plan.files} file(s) would be removed.</p>
             <ul>{plan.tables.filter((t) => Number(t.rows) > 0).map((t) => <li key={t.table}>{formatEnumLabel(t.table)}: {t.rows}</li>)}</ul>
+            {plan.excluded && (
+              <p className={styles.secondary}>Kept: {plan.excluded.legalHold} under legal hold, {plan.excluded.dependentRetention} with related records still inside their retention period, {plan.excluded.stillReferenced} still referred to by other records, {plan.excluded.outsideScope} outside your site.</p>
+            )}
             {blocked ? (
               <div role="alert"><strong>This operation cannot run:</strong><ul>{plan.blockers.map((b) => <li key={b}>{b}</li>)}</ul></div>
             ) : hasPermission("data_management.execute") ? (

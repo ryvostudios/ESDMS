@@ -140,3 +140,31 @@ test("bulk deactivation applies the single-account rules to each account", async
   assert.deepEqual((await pool.query("SELECT bool_and(NOT is_active) AS off FROM users WHERE id = ANY($1::uuid[])", [[a, b]])).rows[0], { off: true });
   assert.equal((await pool.query("SELECT is_active FROM users WHERE id = $1", [ceoId])).rows[0].is_active, true);
 });
+
+test("the CEO can delegate employee-document administration to the IT Manager without granting confidential data", async () => {
+  const email = `pf-it-${run}@test.eset.local`;
+  const itId = (await pool.query("INSERT INTO users (email, password_hash, full_name, role_id, site_id) VALUES ($1,(SELECT password_hash FROM users WHERE email='hr@test.eset.local'),'PF IT',(SELECT id FROM roles WHERE name='IT_MANAGER'),$2) RETURNING id", [email, users.mainSite])).rows[0].id;
+  const itPlain = await authHeader(server.baseUrl, email);
+  const emp = (await call(hr, "POST", "/employees", { employeeCode: `PF-DOC-${run}`, fullLegalName: "Doc Person", joiningDate: "2026-01-01", confirmDuplicateOverride: true })).body.data.id;
+  const type = (await call(hr, "POST", "/workforce-config/document-types", { name: `PF Doc ${run}`, allowedMimeTypes: ["application/pdf"], verificationRequired: false, expiryRequired: false })).body.data.id;
+  const upload = () => {
+    const form = new FormData();
+    form.append("documentTypeId", type);
+    form.append("file", new Blob([Buffer.from("%PDF-1.4\n%pf\n1 0 obj<<>>endobj\ntrailer<<>>")], { type: "application/pdf" }), "pf.pdf");
+    return apiRequest(server.baseUrl, "POST", `/api/v1/employees/${emp}/documents`, { token: itPlain, body: form, isForm: true });
+  };
+  assert.equal((await upload()).status, 403, "no document authority by default");
+  for (const code of ["employees.view", "employee_documents.view", "employee_documents.manage", "employee_documents.download", "employee_documents.withdraw"]) {
+    const r = await call(ceo, "PUT", `/users/${itId}/permissions/${code}`, { effect: "GRANT", reason: "Document administration delegated by the CEO" });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+  }
+  const up = await upload();
+  assert.equal(up.status, 201, JSON.stringify(up.body));
+  assert.equal((await call(itPlain, "GET", `/employees/${emp}/documents/${up.body.data.id}/download`)).status, 200);
+  const itStepped = await withStepUp(server.baseUrl, itPlain);
+  assert.equal((await call(itStepped, "POST", `/employees/${emp}/documents/${up.body.data.id}/withdraw`, { reason: "Wrong file uploaded" })).status, 200);
+  assert.equal((await call(itPlain, "GET", "/recycle-bin")).status, 200, "the Recycle Bin follows the withdraw permission");
+  assert.equal((await call(itPlain, "GET", `/employees/${emp}/compensation/current`)).status, 403, "compensation stays confidential");
+  // Other suites expect no IT Manager in the shared test data.
+  await pool.query("UPDATE users SET role_id = (SELECT id FROM roles WHERE name = 'EMPLOYEE'), is_active = false WHERE id = $1", [itId]);
+});

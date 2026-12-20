@@ -9,7 +9,7 @@ let permissions = new Set(["data_management.view", "data_management.execute"]);
 vi.mock("../../core/auth/AuthContext.jsx", () => ({ useAuth: () => ({ user: { role }, hasPermission: (c) => permissions.has(c) }) }));
 afterEach(() => { cleanup(); vi.clearAllMocks(); role = "CEO"; permissions = new Set(["data_management.view", "data_management.execute"]); });
 
-const overview = { operations: [], evidence: [], modules: ["activity", "gate_pass"], confirmations: { MODULE_RESET: "RESET MODULE", FULL_RESET: "RESET ALL OPERATIONAL DATA", PURGE_RECORDS: "DELETE PERMANENTLY" } };
+const overview = { operations: [], evidence: [], modules: ["activity", "gate_pass"], confirmations: { RETENTION_PURGE: "DELETE PERMANENTLY", MODULE_RESET: "RESET MODULE", FULL_RESET: "RESET ALL OPERATIONAL DATA", PURGE_RECORDS: "DELETE PERMANENTLY" } };
 function mockGets() {
   api.get.mockImplementation((p) => Promise.resolve({ data: p === "/cms/data-operations" ? overview : [] }));
 }
@@ -24,6 +24,18 @@ describe("Data Management Center (V2.1 Phase E)", () => {
     expect(api.post).toHaveBeenCalledWith("/cms/data-operations/preview", expect.objectContaining({ kind: "MODULE_RESET", scope: { module: "activity" } }));
     expect(screen.getByRole("alert").textContent).toMatch(/verified full backup/);
     expect(screen.queryByRole("button", { name: "Run operation" })).toBeNull();
+  });
+
+  test("record-level purge previews one record type and explains what is kept", async () => {
+    mockGets();
+    api.post.mockResolvedValueOnce({ data: { id: "op2", kind: "RETENTION_PURGE", plan: { tables: [{ table: "employees", rows: 2 }], files: 0, blockers: [],
+      excluded: { legalHold: 1, dependentRetention: 2, stillReferenced: 0, outsideScope: 0 } } } });
+    await act(async () => { render(<DataManagementPanel />); });
+    fireEvent.change(screen.getByLabelText("Operation"), { target: { value: "RETENTION_PURGE" } });
+    fireEvent.change(screen.getByLabelText("Record type"), { target: { value: "LEAVE" } });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Preview" })); });
+    expect(api.post).toHaveBeenCalledWith("/cms/data-operations/preview", expect.objectContaining({ kind: "RETENTION_PURGE", scope: { recordType: "LEAVE" } }));
+    expect(screen.getByText(/1 under legal hold, 2 with related records still inside their retention period/)).toBeTruthy();
   });
 
   test("a clean preview runs only after the exact confirmation phrase", async () => {
