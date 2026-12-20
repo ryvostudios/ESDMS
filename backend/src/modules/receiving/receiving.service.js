@@ -568,3 +568,35 @@ export async function confirmReceipt(actor, receiptId) {
 
   return getReceiptDetail(actor, receiptId);
 }
+
+// V2.1 Phase D: reject (void) a receipt that has not been confirmed — for
+// example the wrong quantity or the wrong challan was recorded. The record
+// stays (immutable history, status VOIDED with who/when/why) and its quantity
+// becomes receivable again. A COMPLETED receipt is never voided: it is the
+// confirmed evidence the challan, IPO and carry-forward rest on.
+export async function voidReceipt(actor, receiptId, { reason }) {
+  if (!actor.permissions.has(RECEIVING_CONFIRM_PERMISSION)) throw new ForbiddenError();
+  await withTransaction(async (client) => {
+    const preview = await repo.findReceiptById(client, receiptId);
+    if (!preview) throw new NotFoundError("Receipt not found.");
+    const ipoPreview = await ipoRepo.findIpoById(client, preview.ipo_id);
+    await demandRepo.lockById(client, ipoPreview.demand_id);
+    await ipoRepo.lockIpoById(client, preview.ipo_id);
+    await dcRepo.lockDcById(client, preview.dc_id);
+    const receipt = await repo.lockReceiptById(client, receiptId);
+    assertOwnDepartmentRecord(actor, receipt);
+    if (receipt.status === RECEIPT_STATUS.VOIDED) return;
+    if (receipt.status === RECEIPT_STATUS.COMPLETED) {
+      throw new ConflictError("A confirmed receipt is permanent evidence and cannot be voided. Record the problem as a discrepancy on a new receipt or correct the purchase instead.");
+    }
+    await client.query(
+      `UPDATE material_receipts SET status = 'VOIDED', voided_at = CURRENT_TIMESTAMP, voided_by_user_id = $2, void_reason = $3
+        WHERE id = $1`, [receiptId, actor.id, reason]);
+    await recordProcurementAudit(client, {
+      ipoId: receipt.ipo_id, entityType: ENTITY_TYPE, entityId: receiptId, actorUserId: actor.id,
+      action: "RECEIPT_VOIDED", previousStatus: receipt.status, newStatus: RECEIPT_STATUS.VOIDED,
+      metadata: { dcId: receipt.dc_id, reason },
+    });
+  });
+  return getReceiptDetail(actor, receiptId);
+}

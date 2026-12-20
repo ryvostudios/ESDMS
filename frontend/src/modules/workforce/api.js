@@ -81,6 +81,11 @@ export const getContractBlob = (id, contractId) => apiClient.getBlob(`/employees
 export const listEmployeeDocuments = (id) => apiClient.get(`/employees/${id}/documents`);
 export const uploadEmployeeDocument = (id, formData) => apiClient.post(`/employees/${id}/documents`, formData, { isForm: true });
 export const verifyDocument = (id, documentId, body) => apiClient.post(`/employees/${id}/documents/${documentId}/verify`, body);
+export const withdrawDocument = (id, documentId, body) => apiClient.post(`/employees/${id}/documents/${documentId}/withdraw`, body);
+export const listRecycleBin = () => apiClient.get("/recycle-bin");
+export const restoreRecycleBinItem = (itemId) => apiClient.post(`/recycle-bin/${itemId}/restore`, {});
+export const changeEmployeeId = (id, body) => apiClient.post(`/employees/${id}/employee-id`, body);
+export const deleteContractDraft = (id, contractId) => apiClient.del(`/employees/${id}/contracts/${contractId}`);
 export const requestDocument = (id, body) => apiClient.post(`/employees/${id}/documents/requests`, body);
 export const getDocumentBlob = (id, documentId) => apiClient.getBlob(`/employees/${id}/documents/${documentId}/download`);
 
@@ -128,11 +133,15 @@ export const listUsers = () => apiClient.get("/users");
 export const getUserPermissions = (id) => apiClient.get(`/users/${id}/permissions`);
 export const setUserPermission = (id, code, body) => apiClient.put(`/users/${id}/permissions/${encodeURIComponent(code)}`, body);
 export const removeUserPermission = (id, code) => apiClient.del(`/users/${id}/permissions/${encodeURIComponent(code)}`);
-export const assignUserBundle = (id, code) => apiClient.put(`/users/${id}/bundles/${encodeURIComponent(code)}`, {});
+export const assignUserBundle = (id, code, body = {}) => apiClient.put(`/users/${id}/bundles/${encodeURIComponent(code)}`, body);
+export const changeUserEmail = (id, body) => apiClient.post(`/users/${id}/email`, body);
+export const requireUserPasswordChange = (id, reason) => apiClient.post(`/users/${id}/require-password-change`, { reason });
+export const resetUserPassword = (id, reason) => apiClient.post(`/users/${id}/password/reset`, { reason });
 export const removeUserBundle = (id, code) => apiClient.del(`/users/${id}/bundles/${encodeURIComponent(code)}`);
 export const changeUserRole = (id, role) => apiClient.patch(`/users/${id}/role`, { role });
 export const activateUser = (id) => apiClient.post(`/users/${id}/activate`, {});
 export const deactivateUser = (id) => apiClient.post(`/users/${id}/deactivate`, {});
+export const revokeUserSessions = (id, reason) => apiClient.post(`/users/${id}/sessions/revoke`, { reason });
 export const regenerateTempPassword = (id) => apiClient.post(`/users/${id}/regenerate-temp-password`, {});
 
 // Business history: an append-only record of what happened to an Employee.
@@ -158,3 +167,19 @@ export const getMyDocumentVersions = (documentTypeId) => apiClient.get(`/me/docu
 // never rewritten; this records what became of it.
 export const transitionContract = (id, contractId, body) =>
   apiClient.post(`/employees/${id}/contracts/${contractId}/transition`, body);
+
+// V2.1 Phase C: delete only if never used (the server refuses otherwise).
+export const deleteDepartment = (id) => apiClient.del(`/departments/${id}`);
+export const deletePosition = (id) => apiClient.del(`/positions/${id}`);
+export const deleteEmploymentType = (id) => apiClient.del(`/employment-types/${id}`);
+// V2.1 Phase D account administration.
+export const createUser = (body) => apiClient.post("/users", body);
+export const changeUserDetails = (id, body) => apiClient.patch(`/users/${id}/details`, body);
+export const userAssignmentOptions = () => apiClient.get("/users/assignment-options");
+export const listDocumentRequests = (id) => apiClient.get(`/employees/${id}/documents/requests`);
+export const cancelDocumentRequest = (id, requestId) => apiClient.del(`/employees/${id}/documents/requests/${requestId}`);
+export const correctEmployeeName = (id, fullLegalName) => apiClient.patch(`/employees/${id}`, { fullLegalName });
+export const correctAssignment = (id, assignmentId, body) => apiClient.post(`/employees/${id}/assignments/${assignmentId}/correct`, body);
+export const reverseTransfer = (id, assignmentId, reason) => apiClient.post(`/employees/${id}/assignments/${assignmentId}/reverse`, { reason });
+export const bulkEmployees = (body) => apiClient.post("/employees/bulk", body);
+export const bulkDeactivateUsers = (userIds) => apiClient.post("/users/bulk/deactivate", { userIds });

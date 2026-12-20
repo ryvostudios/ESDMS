@@ -3,7 +3,9 @@ import { useParams } from "react-router-dom";
 import { ApiError } from "../../../core/api/client.js";
 import { useAuth } from "../../../core/auth/AuthContext.jsx";
 import { Button } from "../../../shared/components/Button.jsx";
-import { FormField, Input, Select } from "../../../shared/components/FormField.jsx";
+import { FormField, Input, Select, Textarea } from "../../../shared/components/FormField.jsx";
+import { Dialog } from "../../../shared/components/Dialog.jsx";
+import dialogStyles from "../../../shared/components/Dialog.module.css";
 import { LoadingState, EmptyState } from "../../../shared/components/StatePanel.jsx";
 import { RecordErrorState } from "../../../shared/components/RecordErrorState.jsx";
 import { ConfirmActionDialog } from "../../../shared/components/ConfirmActionDialog.jsx";
@@ -15,6 +17,7 @@ import { EMPLOYEE_STATUS_TONE } from "../constants.js";
 import * as api from "../api.js";
 import { ProfilePhoto } from "../components/ProfilePhoto.jsx";
 import styles from "./EmployeeDetailPage.module.css";
+import { useOptionList } from "../../../shared/options/useOptionList.js";
 
 // Mirrors employees.service.js's ALLOWED_STATUS_TRANSITIONS exactly — the
 // backend remains authoritative; this only keeps the UI from offering a
@@ -45,6 +48,8 @@ export function EmployeeDetailPage() {
   const [error, setError] = useState(null);
   const [tab, setTab] = useState("Overview");
   const [sites, setSites] = useState([]);
+  const [changeIdOpen, setChangeIdOpen] = useState(false);
+  const [correctNameOpen, setCorrectNameOpen] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -85,7 +90,36 @@ export function EmployeeDetailPage() {
           <h1 className={styles.identityName}>{employee.fullLegalName}</h1>
           <StatusBadge tone={EMPLOYEE_STATUS_TONE[employee.status] || "neutral"} label={formatEnumLabel(employee.status)} />
         </div>
-        <p className={styles.identityCode}>{employee.employeeCode}</p>
+        <p className={styles.identityCode}>
+          {employee.employeeCode}
+          {hasPermission("employees.id_change") && (
+            <>
+              {" "}
+              <Button variant="secondary" onClick={() => setChangeIdOpen(true)}>
+                Change Employee ID
+              </Button>
+            </>
+          )}
+          {hasPermission("employees.update") && (
+            <>
+              {" "}
+              <Button variant="secondary" onClick={() => setCorrectNameOpen(true)}>Correct name</Button>
+            </>
+          )}
+        </p>
+        <CorrectNameDialog
+          key={`${employee.id}-${correctNameOpen}`}
+          open={correctNameOpen}
+          employee={employee}
+          onClose={() => setCorrectNameOpen(false)}
+          onChanged={load}
+        />
+        <ChangeEmployeeIdDialog
+          open={changeIdOpen}
+          employee={employee}
+          onClose={() => setChangeIdOpen(false)}
+          onChanged={load}
+        />
         <div className={styles.identityMeta}>
           <span>{employee.positionName || "No position"}</span>
           <span>{employee.departmentName || "No department"}</span>
@@ -203,10 +237,13 @@ function AssignmentsTab({ employee, hasPermission, onChanged }) {
       <h3 className={styles.actionGroupTitle}>Assignment history</h3>
       {history.length === 0 && <p className={styles.detailValue}>No assignment history yet.</p>}
       <ul className={styles.historyList}>
-        {history.map((item) => (
+        {history.map((item, index) => (
           <li key={item.id} className={styles.historyRow}>
             <span className={styles.historyDate}>{item.effective_date}</span>
             <span>{item.department_name || "No department"} · {item.position_name || "No position"}</span>
+            {index === 0 && hasPermission("employees.transfer") && (
+              <AssignmentCorrection employeeId={employee.id} item={item} canReverse={history.length > 1} onDone={() => { load(); onChanged(); }} />
+            )}
           </li>
         ))}
       </ul>
@@ -274,6 +311,7 @@ function AssignmentsTab({ employee, hasPermission, onChanged }) {
 }
 
 function OverviewTab({ employee, onChanged, hasPermission }) {
+  const separationReasons = useOptionList("separation_reason", [["RESIGNATION", "Resignation"], ["END_OF_CONTRACT", "End of contract"], ["RETIREMENT", "Retirement"], ["TERMINATION_FOR_CAUSE", "Termination for cause"], ["REDUNDANCY", "Redundancy"], ["MUTUAL_AGREEMENT", "Mutual agreement"], ["OTHER", "Other"]]);
   const [message, setMessage] = useState(null);
   const [email, setEmail] = useState("");
   const [linkableUsers, setLinkableUsers] = useState(null);
@@ -340,8 +378,8 @@ function OverviewTab({ employee, onChanged, hasPermission }) {
   // linked User is still active) are shown INSIDE the dialog by
   // ConfirmActionDialog/ReasonActionDialog itself, which also keeps the
   // dialog open on failure — nothing to catch here.
-  async function submitStatusChange(status, reason) {
-    await api.changeEmployeeStatus(employee.id, reason ? { status, reason } : { status });
+  async function submitStatusChange(status, reason, separationReason) {
+    await api.changeEmployeeStatus(employee.id, { status, ...(reason ? { reason } : {}), ...(separationReason ? { separationReason } : {}) });
     onChanged();
   }
 
@@ -458,7 +496,8 @@ function OverviewTab({ employee, onChanged, hasPermission }) {
             title={`Change status to ${pendingStatus}`}
             message={`This permanently changes the employee's status to ${pendingStatus}. A reason is required.`}
             confirmLabel="Confirm"
-            onConfirm={(reason) => submitStatusChange(pendingStatus, reason)}
+            choice={{ label: "Separation reason", options: separationReasons.options }}
+            onConfirm={(reason, separationReason) => submitStatusChange(pendingStatus, reason, separationReason)}
           />
         ) : (
           <ConfirmActionDialog
@@ -549,6 +588,7 @@ function CompensationTab({ employeeId, hasPermission }) {
 function ContractsTab({ employeeId, hasPermission }) {
   const [contracts, setContracts] = useState([]);
   const [message, setMessage] = useState(null);
+  const [deleteDraft, setDeleteDraft] = useState(null);
 
   const load = useCallback(async () => {
     try {
@@ -624,6 +664,15 @@ function ContractsTab({ employeeId, hasPermission }) {
     <div>
       {message && <p role="alert">{message}</p>}
       {hasPermission("contract.create") && <Button onClick={createDraft}>New draft contract</Button>}
+      <ConfirmActionDialog
+        open={Boolean(deleteDraft)}
+        onClose={() => setDeleteDraft(null)}
+        title="Delete draft contract"
+        message={deleteDraft ? `Delete draft ${deleteDraft.contract_number}? Drafts were never issued, so this removes it and any uploaded draft file. Finalized contracts can never be deleted.` : ""}
+        confirmLabel="Delete draft"
+        variant="danger"
+        onConfirm={async () => { await api.deleteContractDraft(employeeId, deleteDraft.id); setDeleteDraft(null); load(); }}
+      />
       {contracts.map((c) => (
         <div key={c.id}>
           <p>
@@ -634,6 +683,11 @@ function ContractsTab({ employeeId, hasPermission }) {
               <ContractDraftFields contract={c} onSave={saveDraftDetails} />
               <input type="file" accept="application/pdf" onChange={(e) => uploadFile(c.id, e)} />
             </>
+          )}
+          {c.status === "DRAFT" && hasPermission("contract.edit_draft") && (
+            <Button variant="danger" onClick={() => setDeleteDraft(c)}>
+              Delete draft
+            </Button>
           )}
           {c.status === "DRAFT" && c.has_file && hasPermission("contract.finalize") && (
             <Button onClick={() => finalize(c.id)}>Finalize (becomes immutable)</Button>
@@ -666,6 +720,8 @@ function ContractsTab({ employeeId, hasPermission }) {
 // incomplete finalization regardless of what this form does — these controls
 // exist so a legitimate user can satisfy that rule, not to enforce it.
 function ContractDraftFields({ contract, onSave }) {
+  const contractTypes = useOptionList("contract_type", [], contract.contract_type);
+  const [contractType, setContractType] = useState(contract.contract_type ?? "");
   const [effectiveStartDate, setEffectiveStartDate] = useState(contract.effective_start_date?.slice(0, 10) ?? "");
   const [termsSummary, setTermsSummary] = useState(contract.terms_summary ?? "");
 
@@ -673,9 +729,15 @@ function ContractDraftFields({ contract, onSave }) {
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        onSave(contract.id, { effectiveStartDate, termsSummary });
+        onSave(contract.id, { effectiveStartDate, termsSummary, ...(contractType ? { contractType } : {}) });
       }}
     >
+      <FormField label="Contract type" htmlFor={`contractType-${contract.id}`}>
+        <Select id={`contractType-${contract.id}`} value={contractType} onChange={(e) => setContractType(e.target.value)}>
+          <option value="">Not specified</option>
+          {contractTypes.options.map((option) => <option key={option.code} value={option.code}>{option.label}</option>)}
+        </Select>
+      </FormField>
       <FormField label="Effective start date" htmlFor={`contractStart-${contract.id}`}>
         <Input
           id={`contractStart-${contract.id}`}
@@ -705,6 +767,9 @@ function DocumentsTab({ employeeId, hasPermission }) {
   const [file, setFile] = useState(null);
   const [openVersionsFor, setOpenVersionsFor] = useState(null);
   const [versions, setVersions] = useState([]);
+  const [withdrawTarget, setWithdrawTarget] = useState(null);
+  const [requests, setRequests] = useState([]);
+  const [cancelRequestTarget, setCancelRequestTarget] = useState(null);
 
   // Loaded on demand rather than with the list: most viewers only ever need
   // the current version, and a request per document type on every open would
@@ -724,6 +789,8 @@ function DocumentsTab({ employeeId, hasPermission }) {
     const response = await api.listEmployeeDocuments(employeeId);
     setDocuments(response.data);
     if (hasPermission("employee_documents.manage")) {
+      const requestResponse = await api.listDocumentRequests(employeeId).catch(() => ({ data: [] }));
+      setRequests(requestResponse.data);
       const typeResponse = await api.listDocumentTypesManage(); setTypes(typeResponse.data.filter((type) => type.hr_can_upload ?? type.can_upload)); if (!documentTypeId && typeResponse.data[0]) setDocumentTypeId(typeResponse.data[0].id);
     }
   }, [employeeId, hasPermission, documentTypeId]);
@@ -743,18 +810,48 @@ function DocumentsTab({ employeeId, hasPermission }) {
 
   return (
     <div>
+      <ReasonActionDialog
+        open={Boolean(withdrawTarget)}
+        onClose={() => setWithdrawTarget(null)}
+        title="Withdraw document"
+        message={withdrawTarget ? `Withdraw ${withdrawTarget.document_type_name} v${withdrawTarget.version} (uploaded by mistake)? It moves to the Recycle Bin and can be restored there. The previous version, if any, becomes current again.` : ""}
+        confirmLabel="Withdraw"
+        minLength={5}
+        onConfirm={async (reason) => { await api.withdrawDocument(employeeId, withdrawTarget.id, { reason }); setWithdrawTarget(null); load(); }}
+      />
       {hasPermission("employee_documents.manage") && <form onSubmit={upload}><FormField label="Document type" htmlFor="employeeDocumentType"><Select id="employeeDocumentType" value={documentTypeId} onChange={(e) => setDocumentTypeId(e.target.value)}>{types.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}</Select></FormField><FormField label="File" htmlFor="employeeDocumentFile"><input id="employeeDocumentFile" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files?.[0] || null)} required /></FormField><Button type="submit" disabled={!file}>Upload new version</Button></form>}
+      {requests.length > 0 && (
+        <section>
+          <h3>Pending document requests</h3>
+          {requests.map((request) => (
+            <p key={request.id}>
+              {request.document_type_name ?? "Document"} — requested {request.created_at ? formatDateTime(request.created_at) : ""}{request.note ? ` · ${request.note}` : ""}{" "}
+              <Button variant="secondary" onClick={() => setCancelRequestTarget(request)}>Cancel request</Button>
+            </p>
+          ))}
+          <ConfirmActionDialog
+            open={Boolean(cancelRequestTarget)}
+            onClose={() => setCancelRequestTarget(null)}
+            title="Cancel document request"
+            message="Cancel this request? The employee will no longer be asked to upload this document."
+            confirmLabel="Cancel request"
+            variant="danger"
+            onConfirm={async () => { await api.cancelDocumentRequest(employeeId, cancelRequestTarget.id); setCancelRequestTarget(null); load(); }}
+          />
+        </section>
+      )}
       {documents.map((d) => (
         <p key={d.id}>
           {d.document_type_name} — v{d.version} — {d.verification_status}
           {hasPermission("employee_documents.download") && <Button variant="secondary" onClick={() => download(d)}>Download</Button>}
+          {hasPermission("employee_documents.withdraw") && <Button variant="danger" onClick={() => setWithdrawTarget(d)}>Withdraw</Button>}
           {/* Superseded versions are retained, never overwritten, so the
               history is the only way to reach an earlier one. The endpoint
               has always existed; nothing called it. */}
           <Button variant="secondary" onClick={() => toggleVersions(d.document_type_id)}>
             {openVersionsFor === d.document_type_id ? "Hide versions" : "Version history"}
           </Button>
-          {hasPermission("employee_documents.manage") && <Button variant="secondary" onClick={async () => { await api.requestDocument(employeeId, { documentTypeId: d.document_type_id, note: "Replacement requested" }); }}>Request replacement</Button>}
+          {hasPermission("employee_documents.manage") && <Button variant="secondary" onClick={async () => { await api.requestDocument(employeeId, { documentTypeId: d.document_type_id, note: "Replacement requested" }); load(); }}>Request replacement</Button>}
           {hasPermission("employee_documents.verify") && d.verification_status === "UPLOADED" && (
             <>
               {" "}
@@ -929,4 +1026,181 @@ function summaryText(summary) {
 function humanizeKey(key) {
   const words = key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase();
   return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+// V2.1 Phase A: audited Employee ID change. The backend checks the revision,
+// letter-case uniqueness, permission, scope and step-up (prompted by the API
+// client automatically); errors stay inside the dialog.
+function ChangeEmployeeIdDialog({ open, employee, onClose, onChanged }) {
+  const [newEmployeeId, setNewEmployeeId] = useState("");
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  function close() {
+    setNewEmployeeId("");
+    setReason("");
+    setError(null);
+    onClose();
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    if (submitting) return;
+    if (!/^[A-Za-z0-9_-]{2,30}$/.test(newEmployeeId.trim())) {
+      setError("Use 2–30 letters, numbers, hyphens or underscores.");
+      return;
+    }
+    if (reason.trim().length < 5) {
+      setError("Please give a reason of at least 5 characters.");
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    try {
+      await api.changeEmployeeId(employee.id, { newEmployeeId: newEmployeeId.trim(), reason: reason.trim(), revision: employee.revision });
+      close();
+      onChanged();
+    } catch (err) {
+      setError(err.message || "Unable to change the Employee ID.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onClose={close} title="Change Employee ID" labelledBy="change-employee-id-title">
+      <form onSubmit={submit}>
+        <p className={dialogStyles.message}>
+          Current Employee ID: <strong>{employee.employeeCode}</strong>. Attendance, leave, documents and every other
+          record stay linked. Future imports and searches must use the new ID. The change is recorded in History and the audit log.
+        </p>
+        <FormField label="New Employee ID" htmlFor="new-employee-id" required>
+          <Input id="new-employee-id" value={newEmployeeId} maxLength={30} autoComplete="off" onChange={(e) => setNewEmployeeId(e.target.value)} disabled={submitting} />
+        </FormField>
+        <FormField label="Reason" htmlFor="change-employee-id-reason" required>
+          <Textarea id="change-employee-id-reason" value={reason} rows={3} maxLength={500} onChange={(e) => setReason(e.target.value)} disabled={submitting} />
+        </FormField>
+        {error && <p className={dialogStyles.errorMessage} role="alert">{error}</p>}
+        <div className={dialogStyles.actions}>
+          <Button variant="secondary" type="button" onClick={close} disabled={submitting}>Cancel</Button>
+          <Button type="submit" loading={submitting}>Change Employee ID</Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+// V2.1 Phase D: correct a misspelled legal name (employees.update). Linked
+// records keep their internal identity; the change is recorded in History.
+function CorrectNameDialog({ open, employee, onClose, onChanged }) {
+  const [name, setName] = useState(employee.fullLegalName ?? "");
+  const [error, setError] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+  async function submit(event) {
+    event.preventDefault();
+    if (submitting || !name.trim()) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      await api.correctEmployeeName(employee.id, name.trim());
+      onClose();
+      onChanged();
+    } catch (err) {
+      setError(err.message || "Unable to correct the name.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+  return (
+    <Dialog open={open} onClose={onClose} title="Correct legal name" labelledBy="correct-name-title">
+      <form onSubmit={submit}>
+        <FormField label="Full legal name" htmlFor="correct-legal-name" required>
+          <Input id="correct-legal-name" value={name} maxLength={150} onChange={(e) => setName(e.target.value)} disabled={submitting} />
+        </FormField>
+        {error && <p className={dialogStyles.errorMessage} role="alert">{error}</p>}
+        <div className={dialogStyles.actions}>
+          <Button variant="secondary" type="button" onClick={onClose} disabled={submitting}>Cancel</Button>
+          <Button type="submit" loading={submitting} disabled={!name.trim() || name.trim() === employee.fullLegalName}>Save name</Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+// V2.1 Phase D: correct the current assignment in place (same site) or
+// reverse a mistaken latest transfer. Earlier assignments are history.
+function AssignmentCorrection({ employeeId, item, canReverse, onDone }) {
+  const [mode, setMode] = useState(null);
+  const [departments, setDepartments] = useState([]);
+  const [positions, setPositions] = useState([]);
+  const [values, setValues] = useState({ departmentId: item.department_id ?? "", positionId: item.position_id ?? "", effectiveDate: item.effective_date, reason: "" });
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  function openCorrect() {
+    setMode("correct");
+    api.listDepartments(item.site_id).then((r) => setDepartments(r.data)).catch(() => {});
+    api.listPositions(item.site_id).then((r) => setPositions(r.data)).catch(() => {});
+  }
+  async function submit(event) {
+    event.preventDefault();
+    if (values.reason.trim().length < 5) { setError("Please give a reason of at least 5 characters."); return; }
+    setBusy(true);
+    setError(null);
+    try {
+      await api.correctAssignment(employeeId, item.id, {
+        departmentId: values.departmentId || null, positionId: values.positionId || null,
+        effectiveDate: values.effectiveDate, reason: values.reason.trim(),
+      });
+      setMode(null);
+      onDone();
+    } catch (err) {
+      setError(err.message || "Unable to correct this assignment.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      {" "}<Button variant="secondary" onClick={openCorrect}>Correct</Button>
+      {canReverse && <>{" "}<Button variant="danger" onClick={() => setMode("reverse")}>Reverse transfer</Button></>}
+      <Dialog open={mode === "correct"} onClose={() => setMode(null)} title="Correct current assignment" labelledBy="correct-assignment-title">
+        <form onSubmit={submit}>
+          <p className={dialogStyles.message}>Fix a mistake in the current assignment at the same site. The previous values stay in History. To move the employee to another site, use a transfer.</p>
+          <FormField label="Department" htmlFor="correct-department">
+            <Select id="correct-department" value={values.departmentId} onChange={(e) => setValues({ ...values, departmentId: e.target.value })}>
+              <option value="">No department</option>
+              {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+            </Select>
+          </FormField>
+          <FormField label="Position" htmlFor="correct-position">
+            <Select id="correct-position" value={values.positionId} onChange={(e) => setValues({ ...values, positionId: e.target.value })}>
+              <option value="">No position</option>
+              {positions.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </Select>
+          </FormField>
+          <FormField label="Effective date" htmlFor="correct-effective">
+            <Input id="correct-effective" type="date" value={values.effectiveDate} onChange={(e) => setValues({ ...values, effectiveDate: e.target.value })} />
+          </FormField>
+          <FormField label="Reason" htmlFor="correct-reason" required>
+            <Textarea id="correct-reason" rows={2} maxLength={500} value={values.reason} onChange={(e) => setValues({ ...values, reason: e.target.value })} />
+          </FormField>
+          {error && <p className={dialogStyles.errorMessage} role="alert">{error}</p>}
+          <div className={dialogStyles.actions}>
+            <Button variant="secondary" type="button" onClick={() => setMode(null)} disabled={busy}>Cancel</Button>
+            <Button type="submit" loading={busy}>Save correction</Button>
+          </div>
+        </form>
+      </Dialog>
+      <ReasonActionDialog
+        open={mode === "reverse"}
+        onClose={() => setMode(null)}
+        title="Reverse transfer"
+        message="Remove this transfer because it was recorded by mistake. The previous assignment (and site) becomes current again; the removed transfer stays in History and the audit log."
+        confirmLabel="Reverse transfer"
+        minLength={5}
+        onConfirm={async (reason) => { await api.reverseTransfer(employeeId, item.id, reason); setMode(null); onDone(); }}
+      />
+    </>
+  );
 }

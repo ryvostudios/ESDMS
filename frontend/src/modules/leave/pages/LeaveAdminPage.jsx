@@ -8,6 +8,7 @@ import { StatusBadge } from "../../../shared/components/StatusBadge.jsx";
 import { formatDate } from "../../../shared/utilities/datetime.js";
 import { downloadBlob } from "../../../shared/utilities/download.js";
 import { ImportPanel, ReportList } from "../../../shared/components/WorkbookPanels.jsx";
+import { BulkAdjustDialog } from "../../../shared/components/BulkAdjustDialog.jsx";
 import { leaveApi } from "../api.js";
 import { WEEKDAYS, days, describeRules } from "../leave-format.js";
 import styles from "../Leave.module.css";
@@ -245,7 +246,11 @@ function Balances({ types }) {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState(null);
   const [dialog, setDialog] = useState(null);
+  const [selected, setSelected] = useState(new Set());
+  const [bulkOpen, setBulkOpen] = useState(false);
   const close = useCallback(() => setDialog(null), [setDialog]);
+  const canBulk = hasPermission("leave.adjust");
+  const toggle = (id) => setSelected((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   const load = useCallback(() => (typeId ? leaveApi.balances({ leaveTypeId: typeId, search: search || undefined }).then((r) => setRows(r.data)).catch((e) => setError(e.message)) : Promise.resolve()), [typeId, search]);
   useEffect(() => {
     const t = setTimeout(load, 250);
@@ -262,9 +267,9 @@ function Balances({ types }) {
       {!rows ? <LoadingState /> : (
         <div className={styles.tableWrap}>
           <table className={styles.table}>
-            <thead><tr><th>Employee</th><th>Granted</th><th>Available</th><th>Awaiting decision</th><th>Expired</th><th>Next expiry</th><th /></tr></thead>
+            <thead><tr>{canBulk && <th><span className={styles.meta}>Select</span></th>}<th>Employee</th><th>Granted</th><th>Available</th><th>Awaiting decision</th><th>Expired</th><th>Next expiry</th><th /></tr></thead>
             <tbody>{rows.map((r) => (
-              <tr key={r.employeeId}><td>{r.name} <span className={styles.meta}>{r.employeeCode}</span></td><td>{days(r.earnedDays)}</td><td>{days(r.availableDays)}</td>
+              <tr key={r.employeeId}>{canBulk && <td><input type="checkbox" aria-label={`Select ${r.name}`} checked={selected.has(r.employeeId)} onChange={() => toggle(r.employeeId)} /></td>}<td>{r.name} <span className={styles.meta}>{r.employeeCode}</span></td><td>{days(r.earnedDays)}</td><td>{days(r.availableDays)}</td>
                 <td>{days(r.pendingDays)}</td><td>{days(r.expiredDays)}</td><td>{r.nextExpiry ? formatDate(r.nextExpiry) : "—"}</td>
                 <td className={styles.rowActions}>
                   {hasPermission("leave.adjust") && <Button variant="secondary" onClick={() => setDialog({ kind: "adjust", row: r })}>Adjust</Button>}
@@ -273,6 +278,19 @@ function Balances({ types }) {
             ))}</tbody>
           </table>
         </div>
+      )}
+      {canBulk && rows?.length > 0 && (
+        <p><Button variant="secondary" disabled={!selected.size} onClick={() => setBulkOpen(true)}>Adjust selected ({selected.size})</Button></p>
+      )}
+      {bulkOpen && (
+        <BulkAdjustDialog
+          open
+          title="Adjust leave balances"
+          employees={(rows ?? []).filter((r) => selected.has(r.employeeId))}
+          onClose={() => setBulkOpen(false)}
+          onRun={(body) => leaveApi.bulkAdjust({ ...body, leaveTypeId: typeId }).then((r) => r.data)}
+          onApplied={() => { setSelected(new Set()); load(); }}
+        />
       )}
       {dialog && <BalanceDialog dialog={dialog} typeId={typeId} onClose={close} onDone={load} />}
     </section>

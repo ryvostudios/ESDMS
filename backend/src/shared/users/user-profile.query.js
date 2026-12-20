@@ -14,6 +14,11 @@
 // bundles - individual DENY (docs/DECISIONS.md). Parameterised by the
 // expression naming the permission so both the per-user aggregate and the
 // single-capability test use identical logic.
+// V2.1 Phase B: a time-limited GRANT or bundle assignment counts only inside
+// its window, evaluated against now() on every request (no expiry job, no cache).
+export const DELEGATION_WINDOW_OPEN = (alias) =>
+  `(${alias}.starts_at IS NULL OR ${alias}.starts_at <= now()) AND (${alias}.expires_at IS NULL OR ${alias}.expires_at > now())`;
+
 export function effectivePermissionExists(permissionIdExpression) {
   return `(
     (
@@ -24,6 +29,7 @@ export function effectivePermissionExists(permissionIdExpression) {
       OR EXISTS (
         SELECT 1 FROM user_permission_overrides o
         WHERE o.user_id = u.id AND o.permission_id = ${permissionIdExpression} AND o.effect = 'GRANT'
+          AND ${DELEGATION_WINDOW_OPEN("o")}
       )
       OR EXISTS (
         SELECT 1
@@ -31,6 +37,7 @@ export function effectivePermissionExists(permissionIdExpression) {
         JOIN permission_bundles b ON b.id = uba.bundle_id AND b.is_active
         JOIN permission_bundle_permissions bp ON bp.bundle_id = b.id
         WHERE uba.user_id = u.id AND bp.permission_id = ${permissionIdExpression}
+          AND ${DELEGATION_WINDOW_OPEN("uba")}
       )
     )
     AND NOT EXISTS (

@@ -70,6 +70,7 @@ export async function createDraft(actor, employeeId, input) {
       amendsContractId: amendsContract?.id,
       effectiveStartDate: input.effectiveStartDate,
       termsSummary: input.termsSummary,
+      contractType: input.contractType,
       createdByUserId: actor.id,
     });
     return contractMetadata(draft);
@@ -208,7 +209,19 @@ export async function deleteDraftContract(actor, employeeId, contractId) {
   if (!actor.permissions.has("contract.edit_draft")) throw new ForbiddenError();
   if (contract.status !== "DRAFT") throw new ForbiddenError("Only a DRAFT contract can be deleted.");
 
-  const deleted = await withTransaction((client) => repo.deleteDraft(client, contract.id));
+  const deleted = await withTransaction(async (client) => {
+    const row = await repo.deleteDraft(client, contract.id);
+    if (row) {
+      // The governance audit has no FK to the deleted draft (only employee).
+      await recordGovernanceAudit(client, {
+        actorUserId: actor.id,
+        targetEmployeeId: employeeId,
+        action: "CONTRACT_DRAFT_DELETED",
+        metadata: { contractId: contract.id, contractNumber: contract.contract_number, kind: contract.kind, hadFile: Boolean(row.storage_key) },
+      });
+    }
+    return row;
+  });
   if (!deleted) throw new ConflictError("Only a DRAFT contract can be deleted.");
   if (deleted.storage_key) await storageService.remove(deleted.storage_key);
 }

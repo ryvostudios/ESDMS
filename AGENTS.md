@@ -268,3 +268,44 @@ Recovery-point status, warnings and retention share the trusted predicate in
 X-07 blocks push, PR, merge and deployment until separately cleared. No comment
 marker such as `[skip render]` substitutes for verified deployment settings.
 Company Mail/Calendar/Company Files remain separately authorized future work.
+
+## 14. Administrative lifecycle standard (mandatory, V2.1)
+
+Every new business entity ships with its complete applicable administrative
+lifecycle in the graphical interface. Authorized personnel must be able to
+create, edit, correct, configure, archive, restore and delete eligible records
+without developer intervention, scripts or direct database access.
+
+- **Decide every operation explicitly.** For each new entity, record in
+  `docs/INVERSE_ACTION_AUDIT.md` which of create, view, edit, correct, amend,
+  replace, reverse, deactivate/archive, restore, delete (recoverable),
+  permanent purge, import, export and bulk apply, and how each is offered.
+- **A restricted operation needs a written reason.** "Not built yet" is not a
+  reason. Name the specific technical, legal or business-integrity
+  justification (for example: finalized financial record, signed or issued
+  document, append-only audit evidence, referenced by history) and the safe
+  alternative (reversal, amendment, supersession, archive).
+- **Prefer recoverable deletion.** Mistakes are withdrawn into the Recycle
+  Bin and restored from it. Permanent purge only ever follows an approved
+  retention policy, with no legal hold and no blocking dependency, and leaves
+  protected evidence.
+- **Enforce on the server and in the database.** Every operation checks
+  permission and record scope in the backend; invariants that must hold under
+  concurrency (uniqueness, last active CEO, protected identities) are database
+  constraints with concurrency tests, not application-only checks.
+- **Audit and confirm.** Consequential operations require confirmation in the
+  UI, a reason where the change alters meaning or history, step-up where the
+  operation is security-sensitive, and a governance audit record.
+- **Bulk and import follow one pattern.** Preview first (same checks, nothing
+  saved), then either all rows in one transaction or the normal single-record
+  operation per row with a per-row result. Imports create only; unique indexes
+  are the final arbiter.
+- **Permanent deletion lives in the database.** The API never holds owner
+  credentials; any new permanent-deletion scope is added to the
+  `dset_operation_*` SECURITY DEFINER functions (with retention, legal-hold,
+  backup and authority checks) and never as an ad-hoc DELETE in application
+  code. Database first, then storage.
+- **Keep the boundaries.** Administrative authority never implies
+  confidential HR/financial data access; never add unrestricted SQL, arbitrary
+  table editing or secrets access to the administration UI; never affect the
+  Permit System.

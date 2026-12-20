@@ -36,6 +36,20 @@ expected_critical_privileges(table_name, privilege_type) AS (
     ('attendance_records', 'SELECT'), ('attendance_records', 'INSERT'), ('attendance_records', 'UPDATE'),
     ('attendance_correction_requests', 'SELECT'), ('attendance_correction_requests', 'INSERT'), ('attendance_correction_requests', 'UPDATE'),
     ('attendance_correction_attachments', 'SELECT'), ('attendance_correction_attachments', 'INSERT'), ('attendance_correction_attachments', 'UPDATE'),
+    ('recycle_bin_items', 'SELECT'), ('recycle_bin_items', 'INSERT'), ('recycle_bin_items', 'UPDATE'),
+    ('retention_policies', 'SELECT'), ('retention_policies', 'INSERT'), ('retention_policies', 'UPDATE'),
+    ('legal_holds', 'SELECT'), ('legal_holds', 'INSERT'), ('legal_holds', 'UPDATE'),
+    ('data_operations', 'SELECT'), ('data_operations', 'INSERT'), ('data_operations', 'UPDATE'),
+    ('data_operation_items', 'SELECT'), ('data_operation_items', 'UPDATE'),
+    ('purge_evidence', 'SELECT'),
+    ('gate_pass_purposes', 'SELECT'), ('gate_pass_purposes', 'INSERT'), ('gate_pass_purposes', 'UPDATE'), ('gate_pass_purposes', 'DELETE'),
+    ('vehicle_types', 'SELECT'), ('vehicle_types', 'INSERT'), ('vehicle_types', 'UPDATE'), ('vehicle_types', 'DELETE'),
+    ('driver_types', 'SELECT'), ('driver_types', 'INSERT'), ('driver_types', 'UPDATE'), ('driver_types', 'DELETE'),
+    ('ipo_cancellation_categories', 'SELECT'), ('ipo_cancellation_categories', 'INSERT'), ('ipo_cancellation_categories', 'UPDATE'), ('ipo_cancellation_categories', 'DELETE'),
+    ('receipt_discrepancy_types', 'SELECT'), ('receipt_discrepancy_types', 'INSERT'), ('receipt_discrepancy_types', 'UPDATE'), ('receipt_discrepancy_types', 'DELETE'),
+    ('demand_exclusion_categories', 'SELECT'), ('demand_exclusion_categories', 'INSERT'), ('demand_exclusion_categories', 'UPDATE'), ('demand_exclusion_categories', 'DELETE'),
+    ('contract_types', 'SELECT'), ('contract_types', 'INSERT'), ('contract_types', 'UPDATE'), ('contract_types', 'DELETE'),
+    ('separation_reasons', 'SELECT'), ('separation_reasons', 'INSERT'), ('separation_reasons', 'UPDATE'), ('separation_reasons', 'DELETE'),
     ('attendance_amendments', 'SELECT'), ('attendance_amendments', 'INSERT'), ('attendance_amendments', 'UPDATE'),
     ('attendance_events', 'SELECT'), ('attendance_events', 'INSERT'), ('attendance_events', 'UPDATE'),
     ('rotation_policy_versions', 'SELECT'), ('rotation_policy_versions', 'INSERT'), ('rotation_policy_versions', 'UPDATE'),
@@ -96,7 +110,10 @@ runtime_accessible_tables AS (
 expected_functions(function_name, identity_arguments) AS (
   VALUES
     ('esdms_schema_migration_state', 'expected_name text'),
-    ('esdms_runtime_provisioning_version', '')
+    ('esdms_runtime_provisioning_version', ''),
+    ('dset_operation_plan', 'p_kind text, p_scope jsonb'),
+    ('dset_operation_execute', 'p_operation uuid'),
+    ('dset_plan_hash', 'p_plan jsonb')
 ),
 public_functions AS (
   SELECT p.oid, p.proname, pg_get_function_identity_arguments(p.oid) AS identity_arguments, p.proowner

@@ -443,6 +443,7 @@ const DATASETS = {
         LEFT JOIN LATERAL (
           SELECT SUM(mrl.received_quantity) AS received, SUM(mrl.discrepancy_quantity) AS discrepancy
           FROM material_receipt_lines mrl
+          JOIN material_receipts mr2 ON mr2.id = mrl.receipt_id AND mr2.status <> 'VOIDED'
           JOIN delivery_challan_lines dcl2 ON dcl2.id = mrl.dc_line_id
           WHERE dcl2.ipo_line_id = il.id
         ) recv ON true

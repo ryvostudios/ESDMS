@@ -7,6 +7,7 @@ import { setLineDispositions } from "../../material-demand/api.js";
 import { formatPkr } from "../utilities/money.js";
 import { PriceComparison } from "./PriceComparison.jsx";
 import styles from "./LineDispositionPanel.module.css";
+import { useOptionList } from "../../../shared/options/useOptionList.js";
 
 const EXCLUSION_CATEGORIES = [
   ["OUT_OF_BUDGET", "Out of budget"],
@@ -21,6 +22,7 @@ const EXCLUSION_CATEGORIES = [
 // line, its quantity and its estimate survive, and the department can carry
 // it forward into a later Demand.
 export function LineDispositionPanel({ detail, onChanged }) {
+  const exclusionCategories = useOptionList("demand_exclusion_category", EXCLUSION_CATEGORIES);
   const { hasPermission } = useAuth();
   const [draft, setDraft] = useState(() =>
     Object.fromEntries(
@@ -139,8 +141,8 @@ export function LineDispositionPanel({ detail, onChanged }) {
                                 }
                               >
                                 <option value="">Select…</option>
-                                {EXCLUSION_CATEGORIES.map(([value, label]) => (
-                                  <option key={value} value={value}>
+                                {exclusionCategories.options.map(({ code, label }) => (
+                                  <option key={code} value={code}>
                                     {label}
                                   </option>
                                 ))}

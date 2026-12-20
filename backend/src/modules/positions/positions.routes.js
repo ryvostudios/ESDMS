@@ -2,7 +2,7 @@ import { Router } from "express";
 import { authenticate } from "../../middleware/authenticate.js";
 import { requirePermission } from "../../shared/authorization/require-permission.js";
 import { validateUuidParam } from "../../shared/http/validate-uuid-param.js";
-import { list, listAll, create, update } from "./positions.controller.js";
+import { list, listAll, create, update, remove } from "./positions.controller.js";
 
 const router = Router();
 router.use(authenticate);
@@ -12,5 +12,6 @@ router.get("/", requirePermission("positions.manage", "employees.view", "employe
 router.get("/manage", requirePermission("positions.manage"), listAll);
 router.post("/", requirePermission("positions.manage"), create);
 router.patch("/:id", requirePermission("positions.manage"), update);
+router.delete("/:id", requirePermission("positions.manage"), remove);
 
 export default router;

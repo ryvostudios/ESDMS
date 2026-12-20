@@ -26,6 +26,7 @@ export const leaveApi = {
   employeeBalances: (employeeId) => apiClient.get(`/employees/${employeeId}/leave/balances`),
   openingBalance: (employeeId, body) => apiClient.post(`/employees/${employeeId}/leave/opening-balance`, body),
   adjust: (employeeId, body) => apiClient.post(`/employees/${employeeId}/leave/adjust`, body),
+  bulkAdjust: (body) => apiClient.post("/leave/adjustments/bulk", body),
 
   queue: (params) => apiClient.get(`/leave/queue${buildQuery(params)}`),
   detail: (id) => apiClient.get(`/leave/requests/${id}`),

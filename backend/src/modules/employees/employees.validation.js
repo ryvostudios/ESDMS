@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { optionalQueryValue } from "../../shared/http/query-validation.js";
+import { optionCode } from "../../shared/http/option-code.js";
 
 const EMPLOYEE_CODE = z.string().trim().regex(/^[A-Za-z0-9_-]{2,30}$/, "Invalid employee ID format.");
 const EMPLOYMENT_STATUSES = ["ACTIVE", "INACTIVE", "RESIGNED", "TERMINATED"];
@@ -30,7 +31,15 @@ export const createEmployeeSchema = z.object({
 
 export const updateEmployeeSchema = z.object({
   fullLegalName: z.string().trim().min(1).max(150).optional(),
-  employeeCode: EMPLOYEE_CODE.optional(),
+  // V2.1: Employee IDs change only through the audited Change Employee ID
+  // operation (reason, revision check, step-up), never as a profile edit.
+  employeeCode: z.any().refine((value) => value === undefined, "Use Change Employee ID to change an Employee ID.").optional(),
+});
+
+export const changeEmployeeIdSchema = z.object({
+  newEmployeeId: EMPLOYEE_CODE,
+  reason: z.string().trim().min(5).max(500),
+  revision: z.number().int().positive(),
 });
 
 const PERMANENT_OFFBOARDING_STATUSES = ["RESIGNED", "TERMINATED"];
@@ -39,6 +48,11 @@ export const changeStatusSchema = z
   .object({
     status: z.enum(EMPLOYMENT_STATUSES),
     reason: z.string().trim().max(500).optional(),
+    // V2.1 Phase C: configurable separation reason, only for a separation.
+    separationReason: optionCode().optional(),
+  })
+  .refine((data) => !data.separationReason || PERMANENT_OFFBOARDING_STATUSES.includes(data.status), {
+    message: "A separation reason applies only to a resignation or termination.", path: ["separationReason"],
   })
   .refine(
     (data) => !PERMANENT_OFFBOARDING_STATUSES.includes(data.status) || (data.reason && data.reason.trim().length >= 3),
@@ -55,6 +69,31 @@ export const createAssignmentSchema = z.object({
   effectiveDate: z.string().date(),
   reason: z.string().trim().max(500).optional(),
 });
+
+// V2.1 Phase D: correct the CURRENT assignment in place (same site), or
+// reverse a mistaken latest transfer.
+export const correctAssignmentSchema = z.object({
+  departmentId: z.string().uuid().nullable().optional(),
+  positionId: z.string().uuid().nullable().optional(),
+  employmentTypeId: z.string().uuid().nullable().optional(),
+  rotationPolicyId: z.string().uuid().nullable().optional(),
+  reportingManagerEmployeeId: z.string().uuid().nullable().optional(),
+  effectiveDate: z.string().date().optional(),
+  reason: z.string().trim().min(5).max(500),
+}).strict();
+export const reverseTransferSchema = z.object({ reason: z.string().trim().min(5).max(500) }).strict();
+
+export const bulkEmployeesSchema = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("status"), employeeIds: z.array(z.string().uuid()).min(1).max(200),
+    status: z.enum(EMPLOYMENT_STATUSES), reason: z.string().trim().min(3).max(500), separationReason: optionCode().optional(), apply: z.boolean().default(false),
+  }).strict().refine((v) => !v.separationReason || PERMANENT_OFFBOARDING_STATUSES.includes(v.status), { message: "A separation reason applies only to a resignation or termination.", path: ["separationReason"] }),
+  z.object({
+    action: z.literal("transfer"), employeeIds: z.array(z.string().uuid()).min(1).max(200),
+    departmentId: z.string().uuid().nullable().optional(), positionId: z.string().uuid().nullable().optional(),
+    effectiveDate: z.string().date(), reason: z.string().trim().min(3).max(500), apply: z.boolean().default(false),
+  }).strict(),
+]);
 
 export const linkExistingUserSchema = z.object({
   userId: z.string().uuid(),

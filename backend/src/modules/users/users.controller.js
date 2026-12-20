@@ -1,7 +1,7 @@
 import { asyncHandler } from "../../shared/http/async-handler.js";
 import { ValidationError } from "../../shared/errors/app-error.js";
 import * as service from "./users.service.js";
-import { createUserSchema, changeRoleSchema, permissionOverrideSchema, capabilityBundleCodeSchema } from "./users.validation.js";
+import { createUserSchema, changeRoleSchema, permissionOverrideSchema, capabilityBundleCodeSchema, revokeSessionsSchema, bundleAssignmentSchema, accountActionReasonSchema, changeEmailSchema, accountDetailsSchema } from "./users.validation.js";
 
 function parseBody(schema, body) {
   const parsed = schema.safeParse(body);
@@ -38,6 +38,10 @@ export const create = asyncHandler(async (req, res) => {
   });
 });
 
+export const delegations = asyncHandler(async (req, res) => {
+  res.set("Cache-Control", "no-store").json({ success: true, data: await service.listDelegations(req.user) });
+});
+
 export const list = asyncHandler(async (req, res) => {
   const rows = await service.listUsers(req.user);
   res.status(200).json({ success: true, data: rows.map(toUserDto) });
@@ -59,6 +63,36 @@ export const activate = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, data: result });
 });
 
+export const changeDetails = asyncHandler(async (req, res) => {
+  res.status(200).json({ success: true, data: await service.changeUserDetails(req.user, req.params.id, parseBody(accountDetailsSchema, req.body)) });
+});
+export const assignmentOptions = asyncHandler(async (req, res) => {
+  res.status(200).json({ success: true, data: await service.assignmentOptions(req.user) });
+});
+
+export const changeEmail = asyncHandler(async (req, res) => {
+  res.status(200).json({ success: true, data: await service.changeUserEmail(req.user, req.params.id, parseBody(changeEmailSchema, req.body)) });
+});
+export const requirePasswordChange = asyncHandler(async (req, res) => {
+  res.status(200).json({ success: true, data: await service.requirePasswordChange(req.user, req.params.id, parseBody(accountActionReasonSchema, req.body)) });
+});
+export const resetPassword = asyncHandler(async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.status(200).json({ success: true, data: await service.resetUserPassword(req.user, req.params.id, parseBody(accountActionReasonSchema, req.body)) });
+});
+
+export const revokeSessions = asyncHandler(async (req, res) => {
+  const { reason } = parseBody(revokeSessionsSchema, req.body);
+  const result = await service.revokeUserSessions(req.user, req.params.id, reason);
+  res.status(200).json({ success: true, data: result });
+});
+
+export const bulkDeactivate = asyncHandler(async (req, res) => {
+  const ids = Array.isArray(req.body?.userIds) ? req.body.userIds : [];
+  if (!ids.length || ids.length > 200 || !ids.every((id) => typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id))) throw new ValidationError("Choose between 1 and 200 accounts.");
+  res.status(200).json({ success: true, data: await service.bulkDeactivate(req.user, ids) });
+});
+
 export const deactivate = asyncHandler(async (req, res) => {
   const result = await service.deactivateUser(req.user, req.params.id);
   res.status(200).json({ success: true, data: result });
@@ -77,6 +111,7 @@ export const setPermission = asyncHandler(async (req, res) => {
     req.params.code,
     input.effect,
     input.reason,
+    { startsAt: input.startsAt, expiresAt: input.expiresAt },
   );
   res.status(200).json({ success: true, data: result });
 });
@@ -88,7 +123,8 @@ export const removePermission = asyncHandler(async (req, res) => {
 
 export const assignBundle = asyncHandler(async (req, res) => {
   const bundleCode = parseBody(capabilityBundleCodeSchema, req.params.code);
-  const result = await service.assignCapabilityBundle(req.user, req.params.id, bundleCode);
+  const window = parseBody(bundleAssignmentSchema, req.body ?? {});
+  const result = await service.assignCapabilityBundle(req.user, req.params.id, bundleCode, window);
   res.status(200).json({ success: true, data: result });
 });
 

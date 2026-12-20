@@ -116,3 +116,23 @@ test("confirmation is bound to the actor and exact workbook", async () => {
   });
   assert.equal(rejected.status, 400);
 });
+
+test("V2.1: Employee IDs are matched ignoring letter case, against existing records and within the workbook", async () => {
+  const existing = unique("CASEIMP");
+  await pool.query(
+    `INSERT INTO employees (employee_code, full_legal_name, primary_site_id, joining_date, created_by_user_id)
+     VALUES ($1, 'Existing Case Employee', (SELECT id FROM sites WHERE code = 'MAIN'), '2026-01-01', $2)`,
+    [existing, users.hr],
+  );
+  const fresh = unique("casepair");
+  const { form } = await workbookForm([
+    [existing.toLowerCase(), "Case Variant Of Existing", "2026-01-02", "MAIN", "", "", "", "", "", ""],
+    [fresh, "Workbook Pair One", "2026-01-02", "MAIN", "", "", "", "", "", ""],
+    [fresh.toUpperCase(), "Workbook Pair Two", "2026-01-02", "MAIN", "", "", "", "", "", ""],
+  ]);
+  const preview = await apiRequest(server.baseUrl, "POST", "/api/v1/employees/import/preview", { token: hrToken, body: form, isForm: true });
+  assert.equal(preview.status, 200, JSON.stringify(preview.body));
+  const messages = preview.body.data.errors.flatMap((error) => error.errors);
+  assert.ok(messages.includes("Employee ID already exists."), JSON.stringify(preview.body.data.errors));
+  assert.ok(messages.includes("Duplicate Employee ID within workbook."), JSON.stringify(preview.body.data.errors));
+});

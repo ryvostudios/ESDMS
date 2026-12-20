@@ -8,6 +8,7 @@ import { remindExpiring } from "../entitlements/reminders.js";
 import { addDays } from "../entitlements/ledger.js";
 import { enqueue, overdueCheck } from "../../modules/backup/backup.jobs.js";
 import { processOnce as drainOutbox } from "../notifications/outbox.processor.js";
+import { resumePendingOperations } from "../../modules/cms/data-management.js";
 
 // Registered background jobs (docs/v2/NOTIFICATIONS.md §5). Each reads
 // current state when it runs and is idempotent (outbox keys / unique lots),
@@ -30,4 +31,6 @@ export const JOBS = [
   { id: "backup.database", module: "backup", schedule: { cadence: "DAILY", time: "01:30" }, scheduledOnly: true, run: enqueue("DATABASE_ONLY") },
   { id: "backup.archive", module: "backup", schedule: { cadence: "WEEKLY", weekday: 0, time: "03:00" }, scheduledOnly: true, run: enqueue("ARCHIVE") },
   { id: "backup.overdue-check", module: "backup", schedule: { cadence: "DAILY", time: "10:00" }, scheduledOnly: true, run: overdueCheck },
+  // V2.1 Phase E: finish file clean-up for any data operation interrupted after its database commit.
+  { id: "data_management.resume", module: "system_administration", schedule: { cadence: "INTERVAL", interval: 15 }, run: () => resumePendingOperations() },
 ];

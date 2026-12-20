@@ -10,6 +10,7 @@ import { formatDate, formatDateTime } from "../../../shared/utilities/datetime.j
 import { downloadBlob } from "../../../shared/utilities/download.js";
 import { CATEGORY_LABEL, days, explain, rotationApi } from "../api.js";
 import styles from "../Rotation.module.css";
+import { BulkAdjustDialog } from "../../../shared/components/BulkAdjustDialog.jsx";
 
 const TABS = [
   ["employees", "Employees", ["rotation.view", "rotation.assign", "rotation.adjust"]],
@@ -245,6 +246,10 @@ function Employees({ policies }) {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState(null);
   const [dialog, setDialog] = useState(null);
+  const [selected, setSelected] = useState(new Set());
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const canBulk = hasPermission("rotation.adjust");
+  const toggle = (id) => setSelected((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   const close = useCallback(() => setDialog(null), []);
   const load = useCallback(() => rotationApi.balances({ setup: setup || undefined, search: search || undefined }).then((r) => setRows(r.data)).catch((e) => setError(e.message)), [setup, search]);
   useEffect(() => {
@@ -267,9 +272,10 @@ function Employees({ policies }) {
       {!rows ? <LoadingState /> : (
         <div className={styles.tableWrap}>
           <table className={styles.table}>
-            <thead><tr><th>Employee</th><th>Policy</th><th>Setup</th><th>Available</th><th>Accumulated</th><th>Expired</th><th>Next expiry</th><th /></tr></thead>
+            <thead><tr>{canBulk && <th><span className={styles.meta}>Select</span></th>}<th>Employee</th><th>Policy</th><th>Setup</th><th>Available</th><th>Accumulated</th><th>Expired</th><th>Next expiry</th><th /></tr></thead>
             <tbody>{rows.map((r) => (
               <tr key={r.employeeId}>
+                {canBulk && <td>{r.setup === "ACTIVE" && <input type="checkbox" aria-label={`Select ${r.name}`} checked={selected.has(r.employeeId)} onChange={() => toggle(r.employeeId)} />}</td>}
                 <td>{r.name} <span className={styles.meta}>{r.employeeCode}</span></td>
                 <td>{r.policyName ?? "—"}{r.accrualFrom && <span className={styles.meta}> from {formatDate(r.accrualFrom)}</span>}</td>
                 <td><StatusBadge tone={SETUP[r.setup][1]} label={SETUP[r.setup][0]} />
@@ -287,6 +293,19 @@ function Employees({ policies }) {
             ))}</tbody>
           </table>
         </div>
+      )}
+      {canBulk && rows?.length > 0 && (
+        <p><Button variant="secondary" disabled={!selected.size} onClick={() => setBulkOpen(true)}>Adjust selected ({selected.size})</Button></p>
+      )}
+      {bulkOpen && (
+        <BulkAdjustDialog
+          open
+          title="Adjust rotation balances"
+          employees={(rows ?? []).filter((r) => selected.has(r.employeeId))}
+          onClose={() => setBulkOpen(false)}
+          onRun={(body) => rotationApi.bulkAdjust(body).then((r) => r.data)}
+          onApplied={() => { setSelected(new Set()); load(); }}
+        />
       )}
       {dialog && <EmployeeDialog dialog={dialog} policies={policies} onClose={close} onDone={load} />}
     </section>

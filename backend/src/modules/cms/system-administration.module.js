@@ -16,6 +16,11 @@ export default Object.freeze({
     "/dashboard"
   ],
   permissionPrefixes: [
+    "sites.",
+    "business_options.",
+    "units_of_measure.",
+    "data_management.",
+    "retention.",
     "cms.",
     "modules.",
     "dashboard."

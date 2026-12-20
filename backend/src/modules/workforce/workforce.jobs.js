@@ -13,7 +13,7 @@ export async function remindExpiringDocuments({ today }) {
   if (!thresholds.length) return { reminded: 0 };
   const { rows } = await pool.query(
     `SELECT d.id, d.expiry_date, dt.name AS document_type_name, e.user_id, e.primary_site_id
-       FROM (SELECT DISTINCT ON (employee_id, document_type_id) * FROM employee_documents ORDER BY employee_id, document_type_id, version DESC) d
+       FROM (SELECT DISTINCT ON (employee_id, document_type_id) * FROM employee_documents WHERE withdrawn_at IS NULL ORDER BY employee_id, document_type_id, version DESC) d
        JOIN employee_document_types dt ON dt.id = d.document_type_id AND dt.employee_can_view
        JOIN employees e ON e.id = d.employee_id AND e.status = 'ACTIVE' AND e.user_id IS NOT NULL
       WHERE d.expiry_date > $1::date AND d.expiry_date <= $1::date + $2::int LIMIT 2000`, [today, thresholds.at(-1)]);

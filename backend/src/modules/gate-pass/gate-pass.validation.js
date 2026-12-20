@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { GATE_PASS_PURPOSES, GATE_PASS_STATUS } from "./gate-pass.constants.js";
+import { GATE_PASS_STATUS } from "./gate-pass.constants.js";
 import { optionalQueryValue } from "../../shared/http/query-validation.js";
+import { optionCode } from "../../shared/http/option-code.js";
 
 const GATE_PASS_STATUSES = Object.values(GATE_PASS_STATUS);
 
@@ -29,7 +30,7 @@ const gatePassBaseShape = {
   driverPhone: z.string().trim().min(5).max(30).optional(),
   vehicleRegistration: z.string().trim().min(1).max(30).optional(),
   jobOrderId: z.string().trim().max(50).optional().nullable(),
-  purpose: z.enum(GATE_PASS_PURPOSES),
+  purpose: optionCode(),
   expectedReturnDate: z.string().date().optional().nullable(),
   remarks: z.string().trim().max(1000).optional().nullable(),
   // A Gate Pass may move a vehicle or a person with no material at all, so

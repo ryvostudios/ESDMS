@@ -19,6 +19,10 @@ import { helpEditor, helpHistory, publishedHelp, saveHelp } from './help.service
 import { validateUuidParam } from '../../shared/http/validate-uuid-param.js';
 import { saveDocumentTemplate, templateSettings } from './document-templates.service.js';
 import { previewDocumentTemplate } from './document-template-preview.js';
+import { organizationAdminRouter } from './organization-admin.js';
+import { securityOverview } from './security-monitoring.js';
+import { dataManagementRouter } from './data-management.js';
+import { masterDataImportRouter } from './master-data-import.js';
 const router = Router();
 const reply = fn => asyncHandler(async(req,res)=>{res.set('Cache-Control','no-store');res.json({success:true,data:await fn(req)});});
 // Only explicitly public plain-text content is returned, never configuration credentials.
@@ -46,6 +50,12 @@ router.get('/branding/app-icon/:size',asyncHandler(async(req,res)=>{
   res.type('image/png').send(buffer);
 }));
 router.use(authenticate);
+// V2.1 Phase C: option lists, sites and units of measure.
+router.use(requirePasswordChanged, organizationAdminRouter);
+// V2.1 Phase E: Data Management Center, retention and legal holds.
+router.use(requirePasswordChanged, dataManagementRouter);
+// V2.1 Phase F: master-data imports (each kind checks its own permission).
+router.use(requirePasswordChanged, masterDataImportRouter);
 router.param('articleId', validateUuidParam('articleId'));
 router.get('/branding/document-templates', requirePasswordChanged, requirePermission('cms.branding.manage'), reply(templateSettings));
 router.put('/branding/document-templates/:type', requirePasswordChanged, requirePermission('cms.branding.manage'), requireStepUp(),
@@ -67,7 +77,7 @@ router.get('/navigation', requirePasswordChanged, reply(getNavigation));
 router.get('/navigation/editor', requirePasswordChanged, requirePermission('cms.content.manage'), reply(getNavigationEditor));
 router.put('/navigation/editor', requirePasswordChanged, requirePermission('cms.content.manage'), requireStepUp(), reply(req=>saveNavigation(req.user,req.body)));
 router.use('/cloud-storage',cloudStorageRoutes);
-router.get('/',requirePermission(...AREAS.flatMap(a=>a.permissions)),reply(req=>AREAS.filter(a=>a.permissions.some(p=>req.user.permissions.has(p))).map(({id,label})=>({id,label}))));
+router.get('/',requirePermission(...AREAS.flatMap(a=>a.permissions)),reply(req=>AREAS.filter(a=>a.permissions.some(p=>req.user.permissions.has(p))).map(({id,label,group})=>({id,label,group}))));
 router.get('/sites',requirePermission('departments.manage','positions.manage'),reply(req=>repo.sites(employeeSiteFilter(req.user))));
 router.get('/permissions',requirePermission('cms.permissions.view','cms.permissions.manage'),reply(()=>repo.permissions()));
 router.patch('/permissions/:code',requirePermission('cms.permissions.manage'),reply(req=>service.updatePermission(req.user,req.params.code,service.parse(metadataSchema,req.body))));
@@ -78,6 +88,7 @@ router.delete('/branding/logo',requirePermission('cms.branding.manage'),reply(re
 router.put('/branding/app-icon',requirePermission('cms.branding.manage'),logoUpload,reply(async req=>service.replaceAppIcon(req.user,req.body,await extractAppIcon(req))));
 router.delete('/branding/app-icon',requirePermission('cms.branding.manage'),reply(req=>service.resetAppIcon(req.user,req.body)));
 router.get('/integrations',requirePermission('cms.integrations.view','cms.integrations.manage'),reply(()=>service.integrations()));
+router.get('/security-monitoring',requirePermission('cms.audit.view'),reply(req=>securityOverview(req.user)));
 router.get('/audit',requirePermission('cms.audit.view'),reply(req=>service.audit(req.user,service.parse(auditQuerySchema,req.query))));
 router.get('/system',requirePermission('cms.system.view'),reply(()=>service.systemInfo()));
 router.get('/overview',requirePermission('cms.system.view'),reply(req=>overview(req.user)));

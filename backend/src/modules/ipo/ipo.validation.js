@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { CANCELLATION_CATEGORIES, IPO_STATUS } from "./ipo.constants.js";
+import { IPO_STATUS } from "./ipo.constants.js";
 import { optionalQueryValue } from "../../shared/http/query-validation.js";
+import { optionCode } from "../../shared/http/option-code.js";
 
 const uuid = z.string().uuid();
 
@@ -70,7 +71,7 @@ export const recordPurchaseSchema = z
 
 export const cancelIpoSchema = z
   .object({
-    category: z.enum(CANCELLATION_CATEGORIES).optional(),
+    category: optionCode().optional(),
     reason: z.string().trim().min(1).max(1000),
   })
   .strict();

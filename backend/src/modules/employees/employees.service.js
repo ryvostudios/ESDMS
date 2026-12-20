@@ -19,6 +19,7 @@ import {
   findEmployeeById,
   findEmployeeByUserId,
   employeeCodeExists,
+  changeEmployeeCode,
   findPotentialDuplicates,
   insertEmployee,
   lockEmployeeById,
@@ -282,7 +283,17 @@ export async function createEmployee(actor, input) {
     });
 
     return employee;
-  });
+  }).catch(rethrowEmployeeCodeConflict);
+}
+
+// The case-insensitive unique index is the final arbiter under concurrency:
+// two simultaneous creates/changes to the same Employee ID give one success
+// and one 409, never a 500.
+function rethrowEmployeeCodeConflict(error) {
+  if (error?.code === "23505" && error?.constraint === "employees_employee_code_ci_uniq") {
+    throw new ConflictError("This Employee ID is already in use.");
+  }
+  throw error;
 }
 
 export async function listEmployeesForActor(actor, filters) {
@@ -349,10 +360,6 @@ export async function updateEmployeeCore(actor, employeeId, input) {
   if (!employee) throw new NotFoundError("Employee not found.");
   assertEmployeeManageable(actor, employee, "employees.update");
 
-  if (input.employeeCode && input.employeeCode !== employee.employee_code && (await employeeCodeExists(input.employeeCode))) {
-    throw new ConflictError("This Employee ID is already in use.");
-  }
-
   return withTransaction(async (client) => {
     const updated = await updateEmployeeCoreFields(client, employee.id, input);
 
@@ -363,17 +370,38 @@ export async function updateEmployeeCore(actor, employeeId, input) {
       actorUserId: actor.id,
     });
 
-    if (input.employeeCode && input.employeeCode !== employee.employee_code) {
-      await recordGovernanceAudit(client, {
-        actorUserId: actor.id,
-        targetEmployeeId: employee.id,
-        action: "EMPLOYEE_TRANSFERRED",
-        metadata: { field: "employeeCode", previous: employee.employee_code, next: input.employeeCode },
-      });
-    }
-
     return updated;
   });
+}
+
+// V2.1 Phase A: audited Employee ID change. Every linked record references
+// the employee by its internal id, so only the visible code changes.
+export async function changeEmployeeId(actor, employeeId, input) {
+  const employee = await findEmployeeById(employeeId);
+  if (!employee) throw new NotFoundError("Employee not found.");
+  assertEmployeeManageable(actor, employee, "employees.id_change");
+
+  return withTransaction(async (client) => {
+    const locked = await lockEmployeeById(client, employee.id);
+    if (!locked) throw new NotFoundError("Employee not found.");
+    assertEmployeeManageable(actor, locked, "employees.id_change");
+    if (locked.revision !== input.revision) {
+      throw new ConflictError("This employee was changed by someone else. Reload and try again.");
+    }
+    if (locked.employee_code.toLowerCase() === input.newEmployeeId.toLowerCase()) {
+      throw new ValidationError("The new Employee ID must differ from the current one (letter case alone is not a change).");
+    }
+    if (await employeeCodeExists(input.newEmployeeId, { excludeEmployeeId: locked.id, client })) {
+      throw new ConflictError("This Employee ID is already in use.");
+    }
+    const updated = await changeEmployeeCode(client, locked.id, input.newEmployeeId, input.revision);
+    if (!updated) throw new ConflictError("This employee was changed by someone else. Reload and try again.");
+
+    const change = { previous: locked.employee_code, next: updated.employee_code, reason: input.reason };
+    await recordHistory(client, { employeeId: locked.id, eventType: "EMPLOYEE_ID_CHANGED", summary: change, actorUserId: actor.id });
+    await recordGovernanceAudit(client, { actorUserId: actor.id, targetEmployeeId: locked.id, action: "EMPLOYEE_ID_CHANGED", metadata: change });
+    return updated;
+  }).catch(rethrowEmployeeCodeConflict);
 }
 
 export async function changeEmployeeStatus(actor, employeeId, input) {
@@ -426,12 +454,12 @@ export async function changeEmployeeStatus(actor, employeeId, input) {
       );
     }
 
-    const updated = await updateEmployeeStatus(client, locked.id, { status: input.status, statusReason: input.reason });
+    const updated = await updateEmployeeStatus(client, locked.id, { status: input.status, statusReason: input.reason, separationReason: input.separationReason });
 
     await recordHistory(client, {
       employeeId: locked.id,
       eventType: "STATUS_CHANGED",
-      summary: { previousStatus: locked.status, status: input.status, reason: input.reason || null },
+      summary: { previousStatus: locked.status, status: input.status, reason: input.reason || null, separationReason: input.separationReason || null },
       actorUserId: actor.id,
     });
 
@@ -617,6 +645,93 @@ export async function createTransfer(actor, employeeId, input) {
     });
 
     return linkedAccountNote ? { ...assignment, linkedAccountNote } : assignment;
+  });
+}
+
+// --- V2.1 Phase D: assignment corrections ------------------------------------
+// Only the newest assignment can be corrected or reversed: changing an earlier
+// one would silently rewrite what later assignments were built on. Every
+// change keeps a full before/after snapshot in business history and audit.
+async function lockForAssignmentCorrection(client, actor, employeeId, assignmentId) {
+  await acquireReportingHierarchyLock(client);
+  const locked = await lockEmployeeById(client, employeeId);
+  if (!locked) throw new NotFoundError("Employee not found.");
+  assertEmployeeManageable(actor, locked, "employees.transfer");
+  const rows = (await client.query(
+    `SELECT * FROM employment_assignments WHERE employee_id = $1 ORDER BY effective_date DESC, created_at DESC LIMIT 2 FOR UPDATE`,
+    [locked.id])).rows;
+  if (!rows.length || rows[0].id !== assignmentId) {
+    throw new ConflictError("Only the employee's most recent assignment can be corrected or reversed.");
+  }
+  return { locked, latest: rows[0], previous: rows[1] ?? null };
+}
+const assignmentSnapshot = (a) => a && ({
+  id: a.id, siteId: a.site_id, departmentId: a.department_id, positionId: a.position_id, employmentTypeId: a.employment_type_id,
+  rotationPolicyId: a.rotation_policy_id, reportingManagerEmployeeId: a.reporting_manager_employee_id,
+  effectiveDate: typeof a.effective_date === "string" ? a.effective_date : a.effective_date?.toISOString?.().slice(0, 10), reason: a.reason,
+});
+
+export async function correctAssignment(actor, employeeId, assignmentId, input) {
+  return withTransaction(async (client) => {
+    const { locked, latest, previous } = await lockForAssignmentCorrection(client, actor, employeeId, assignmentId);
+    const pick = (key, column) => (input[key] !== undefined ? input[key] : latest[column]);
+    const next = {
+      departmentId: pick("departmentId", "department_id"), positionId: pick("positionId", "position_id"),
+      employmentTypeId: pick("employmentTypeId", "employment_type_id"), rotationPolicyId: pick("rotationPolicyId", "rotation_policy_id"),
+      reportingManagerEmployeeId: pick("reportingManagerEmployeeId", "reporting_manager_employee_id"),
+      effectiveDate: input.effectiveDate ?? assignmentSnapshot(latest).effectiveDate,
+    };
+    if (previous && next.effectiveDate <= assignmentSnapshot(previous).effectiveDate) {
+      throw new ValidationError("The corrected date must be after the previous assignment's date.");
+    }
+    await assertDepartmentUsable(next.departmentId, latest.site_id);
+    const position = await assertPositionUsable(next.positionId, latest.site_id);
+    assertPositionDepartmentCoherent(position, next.departmentId || null);
+    await assertEmploymentTypeUsable(next.employmentTypeId);
+    await assertRotationPolicyUsable(next.rotationPolicyId);
+    await assertReportingManagerUsable(actor, locked.id, next.reportingManagerEmployeeId, client);
+    const updated = (await client.query(
+      `UPDATE employment_assignments SET department_id = $2, position_id = $3, employment_type_id = $4, rotation_policy_id = $5,
+              reporting_manager_employee_id = $6, effective_date = $7
+        WHERE id = $1 RETURNING *`,
+      [latest.id, next.departmentId, next.positionId, next.employmentTypeId, next.rotationPolicyId, next.reportingManagerEmployeeId, next.effectiveDate],
+    )).rows[0];
+    const change = { reason: input.reason, before: assignmentSnapshot(latest), after: assignmentSnapshot(updated) };
+    await recordHistory(client, { employeeId: locked.id, eventType: "ASSIGNMENT_CORRECTED", summary: change, actorUserId: actor.id });
+    await recordGovernanceAudit(client, { actorUserId: actor.id, targetEmployeeId: locked.id, action: "ASSIGNMENT_CORRECTED", metadata: change });
+    return assignmentSnapshot(updated);
+  }).catch((error) => {
+    if (error?.code === "23505") throw new ConflictError("The employee already has an assignment on that date.");
+    throw error;
+  });
+}
+
+export async function reverseTransfer(actor, employeeId, assignmentId, { reason }) {
+  return withTransaction(async (client) => {
+    const { locked, latest, previous } = await lockForAssignmentCorrection(client, actor, employeeId, assignmentId);
+    if (!previous) throw new ConflictError("This is the employee's only assignment; correct it instead of reversing it.");
+    const siteChanges = previous.site_id !== locked.primary_site_id;
+    if (siteChanges && employeeSiteFilter(actor) !== null) {
+      throw new ForbiddenError("Reversing a cross-site transfer requires company-wide Workforce scope.");
+    }
+    const linkedUser = locked.user_id ? await lockLinkedUserRoleAndActive(client, locked.user_id) : null;
+    if (siteChanges && linkedUser && !linkedUser.ordinary && linkedUser.is_active && linkedUser.site_id !== previous.site_id) {
+      throw new ForbiddenError("The linked application account holds a privileged role. Adjust it through Governance before reversing this transfer.");
+    }
+    await client.query("DELETE FROM employment_assignments WHERE id = $1", [latest.id]);
+    if (siteChanges) {
+      await client.query("UPDATE employees SET primary_site_id = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $1", [locked.id, previous.site_id]);
+      if (linkedUser?.ordinary) {
+        await client.query(
+          `UPDATE users SET site_id = $2,
+                  department_id = CASE WHEN department_id IN (SELECT id FROM departments WHERE site_id = $2) THEN department_id ELSE NULL END,
+                  updated_at = CURRENT_TIMESTAMP WHERE id = $1`, [locked.user_id, previous.site_id]);
+      }
+    }
+    const change = { reason, removed: assignmentSnapshot(latest), restored: assignmentSnapshot(previous) };
+    await recordHistory(client, { employeeId: locked.id, eventType: "TRANSFER_REVERSED", summary: change, actorUserId: actor.id });
+    await recordGovernanceAudit(client, { actorUserId: actor.id, targetEmployeeId: locked.id, action: "TRANSFER_REVERSED", metadata: change });
+    return { reversed: true, current: assignmentSnapshot(previous) };
   });
 }
 
@@ -951,4 +1066,34 @@ export async function resetEmployeeLoginPassword(actor, employeeId) {
 
 export async function findEmployeeForUser(userId) {
   return findEmployeeByUserId(userId);
+}
+
+// --- V2.1 Phase F: bulk status change and transfer ------------------------------
+// Each employee is independent, so apply runs the same single-employee
+// operation per person (with its own locking, scope and coordination rules)
+// and reports every outcome. Preview runs the same checks without writing.
+export async function bulkEmployees(actor, input) {
+  const results = [];
+  for (const [index, employeeId] of [...new Set(input.employeeIds)].entries()) {
+    try {
+      const employee = await findEmployeeById(employeeId);
+      if (!employee) throw new NotFoundError("Employee not found.");
+      if (input.action === "status") {
+        assertEmployeeManageable(actor, employee, "employees.status_change");
+        assertValidStatusTransition(employee.status, input.status);
+        if (input.apply) await changeEmployeeStatus(actor, employee.id, { status: input.status, reason: input.reason, separationReason: input.separationReason });
+      } else {
+        assertEmployeeManageable(actor, employee, "employees.transfer");
+        if (input.apply) await createTransfer(actor, employee.id, {
+          ...(input.departmentId !== undefined ? { departmentId: input.departmentId } : {}),
+          ...(input.positionId !== undefined ? { positionId: input.positionId } : {}),
+          effectiveDate: input.effectiveDate, reason: input.reason,
+        });
+      }
+      results.push({ index, employeeId, name: employee.full_legal_name, code: employee.employee_code, ok: true });
+    } catch (error) {
+      results.push({ index, employeeId, ok: false, error: error.message });
+    }
+  }
+  return { applied: Boolean(input.apply), succeeded: results.filter((r) => r.ok).length, failed: results.filter((r) => !r.ok).length, results };
 }

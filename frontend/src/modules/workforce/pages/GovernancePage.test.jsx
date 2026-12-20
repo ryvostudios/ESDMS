@@ -1,5 +1,5 @@
 import { describe, test, expect, vi, afterEach } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { GovernancePage } from "./GovernancePage.jsx";
 
 const mockListUsers = vi.hoisted(() => vi.fn());
@@ -13,6 +13,10 @@ const mockRemoveUserPermission = vi.hoisted(() => vi.fn(() => Promise.resolve({ 
 const mockChangeUserRole = vi.hoisted(() => vi.fn(() => Promise.resolve({ data: null })));
 const mockAssignUserBundle = vi.hoisted(() => vi.fn(() => Promise.resolve({ data: null })));
 const mockRemoveUserBundle = vi.hoisted(() => vi.fn(() => Promise.resolve({ data: null })));
+const mockRevokeUserSessions = vi.hoisted(() => vi.fn(() => Promise.resolve({ data: null })));
+const mockResetUserPassword = vi.hoisted(() => vi.fn());
+const mockRequireUserPasswordChange = vi.hoisted(() => vi.fn());
+const mockChangeUserEmail = vi.hoisted(() => vi.fn());
 
 vi.mock("../api.js", () => ({
   listUsers: mockListUsers,
@@ -25,6 +29,10 @@ vi.mock("../api.js", () => ({
   changeUserRole: mockChangeUserRole,
   assignUserBundle: mockAssignUserBundle,
   removeUserBundle: mockRemoveUserBundle,
+  revokeUserSessions: mockRevokeUserSessions,
+  resetUserPassword: mockResetUserPassword,
+  requireUserPasswordChange: mockRequireUserPasswordChange,
+  changeUserEmail: mockChangeUserEmail,
 }));
 
 let mockPermissions = new Set();
@@ -215,7 +223,7 @@ describe("GovernancePage capability bundles", () => {
     fireEvent.click(screen.getByRole("button", { name: "Assign Procurement Staff" }));
     expect(mockAssignUserBundle).not.toHaveBeenCalled();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Assign bundle" })));
-    expect(mockAssignUserBundle).toHaveBeenCalledWith("u1", "PROCUREMENT_STAFF");
+    expect(mockAssignUserBundle).toHaveBeenCalledWith("u1", "PROCUREMENT_STAFF", {});
   });
 
   test("confirms removal and states that unrelated grants are preserved", async () => {
@@ -371,4 +379,90 @@ test("users.update remains usable without permission_overrides.view", async () =
   expect(screen.getByRole("option", { name: "HR" })).toBeTruthy();
   await act(async () => fireEvent.change(screen.getByLabelText("Role"), { target: { value: "EMPLOYEE" } }));
   expect(mockChangeUserRole).toHaveBeenCalledWith("u1", "EMPLOYEE");
+});
+
+describe("GovernancePage Sign out everywhere (V2.1)", () => {
+  const ARCHIVE = { id: "arc", fullName: "Archive Service", email: "archive.service@esdms.invalid", role: "ARCHIVE_SERVICE", isActive: false };
+
+  test("is hidden without users.sessions.revoke", async () => {
+    mockListUsers.mockResolvedValue({ data: [HR_USER] });
+    await renderPage();
+    await selectUser("Hana Rahim");
+    expect(screen.queryByRole("button", { name: "Sign out everywhere" })).toBeNull();
+  });
+
+  test("requires a reason and signs the selected user out", async () => {
+    mockPermissions = new Set(["users.sessions.revoke"]);
+    mockRevokeUserSessions.mockReset().mockResolvedValue({ data: null });
+    mockListUsers.mockResolvedValue({ data: [HR_USER] });
+    await renderPage();
+    await selectUser("Hana Rahim");
+    fireEvent.click(screen.getByRole("button", { name: "Sign out everywhere" }));
+    const dialog = screen.getByRole("dialog");
+    await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "Sign out everywhere" })); });
+    expect(mockRevokeUserSessions).not.toHaveBeenCalled();
+    fireEvent.change(within(dialog).getByLabelText(/reason/i), { target: { value: "Lost laptop" } });
+    await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "Sign out everywhere" })); });
+    expect(mockRevokeUserSessions).toHaveBeenCalledWith("u1", "Lost laptop");
+    expect(screen.getByText("Hana Rahim has been signed out of every device.")).toBeTruthy();
+  });
+
+  test("is never offered for CEO or the archive service identity", async () => {
+    mockPermissions = new Set(["users.sessions.revoke", "users.activate", "users.deactivate"]);
+    mockListUsers.mockResolvedValue({ data: [CEO_TARGET, ARCHIVE] });
+    await renderPage();
+    for (const name of ["Other CEO", "Archive Service"]) {
+      await selectUser(name);
+      expect(screen.queryByRole("button", { name: "Sign out everywhere" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Activate" })).toBeNull();
+    }
+  });
+});
+
+describe("GovernancePage account administration (V2.1 Phase B)", () => {
+  test("Change email sends the new address with a reason", async () => {
+    mockPermissions = new Set(["users.email.change"]);
+    mockChangeUserEmail.mockReset().mockResolvedValue({ data: { email: "hana.r@test.eset.local" } });
+    mockListUsers.mockResolvedValue({ data: [HR_USER] });
+    await renderPage();
+    await selectUser("Hana Rahim");
+    fireEvent.click(screen.getByRole("button", { name: "Change email" }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText(/new email/i), { target: { value: "hana.r@test.eset.local" } });
+    fireEvent.change(within(dialog).getByLabelText(/reason/i), { target: { value: "Name change" } });
+    await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "Change email" })); });
+    expect(mockChangeUserEmail).toHaveBeenCalledWith("u1", { email: "hana.r@test.eset.local", reason: "Name change" });
+  });
+
+  test("Reset password reveals the one-time password; Require password change needs a reason", async () => {
+    mockPermissions = new Set(["users.password.reset", "users.require_password_change"]);
+    mockResetUserPassword.mockReset().mockResolvedValue({ data: { temporaryPassword: "Temp-One-Time-123" } });
+    mockRequireUserPasswordChange.mockReset().mockResolvedValue({ data: null });
+    mockListUsers.mockResolvedValue({ data: [HR_USER] });
+    await renderPage();
+    await selectUser("Hana Rahim");
+    fireEvent.click(screen.getByRole("button", { name: "Reset password" }));
+    let dialog = screen.getByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText(/reason/i), { target: { value: "Locked out" } });
+    await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "Reset password" })); });
+    expect(mockResetUserPassword).toHaveBeenCalledWith("u1", "Locked out");
+    expect(screen.getByText("Temp-One-Time-123")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Require password change" }));
+    dialog = screen.getByRole("dialog");
+    await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "Require password change" })); });
+    expect(mockRequireUserPasswordChange).not.toHaveBeenCalled();
+    fireEvent.change(within(dialog).getByLabelText(/reason/i), { target: { value: "Suspected sharing" } });
+    await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "Require password change" })); });
+    expect(mockRequireUserPasswordChange).toHaveBeenCalledWith("u1", "Suspected sharing");
+  });
+
+  test("account actions are hidden without their permissions and for protected identities", async () => {
+    mockPermissions = new Set(["users.email.change", "users.password.reset"]);
+    mockListUsers.mockResolvedValue({ data: [CEO_TARGET] });
+    await renderPage();
+    await selectUser("Other CEO");
+    expect(screen.queryByRole("button", { name: "Reset password" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Change email" })).toBeNull();
+  });
 });

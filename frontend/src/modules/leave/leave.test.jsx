@@ -196,3 +196,24 @@ test("rule preview describes HR's configuration in plain English, assuming nothi
     carryForward: true, expiryMonths: 12, halfDayAllowed: true, paid: true, requiresReason: false, requiresDocument: true, effectiveFrom: "2026-12-09" }))
     .toMatch(/14 days per calendar year · counts working days \(off: Fri\), skips public holidays · unused days expire 12 months after allocation · half days allowed · paid · supporting document required/);
 });
+
+// V2.1 Phase F: bulk approval runs the normal approval per request, with its revision.
+describe("Leave review: approve selected", () => {
+  test("approves each picked SUBMITTED request with its own revision and reports failures", async () => {
+    perms.codes = new Set(["leave.approve", "leave.review"]);
+    api.queue.mockResolvedValue({ data: [
+      request("SUBMITTED", { id: "a", full_legal_name: "Ayesha", employee_code: "E1", revision: 3 }),
+      request("SUBMITTED", { id: "b", full_legal_name: "Bilal", employee_code: "E2", revision: 1 }),
+      request("CANCELLATION_REQUESTED", { id: "c", full_legal_name: "Cyra", employee_code: "E3", revision: 2 }),
+    ] });
+    api.approve.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error("Someone else changed this request."));
+    await act(async () => render(<MemoryRouter><LeaveReviewPage /></MemoryRouter>));
+    expect(screen.queryByLabelText("Select Cyra")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Select Ayesha"));
+    fireEvent.click(screen.getByLabelText("Select Bilal"));
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Approve selected (2)" })); });
+    expect(api.approve).toHaveBeenCalledWith("a", { revision: 3 });
+    expect(api.approve).toHaveBeenCalledWith("b", { revision: 1 });
+    expect(screen.getByRole("status").textContent).toMatch(/1 approved; not approved: Bilal \(Someone else changed/);
+  });
+});

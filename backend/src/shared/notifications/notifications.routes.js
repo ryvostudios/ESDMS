@@ -1,3 +1,4 @@
+import { ValidationError } from "../errors/app-error.js";
 import { Router } from "express";
 import { authenticate } from "../../middleware/authenticate.js";
 import { requirePermission } from "../authorization/require-permission.js";
@@ -44,6 +45,11 @@ router.get("/admin/catalog", manage, reply(() => admin.eventCatalog()));
 router.get("/admin/health", manage, reply(() => admin.health()));
 router.get("/admin/failures", manage, reply(() => admin.failures()));
 router.post("/admin/failures/:id/retry", manage, reply((req) => admin.retry(req.user, req.params.id)));
+router.post("/admin/failures/:id/void", manage, reply((req) => {
+  const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
+  if (reason.length < 5 || reason.length > 500) throw new ValidationError("Give a reason of 5–500 characters.");
+  return admin.voidDelivery(req.user, req.params.id, reason);
+}));
 router.get("/admin/defaults", manage, reply(() => prefs.getDefaults()));
 router.put("/admin/defaults", manage, reply((req) => prefs.saveDefaults(req.user, req.body)));
 router.get("/admin/jobs", manage, reply(() => admin.jobRuns()));

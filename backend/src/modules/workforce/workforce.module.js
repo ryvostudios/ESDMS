@@ -19,7 +19,8 @@ export default Object.freeze({
     "/me/compensation",
     "/me/contracts",
     "/me/history",
-    "/reports/workforce"
+    "/reports/workforce",
+    "/recycle-bin"
   ],
   permissionPrefixes: [
     "employees.",

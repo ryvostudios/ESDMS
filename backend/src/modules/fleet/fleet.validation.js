@@ -1,8 +1,7 @@
 import { z } from "zod";
 import { optionalQueryValue } from "../../shared/http/query-validation.js";
+import { optionCode } from "../../shared/http/option-code.js";
 
-const DRIVER_TYPES = ["COMPANY", "CONTRACTOR", "VENDOR"];
-const VEHICLE_TYPES = ["TRUCK", "PICKUP", "VAN", "CAR", "BUS", "TRAILER", "BIKE", "OTHER"];
 
 const optionalText = (max) => z.string().trim().max(max).nullable().optional();
 
@@ -23,7 +22,7 @@ export const createDriverSchema = z.object({
   // expiry entered anywhere in the world means the same day.
   licenceExpiry: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD.").nullable().optional(),
   company: optionalText(150),
-  driverType: z.enum(DRIVER_TYPES).optional(),
+  driverType: optionCode().optional(),
   employeeId: z.string().uuid().nullable().optional(),
   notes: optionalText(2000),
   siteId: z.string().uuid().optional(),
@@ -37,7 +36,7 @@ export const updateDriverSchema = createDriverSchema
 
 export const createVehicleSchema = z.object({
   registrationNumber: z.string().trim().min(1).max(30),
-  vehicleType: z.enum(VEHICLE_TYPES).optional(),
+  vehicleType: optionCode().optional(),
   make: optionalText(60),
   model: optionalText(60),
   color: optionalText(40),

@@ -1,4 +1,8 @@
 import { Router } from "express";
+import { requireStepUp } from "../../shared/authorization/require-step-up.js";
+import { asyncHandler } from "../../shared/http/async-handler.js";
+import { ValidationError } from "../../shared/errors/app-error.js";
+import { voidReceipt } from "./receiving.service.js";
 import { authenticate } from "../../middleware/authenticate.js";
 import { requirePermission } from "../../shared/authorization/require-permission.js";
 import { validateUuidParam } from "../../shared/http/validate-uuid-param.js";
@@ -24,5 +28,10 @@ router.get("/receipts", requirePermission("receiving.view"), controller.listRece
 router.get("/receipts/:id", requirePermission("receiving.view"), controller.receiptDetail);
 router.post("/receipts/:id/handover", requirePermission("receiving.receive"), controller.acknowledgeHandover);
 router.post("/receipts/:id/confirm", requirePermission("receiving.confirm"), controller.confirmReceipt);
+router.post("/receipts/:id/void", requirePermission("receiving.confirm"), requireStepUp(), asyncHandler(async (req, res) => {
+  const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
+  if (reason.length < 5 || reason.length > 500) throw new ValidationError("Give a reason of 5–500 characters.");
+  res.status(200).json({ success: true, data: await voidReceipt(req.user, req.params.id, { reason }) });
+}));
 
 export default router;

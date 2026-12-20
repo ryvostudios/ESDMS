@@ -1,6 +1,11 @@
 import { DashboardSettingsPanel } from './DashboardSettingsPanel.jsx';
 import { NotificationAdminPanel } from './NotificationAdminPanel.jsx';
 import { BackupPanel } from './BackupPanel.jsx';
+import { RecycleBinPanel } from './RecycleBinPanel.jsx';
+import { SitesPanel, OptionListsPanel, UnitsPanel } from './OrganizationAdminPanels.jsx';
+import { SecurityMonitoringPanel } from './SecurityMonitoringPanel.jsx';
+import { DataManagementPanel, RetentionPanel } from './DataManagementPanels.jsx';
+import { DelegationsPanel, CorrectionsPanel, ImportsPanel } from './AdministrationPhaseFPanels.jsx';
 import { CloudStoragePanel } from './CloudStoragePanel.jsx';
 import { ModuleManagementPanel } from './ModuleManagementPanel.jsx';
 import { RolesPanel } from './RolesPanel.jsx';
@@ -36,9 +41,9 @@ export function CmsPage() {
   if(area && !selected) return <ErrorState title="Access denied" message="This area requires its own capability."/>;
   return <div className={styles.page}>
     <Link to="/cms">System Administration</Link>
-    <PageHeader title={selected?.label || 'System Administration'} description="Each area uses its own permissions. Organizational titles do not grant application authority."/>
-    {!area && <div className={styles.cards}>{areas.map(item=><Link className={styles.card} key={item.id} to={`/cms/${item.id}`}><h2>{item.label}</h2><span>Open {item.label.toLowerCase()}</span></Link>)}</div>}
-    {area==='organization' && <><ReadOnly path="sites" render={sites=><section className={styles.panel}><h2>Sites</h2><p>Site lifecycle remains release-managed. Existing sites and historical relationships are preserved.</p>{sites.map(site=><p key={site.id}>{site.name} · {site.code} · {site.is_active?'Active':'Inactive'}</p>)}</section>}/><WorkforceConfigPage section="organization"/></>}
+    <PageHeader title={selected?.label || 'Administration Center'} description="Each area uses its own permissions. Organizational titles do not grant application authority."/>
+    {!area && [...new Set(areas.map(item=>item.group||'Administration'))].map(group=><section key={group}><h2 className={styles.groupHeading}>{group}</h2><div className={styles.cards}>{areas.filter(item=>(item.group||'Administration')===group).map(item=><Link className={styles.card} key={item.id} to={`/cms/${item.id}`}><h3>{item.label}</h3><span>Open {item.label.toLowerCase()}</span></Link>)}</div></section>)}
+    {area==='organization' && <><ReadOnly path="sites" render={sites=><section className={styles.panel}><h2>Sites</h2><p>{hasPermission('sites.manage') ? <Link to="/cms/sites">Manage sites</Link> : 'Sites are managed by authorized administrators in Administration › Sites.'} Existing sites and historical relationships are preserved.</p>{sites.map(site=><p key={site.id}>{site.name} · {site.code} · {site.is_active?'Active':'Inactive'}</p>)}</section>}/><WorkforceConfigPage section="organization"/></>}
     {area==='users' && <>{hasPermission('employees.view') && <p><Link to="/workforce/employees">Employee records and employee/user association</Link></p>}<GovernancePage/></>}
     {area==='workforce' && <WorkforceConfigPage section="workforce"/>}
     {area==='permissions' && <PermissionCatalog/>}
@@ -56,6 +61,16 @@ export function CmsPage() {
     {area==='dashboards' && <DashboardSettingsPanel/>}
     {area==='notifications' && <NotificationAdminPanel/>}
     {area==='backup' && <BackupPanel/>}
+    {area==='recycle-bin' && <RecycleBinPanel/>}
+    {area==='sites' && <SitesPanel/>}
+    {area==='option-lists' && <OptionListsPanel/>}
+    {area==='units' && <UnitsPanel/>}
+    {area==='security-monitoring' && <SecurityMonitoringPanel/>}
+    {area==='data-management' && <DataManagementPanel/>}
+    {area==='retention' && <RetentionPanel/>}
+    {area==='delegations' && <DelegationsPanel/>}
+    {area==='records' && <CorrectionsPanel/>}
+    {area==='imports' && <ImportsPanel/>}
     {area==='security' && <RecoveryAdminPanel/>}
     {area==='system' && <ReadOnly path="system" render={data=><section className={styles.panel}><h2>Serving status</h2><p>{data.ready?'Ready':'Not ready — release verification required'}</p><dl className={styles.details}>{Object.entries(data).map(([key,value])=><div key={key}><dt>{key.replace(/([A-Z])/g,' $1')}</dt><dd>{String(value??'Not available')}</dd></div>)}</dl><p>Frontend revision: {import.meta.env.VITE_BUILD_REVISION || 'development'}</p></section>}/>}
   </div>;

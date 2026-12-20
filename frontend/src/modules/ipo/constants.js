@@ -42,10 +42,12 @@ export const RECEIPT_STATUS_LABEL = {
   AWAITING_HANDOVER: "Awaiting department handover",
   PENDING_CONFIRMATION: "Pending confirmation",
   COMPLETED: "Completed",
+  VOIDED: "Rejected (voided)",
 };
 
 export const RECEIPT_STATUS_TONE = {
   AWAITING_HANDOVER: "warning",
   PENDING_CONFIRMATION: "warning",
   COMPLETED: "success",
+  VOIDED: "danger",
 };

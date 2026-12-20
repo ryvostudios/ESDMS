@@ -103,6 +103,14 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public
 -- DML access; public.pgmigrations is deliberately excluded.
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
   public.company_items,
+  public.gate_pass_purposes,
+  public.vehicle_types,
+  public.driver_types,
+  public.ipo_cancellation_categories,
+  public.receipt_discrepancy_types,
+  public.demand_exclusion_categories,
+  public.contract_types,
+  public.separation_reasons,
   public.department_material_catalog,
   public.carry_forward_allocations,
   public.delivery_challan_lines,
@@ -167,9 +175,9 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
 TO esdms_runtime;
 
 GRANT SELECT, INSERT ON TABLE public.notification_template_versions, public.help_article_versions TO esdms_runtime;
-GRANT SELECT, UPDATE ON TABLE public.cms_settings, public.cloud_storage_connections, public.cloud_storage_active TO esdms_runtime;
+GRANT SELECT, UPDATE ON TABLE public.cms_settings, public.cloud_storage_connections, public.cloud_storage_active, public.data_operation_items TO esdms_runtime;
 -- Module lifecycle rows are updated in place on re-enable, never deleted.
-GRANT SELECT, INSERT, UPDATE ON TABLE public.cloud_storage_objects, public.module_states, public.it_authority_requests, public.password_recovery_tokens, public.attendance_policies, public.attendance_statuses, public.attendance_eligibility, public.public_holidays, public.attendance_sessions, public.attendance_records, public.attendance_correction_requests, public.attendance_correction_attachments, public.attendance_amendments, public.attendance_events, public.rotation_policy_versions, public.rotation_enrollments, public.leave_type_versions, public.entitlement_adjustments, public.entitlement_lots, public.entitlement_allocations, public.leave_request_messages, public.leave_request_attachments, public.module_event_cursors, public.entitlement_settings, public.dashboard_preferences, public.dashboard_settings, public.staffing_thresholds, public.notification_reads, public.notification_preferences, public.notification_defaults, public.push_subscriptions, public.job_runs, public.announcements, public.report_exports, public.report_saved_configs, public.job_schedules, public.scheduler_nonces, public.backup_settings, public.backup_destinations, public.backup_runs, public.backup_uploads TO esdms_runtime;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.cloud_storage_objects, public.module_states, public.it_authority_requests, public.password_recovery_tokens, public.attendance_policies, public.attendance_statuses, public.attendance_eligibility, public.public_holidays, public.attendance_sessions, public.attendance_records, public.attendance_correction_requests, public.attendance_correction_attachments, public.recycle_bin_items, public.retention_policies, public.legal_holds, public.data_operations, public.attendance_amendments, public.attendance_events, public.rotation_policy_versions, public.rotation_enrollments, public.leave_type_versions, public.entitlement_adjustments, public.entitlement_lots, public.entitlement_allocations, public.leave_request_messages, public.leave_request_attachments, public.module_event_cursors, public.entitlement_settings, public.dashboard_preferences, public.dashboard_settings, public.staffing_thresholds, public.notification_reads, public.notification_preferences, public.notification_defaults, public.push_subscriptions, public.job_runs, public.announcements, public.report_exports, public.report_saved_configs, public.job_schedules, public.scheduler_nonces, public.backup_settings, public.backup_destinations, public.backup_runs, public.backup_uploads TO esdms_runtime;
 -- attendance_amendments/attendance_events are append-only: a trigger refuses UPDATE/DELETE whatever the grant.
 
 -- Capability definitions are migration-owned reference data. Runtime may
@@ -177,7 +185,8 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.cloud_storage_objects, public.modul
 -- append/remove only; there is no unaudited UPDATE path.
 GRANT SELECT ON TABLE
   public.permission_bundles,
-  public.permission_bundle_permissions
+  public.permission_bundle_permissions,
+  public.purge_evidence
 TO esdms_runtime;
 GRANT SELECT, INSERT, DELETE ON TABLE
   public.user_permission_bundle_assignments, public.cloud_storage_oauth_states
@@ -298,6 +307,12 @@ END
 $provision$;
 REVOKE ALL ON FUNCTION public.esdms_runtime_provisioning_version() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.esdms_runtime_provisioning_version() TO esdms_runtime;
+-- V2.1 Phase E: the Data Management executor. SECURITY DEFINER functions that
+-- enforce retention, legal holds, backups and authority inside the database;
+-- the API never holds owner credentials.
+GRANT EXECUTE ON FUNCTION public.dset_operation_plan(text, jsonb) TO esdms_runtime;
+GRANT EXECUTE ON FUNCTION public.dset_operation_execute(uuid) TO esdms_runtime;
+GRANT EXECUTE ON FUNCTION public.dset_plan_hash(jsonb) TO esdms_runtime;
 
 -- Keep RLS enabled on every public ESDMS table. FORCE RLS is intentionally not
 -- used: the migration owner must continue to run schema migrations, while the
@@ -324,6 +339,21 @@ ALTER TABLE public.attendance_sessions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.attendance_records ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.attendance_correction_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.attendance_correction_attachments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.recycle_bin_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.retention_policies ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.legal_holds ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.data_operations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.data_operation_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.purge_evidence ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.gate_pass_purposes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.vehicle_types ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.driver_types ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.ipo_cancellation_categories ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.receipt_discrepancy_types ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.demand_exclusion_categories ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.contract_types ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.separation_reasons ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.platform_invariants ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.attendance_amendments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.attendance_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.rotation_policy_versions ENABLE ROW LEVEL SECURITY;
@@ -442,6 +472,20 @@ BEGIN
     'attendance_records',
     'attendance_correction_requests',
     'attendance_correction_attachments',
+    'recycle_bin_items',
+    'retention_policies',
+    'legal_holds',
+    'data_operations',
+    'data_operation_items',
+    'purge_evidence',
+    'gate_pass_purposes',
+    'vehicle_types',
+    'driver_types',
+    'ipo_cancellation_categories',
+    'receipt_discrepancy_types',
+    'demand_exclusion_categories',
+    'contract_types',
+    'separation_reasons',
     'attendance_amendments',
     'attendance_events',
     'rotation_policy_versions',
@@ -690,6 +734,20 @@ expected_privileges(table_name, privilege_type) AS (
     ('attendance_records', 'SELECT'), ('attendance_records', 'INSERT'), ('attendance_records', 'UPDATE'),
     ('attendance_correction_requests', 'SELECT'), ('attendance_correction_requests', 'INSERT'), ('attendance_correction_requests', 'UPDATE'),
     ('attendance_correction_attachments', 'SELECT'), ('attendance_correction_attachments', 'INSERT'), ('attendance_correction_attachments', 'UPDATE'),
+    ('recycle_bin_items', 'SELECT'), ('recycle_bin_items', 'INSERT'), ('recycle_bin_items', 'UPDATE'),
+    ('retention_policies', 'SELECT'), ('retention_policies', 'INSERT'), ('retention_policies', 'UPDATE'),
+    ('legal_holds', 'SELECT'), ('legal_holds', 'INSERT'), ('legal_holds', 'UPDATE'),
+    ('data_operations', 'SELECT'), ('data_operations', 'INSERT'), ('data_operations', 'UPDATE'),
+    ('data_operation_items', 'SELECT'), ('data_operation_items', 'UPDATE'),
+    ('purge_evidence', 'SELECT'),
+    ('gate_pass_purposes', 'SELECT'), ('gate_pass_purposes', 'INSERT'), ('gate_pass_purposes', 'UPDATE'), ('gate_pass_purposes', 'DELETE'),
+    ('vehicle_types', 'SELECT'), ('vehicle_types', 'INSERT'), ('vehicle_types', 'UPDATE'), ('vehicle_types', 'DELETE'),
+    ('driver_types', 'SELECT'), ('driver_types', 'INSERT'), ('driver_types', 'UPDATE'), ('driver_types', 'DELETE'),
+    ('ipo_cancellation_categories', 'SELECT'), ('ipo_cancellation_categories', 'INSERT'), ('ipo_cancellation_categories', 'UPDATE'), ('ipo_cancellation_categories', 'DELETE'),
+    ('receipt_discrepancy_types', 'SELECT'), ('receipt_discrepancy_types', 'INSERT'), ('receipt_discrepancy_types', 'UPDATE'), ('receipt_discrepancy_types', 'DELETE'),
+    ('demand_exclusion_categories', 'SELECT'), ('demand_exclusion_categories', 'INSERT'), ('demand_exclusion_categories', 'UPDATE'), ('demand_exclusion_categories', 'DELETE'),
+    ('contract_types', 'SELECT'), ('contract_types', 'INSERT'), ('contract_types', 'UPDATE'), ('contract_types', 'DELETE'),
+    ('separation_reasons', 'SELECT'), ('separation_reasons', 'INSERT'), ('separation_reasons', 'UPDATE'), ('separation_reasons', 'DELETE'),
     ('attendance_amendments', 'SELECT'), ('attendance_amendments', 'INSERT'), ('attendance_amendments', 'UPDATE'),
     ('attendance_events', 'SELECT'), ('attendance_events', 'INSERT'), ('attendance_events', 'UPDATE'),
     ('rotation_policy_versions', 'SELECT'), ('rotation_policy_versions', 'INSERT'), ('rotation_policy_versions', 'UPDATE'),
@@ -1041,7 +1099,10 @@ SELECT
 WITH expected_functions(function_name, identity_arguments) AS (
   VALUES
     ('esdms_schema_migration_state', 'expected_name text'),
-    ('esdms_runtime_provisioning_version', '')
+    ('esdms_runtime_provisioning_version', ''),
+    ('dset_operation_plan', 'p_kind text, p_scope jsonb'),
+    ('dset_operation_execute', 'p_operation uuid'),
+    ('dset_plan_hash', 'p_plan jsonb')
 ),
 public_functions AS (
   SELECT p.oid, p.proname, pg_get_function_identity_arguments(p.oid) AS identity_arguments

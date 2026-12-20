@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { DISCREPANCY_TYPES, RECEIPT_STATUS } from "./receiving.constants.js";
+import { RECEIPT_STATUS } from "./receiving.constants.js";
 import { optionalQueryValue } from "../../shared/http/query-validation.js";
+import { optionCode } from "../../shared/http/option-code.js";
 
 const uuid = z.string().uuid();
 
@@ -13,7 +14,7 @@ const receiptLineSchema = z
     dcLineId: uuid,
     receivedQuantity: quantity,
     discrepancyQuantity: quantity.optional().default("0"),
-    discrepancyType: z.enum(DISCREPANCY_TYPES).nullable().optional(),
+    discrepancyType: optionCode().nullable().optional(),
     discrepancyNote: z.string().trim().max(1000).nullable().optional(),
   })
   .strict()

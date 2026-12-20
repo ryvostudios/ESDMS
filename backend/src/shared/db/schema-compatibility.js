@@ -16,8 +16,8 @@ import { USER_PROFILE_QUERY } from "../users/user-profile.query.js";
 // relation in the range table at executor start, before a single row is read.
 const SERVING_PROBE_USER_ID = "00000000-0000-0000-0000-000000000000";
 
-export const EXPECTED_MIGRATION = "1787457000000_create-idempotency";
-export const EXPECTED_MIGRATION_COUNT = 68;
+export const EXPECTED_MIGRATION = "1787464000000_data-management-hardening";
+export const EXPECTED_MIGRATION_COUNT = 75;
 
 // Readiness answers ONE question: can this instance actually serve traffic
 // right now, as the role it is actually connected as.
@@ -160,6 +160,23 @@ const SCHEMA_STATE_SQL = `
     EXISTS (SELECT 1 FROM cms_settings WHERE key='document.templates' AND category='branding') AS cms_document_templates_present,
     (SELECT count(*)=2 FROM information_schema.columns WHERE table_schema='public' AND table_name='rotation_policies' AND column_name IN ('approaching_percent','settings_revision')) AS rotation_settings_present,
     (SELECT count(*)=2 FROM pg_indexes WHERE schemaname='public' AND indexname IN ('gate_passes_client_request_uniq','material_demands_client_request_uniq')) AS create_idempotency_present,
+    (to_regclass('public.recycle_bin_items') IS NOT NULL AND to_regclass('public.platform_invariants') IS NOT NULL
+      AND to_regclass('public.employees_employee_code_ci_uniq') IS NOT NULL
+      AND EXISTS (SELECT 1 FROM pg_trigger WHERE tgname='users_track_active_ceo' AND tgrelid='public.users'::regclass)
+      AND (SELECT count(*)=4 FROM information_schema.columns WHERE table_schema='public'
+           AND ((table_name='employee_documents' AND column_name IN ('withdrawn_at','withdrawn_by_user_id','withdrawal_reason'))
+             OR (table_name='employees' AND column_name='revision')))) AS administration_phase_a_present,
+    ((SELECT count(*)=4 FROM information_schema.columns WHERE table_schema='public' AND column_name IN ('starts_at','expires_at')
+        AND table_name IN ('user_permission_overrides','user_permission_bundle_assignments'))
+      AND (SELECT count(*)=2 FROM permission_bundles WHERE code IN ('ADMIN_ACCESS','ADMIN_CONFIGURATION'))) AS administration_phase_b_present,
+    ((SELECT count(*)=8 FROM pg_constraint WHERE contype='f' AND conname LIKE '%\_option\_fk')
+      AND to_regclass('public.separation_reasons') IS NOT NULL AND to_regclass('public.contract_types') IS NOT NULL) AS administration_phase_c_present,
+    (to_regprocedure('public.dset_purge_graph(text)') IS NOT NULL) AS data_management_hardening_present,
+    (EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'company_items_merge_consistent')) AS administration_phase_f_present,
+    (to_regclass('public.data_operations') IS NOT NULL AND to_regclass('public.purge_evidence') IS NOT NULL AND to_regprocedure('public.dset_operation_execute(uuid)') IS NOT NULL) AS administration_phase_e_present,
+    ((SELECT count(*)=2 FROM information_schema.columns WHERE table_schema='public'
+       AND ((table_name='users' AND column_name='last_sign_in_at') OR (table_name='material_receipts' AND column_name='voided_at')))
+      AND EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'material_receipts_void_check')) AS administration_phase_d_present,
     to_regclass('public.help_article_versions') IS NOT NULL AS cms_help_present,
     to_regclass('public.module_states') IS NOT NULL AS module_states_present,
     to_regclass('public.it_authority_requests') IS NOT NULL AS it_authority_requests_present,
@@ -246,6 +263,13 @@ const REQUIRED_SCHEMA_OBJECTS = [
   ["cms_document_templates_present", "CMS official document templates"],
   ["rotation_settings_present", "Rotation approaching-eligibility settings"],
   ["create_idempotency_present", "Create idempotency keys"],
+  ["administration_phase_a_present", "Administration Phase A (Employee ID, recycle bin, last-CEO invariant)"],
+  ["administration_phase_b_present", "Administration Phase B (time-limited delegation, administrative bundles)"],
+  ["administration_phase_c_present", "Administration Phase C (option lists, sites, units of measure)"],
+  ["data_management_hardening_present", "Data-management hardening (record-level retention purge)"],
+  ["administration_phase_f_present", "Administration Phase F (company item merge, master-data import)"],
+  ["administration_phase_e_present", "Administration Phase E (retention, legal holds, data operations)"],
+  ["administration_phase_d_present", "Administration Phase D (corrections, account administration)"],
   ["cms_help_present", "CMS help article versions"],
   ["module_states_present", "table module_states"],
   ["it_authority_requests_present", "table it_authority_requests"],

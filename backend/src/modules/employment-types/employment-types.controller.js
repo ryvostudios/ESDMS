@@ -46,3 +46,20 @@ export const update = asyncHandler(async (req, res) => {
   const updated = await mutateConfiguration(req.user, "employment_types", existing.id, client => updateEmploymentTypeFields(existing.id, input, client));
   res.status(200).json({ success: true, data: updated });
 });
+
+// V2.1 Phase C: delete only what was never used; the foreign keys refuse
+// anything still referenced (historical records keep their links).
+export const remove = asyncHandler(async (req, res) => {
+  const row = await findEmploymentTypeById(req.params.id);
+  if (!row) throw new NotFoundError("Employment type not found.");
+  try {
+    await mutateConfiguration(req.user, "employment_types", row.id, async (client) => {
+      await client.query("DELETE FROM employment_types WHERE id = $1", [row.id]);
+      return { id: row.id };
+    });
+  } catch (error) {
+    if (error?.code === "23503") throw new ConflictError("This employment type is used by existing records. Archive it instead.");
+    throw error;
+  }
+  res.status(200).json({ success: true, data: { id: row.id, deleted: true } });
+});

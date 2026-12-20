@@ -10,6 +10,8 @@ export const uploadDocumentQuerySchema = z.object({
   expiryDate: optionalQueryValue(z.string().date()),
 }).strict();
 
+export const withdrawDocumentSchema = z.object({ reason: z.string().trim().min(5).max(500) });
+
 export const verifyDocumentSchema = z.object({
   status: z.enum(["VERIFIED", "NEEDS_REPLACEMENT"]),
   remark: z.string().trim().max(500).optional(),

@@ -16,8 +16,11 @@ export const PROTECTED_ROLES = new Set([CEO_ROLE, IT_MANAGER_ROLE]);
 
 // CEO accounts are protected from everyone; IT Manager accounts from everyone
 // but the CEO (who approves and revokes that authority).
+// Protected system identities: CEO accounts (dedicated flows only) and the
+// inactive archive service identity that backups rely on (V2.1).
+export const ARCHIVE_SERVICE_ROLE = "ARCHIVE_SERVICE";
 export function isProtectedTarget(actor, targetRole) {
-  return targetRole === CEO_ROLE || (targetRole === IT_MANAGER_ROLE && actor.role !== CEO_ROLE);
+  return targetRole === CEO_ROLE || targetRole === ARCHIVE_SERVICE_ROLE || (targetRole === IT_MANAGER_ROLE && actor.role !== CEO_ROLE);
 }
 
 // A role may be given to a user at targetSiteId when it is active, not
@@ -74,7 +77,11 @@ export async function guardGovernanceTarget(actor, targetUser, { action, umPermi
   });
 
   if (violations.includes("target_is_ceo")) {
-    throw new ForbiddenError(targetUser.role === CEO_ROLE ? "CEO accounts cannot be modified through this API." : "IT Manager accounts can only be changed by the CEO.");
+    throw new ForbiddenError(
+      targetUser.role === CEO_ROLE ? "CEO accounts cannot be modified through this API."
+        : targetUser.role === ARCHIVE_SERVICE_ROLE ? "The archive service identity is a protected system account."
+          : "IT Manager accounts can only be changed by the CEO.",
+    );
   }
   if (violations.includes("self_target")) {
     throw new ForbiddenError("You cannot perform this action on your own account.");

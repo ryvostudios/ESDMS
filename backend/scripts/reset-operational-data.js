@@ -19,8 +19,13 @@ const { Client } = pg;
 // Deleted in this order, children before parents. This is deliberately an
 // explicit, reviewable list rather than a generic "delete from everything"
 // loop: the order documents dependencies. Unclassified tables fail closed.
-const OPERATIONAL_TABLES_IN_DELETE_ORDER = [
-  // Receiving depends on Delivery Challans, which depend on IPOs.
+// Children before parents, verified against the live foreign keys by
+// test/reset-operational-data-order.test.js (V2.1: the previous order had 8
+// conflicts, e.g. governance_audit_log -> employees). Audit rows are cleared
+// because they describe exactly the demo activity being removed.
+export const OPERATIONAL_TABLES_IN_DELETE_ORDER = [
+  "recycle_bin_items",
+  "carry_forward_allocations",
   "material_receipt_lines",
   "material_receipts",
   "delivery_challan_lines",
@@ -28,36 +33,23 @@ const OPERATIONAL_TABLES_IN_DELETE_ORDER = [
   "procurement_documents",
   "ipo_purchase_events",
   "ipo_lines",
+  "procurement_audit_log",
   "ipos",
-
-  // Demand and pricing.
-  "carry_forward_allocations",
   "material_demand_line_dispositions",
   "material_demand_pricing_lines",
-  "material_demand_pricing",
   "material_demand_approvals",
+  "material_demand_pricing",
   "material_demand_audit_log",
   "material_demand_lines",
   "material_demands",
-
-  // Gate Pass, including every evidence file row.
   "gate_pass_audit_log",
   "gate_pass_items",
-  // gate_passes references its own photo rows, so the parent's references are
-  // cleared before the files they point at.
   "gate_passes",
   "gate_pass_files",
-
-  // Fleet master data.
   "vehicles",
   "drivers",
-
-  // Materials.
   "department_material_catalog",
   "company_items",
-
-  // Workforce records, then the employees they hang off.
-  // Attendance (QA records); its configuration below is preserved.
   "attendance_events",
   "attendance_amendments",
   "attendance_correction_attachments",
@@ -65,8 +57,6 @@ const OPERATIONAL_TABLES_IN_DELETE_ORDER = [
   "attendance_records",
   "attendance_sessions",
   "attendance_eligibility",
-  // Entitlement ledger and request conversation (QA records); policies,
-  // leave rules and reminder settings below are preserved.
   "entitlement_allocations",
   "entitlement_lots",
   "entitlement_adjustments",
@@ -78,25 +68,20 @@ const OPERATIONAL_TABLES_IN_DELETE_ORDER = [
   "employee_rotation_ledger",
   "leave_requests",
   "employee_compensation_records",
+  "governance_audit_log",
   "employee_contracts",
   "employee_document_requests",
   "employee_documents",
+  "employee_personal_details",
   "employee_profile_photos",
   "employee_custom_field_values",
   "employee_emergency_contacts",
-  "employee_personal_details",
   "employee_business_history",
   "temporary_assignments",
   "employment_assignments",
   "employees",
-
-  // Governance and delivery. Audit rows are cleared because they describe
-  // exactly the demo activity being removed; keeping them would leave an
-  // audit trail pointing at users and records that no longer exist.
-  "governance_audit_log",
   "it_authority_requests",
   "password_recovery_tokens",
-  "procurement_audit_log",
   "notification_reads",
   "notification_outbox",
   "notification_preferences",
@@ -110,8 +95,6 @@ const OPERATIONAL_TABLES_IN_DELETE_ORDER = [
   "scheduler_nonces",
   "user_permission_bundle_assignments",
   "user_permission_overrides",
-
-  // Document/number counters, so a rebuilt organization starts numbering at 1.
   "gate_pass_number_counters",
   "material_demand_number_counters",
   "employee_contract_number_counters",
@@ -121,7 +104,7 @@ const OPERATIONAL_TABLES_IN_DELETE_ORDER = [
 // Never touched: schema/migrations, the role and permission model, capability
 // bundles, units of measure, document-number settings, organization, and the
 // permanent original CEO login.
-const PRESERVED_TABLES = [
+export const PRESERVED_TABLES = [
   "pgmigrations",
   // Backup & Recovery configuration (V2 Phase 8); run history is deleted.
   "backup_settings",
@@ -143,6 +126,9 @@ const PRESERVED_TABLES = [
   "rotation_policy_versions", "leave_type_versions", "entitlement_settings",
   "dashboard_settings", "staffing_thresholds", "notification_defaults", "notification_template_versions", "help_article_versions",
   "cloud_storage_active", "cloud_storage_connections",
+  // V2.1 Phase C configurable option lists (reference configuration).
+  "gate_pass_purposes", "vehicle_types", "driver_types", "ipo_cancellation_categories",
+  "receipt_discrepancy_types", "demand_exclusion_categories", "contract_types", "separation_reasons",
 ];
 
 // Tables whose triggers refuse DELETE (or UPDATE) by design. Disabled only
@@ -278,7 +264,11 @@ async function main() {
     }
     const logo = (await client.query("SELECT value FROM cms_settings WHERE key='company.logo'")).rows[0]?.value;
     const preservedLogo = logo ? JSON.parse(logo).storageKey : null;
-    const classified = new Set([...OPERATIONAL_TABLES_IN_DELETE_ORDER,...PRESERVED_TABLES,"cloud_storage_objects","cloud_storage_oauth_states"]);
+    // platform_invariants is maintained by its users trigger (last-active-CEO counter).
+    const classified = new Set([...OPERATIONAL_TABLES_IN_DELETE_ORDER,...PRESERVED_TABLES,"cloud_storage_objects","cloud_storage_oauth_states","platform_invariants",
+      // V2.1 Phase E governance records: retained, may be empty.
+      "retention_policies","legal_holds","purge_evidence","data_operations","data_operation_items"]);
+    const archiveIds = (await client.query("SELECT u.id FROM users u JOIN roles r ON r.id=u.role_id WHERE r.name='ARCHIVE_SERVICE' AND u.is_active=false")).rows.map((row) => row.id);
     const unknown = (await client.query("SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename")).rows.filter(row=>!classified.has(row.tablename));
     if (unknown.length) throw new Error("Refusing reset: unclassified public tables require reset-tool review.");
     const objects = (await client.query("SELECT id, connection_id, kind, logical_path, provider_id, state, namespace, entity_id FROM cloud_storage_objects ORDER BY logical_path,id")).rows;
@@ -286,8 +276,8 @@ async function main() {
     const active = (await client.query("SELECT connection_id FROM cloud_storage_active WHERE singleton")).rows[0];
     if (dryRun) {
       console.log(JSON.stringify({ mode:"READ ONLY — no reset executed", target, originalCeo,
-        remove: { ...before, users:preservedBefore.users-1, cloud_storage_oauth_states:(await countRows(client,["cloud_storage_oauth_states"])).cloud_storage_oauth_states },
-        preserve: { ...preservedBefore, users:1 }, files, preservedLogo, cloudObjects:objects, connections,
+        remove: { ...before, users:preservedBefore.users-1-archiveIds.length, cloud_storage_oauth_states:(await countRows(client,["cloud_storage_oauth_states"])).cloud_storage_oauth_states },
+        preserve: { ...preservedBefore, users:`${1+archiveIds.length} (CEO + archive service)` }, files, preservedLogo, cloudObjects:objects, connections,
         blockers: [
           ...(active?.connection_id ? ["Deactivate external storage before cleanup."] : []),
           ...(connections.some(c=>c.has_credentials) ? ["Resolve dependent files, then revoke personal connections through CMS."] : []),
@@ -353,8 +343,11 @@ async function main() {
     }
 
     // MFA is a credential: the permanent CEO keeps theirs; QA users' go with them.
-    await client.query("DELETE FROM user_mfa WHERE user_id <> $1", [originalCeo.id]);
-    await client.query("DELETE FROM users WHERE id <> $1", [originalCeo.id]);
+    // The inactive archive service identity is a protected system account
+    // that backups depend on (V2.1): kept with the CEO.
+    const keepIds = [originalCeo.id, ...archiveIds];
+    await client.query("DELETE FROM user_mfa WHERE NOT (user_id = ANY($1::uuid[]))", [keepIds]);
+    await client.query("DELETE FROM users WHERE NOT (id = ANY($1::uuid[]))", [keepIds]);
 
     // Sites and organization/reference configuration are retained explicitly.
     // QA-only reference removal requires separate reviewed row identities.
@@ -375,7 +368,7 @@ async function main() {
     for (const table of ["roles", "permissions", "role_permissions", "units_of_measure"]) {
       if (preserved[table] === 0) throw new Error(`Reset would have destroyed reference data: ${table} is empty.`);
     }
-    if (preserved.users !== 1) throw new Error(`Expected exactly one preserved user, found ${preserved.users}.`);
+    if (preserved.users !== keepIds.length) throw new Error(`Expected ${keepIds.length} preserved users (CEO + archive service), found ${preserved.users}.`);
     for (const table of PRESERVED_TABLES.filter(t=>t!=="users")) {
       if (preserved[table] !== preservedBefore[table]) throw new Error(`Preserved table changed: ${table}.`);
     }

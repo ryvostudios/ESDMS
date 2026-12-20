@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { MATERIAL_DEMAND_STATUS } from "./material-demand.constants.js";
 import { optionalQueryValue } from "../../shared/http/query-validation.js";
+import { optionCode } from "../../shared/http/option-code.js";
 
 const uuid = z.string().uuid();
 const STATUSES = Object.values(MATERIAL_DEMAND_STATUS);
@@ -90,10 +91,7 @@ export const lineDispositionSchema = z
   .object({
     demandLineId: uuid,
     disposition: z.enum(["APPROVED_FOR_PURCHASE", "EXCLUDED"]),
-    exclusionCategory: z
-      .enum(["OUT_OF_BUDGET", "NOT_REQUIRED_NOW", "ALREADY_AVAILABLE", "DUPLICATE", "OTHER"])
-      .nullable()
-      .optional(),
+    exclusionCategory: optionCode().nullable().optional(),
     reason: z.string().trim().max(1000).nullable().optional(),
   })
   .strict()

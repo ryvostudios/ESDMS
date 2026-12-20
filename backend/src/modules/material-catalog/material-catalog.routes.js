@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { authenticate } from "../../middleware/authenticate.js";
 import { requirePermission } from "../../shared/authorization/require-permission.js";
+import { requireStepUp } from "../../shared/authorization/require-step-up.js";
 import { validateUuidParam } from "../../shared/http/validate-uuid-param.js";
 import * as controller from "./material-catalog.controller.js";
 
@@ -17,6 +18,7 @@ router.get(
   controller.listUnitsOfMeasure,
 );
 router.get("/company-items/search", requirePermission("material_catalog.manage"), controller.searchItems);
+router.post("/company-items/:companyItemId/merge", requirePermission("material_catalog.manage"), requireStepUp(), controller.mergeCompanyItem);
 router.patch(
   "/company-items/:companyItemId",
   requirePermission("material_catalog.manage"),

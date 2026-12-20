@@ -70,3 +70,22 @@ export const update = asyncHandler(async (req, res) => {
   const updated = await mutateConfiguration(req.user, "positions", position.id, client => updatePositionFields(position.id, input, client));
   res.status(200).json({ success: true, data: updated });
 });
+
+// V2.1 Phase C: delete only what was never used; the foreign keys refuse
+// anything still referenced (historical records keep their links).
+export const remove = asyncHandler(async (req, res) => {
+  const row = await findPositionById(req.params.id);
+  if (!row) throw new NotFoundError("Position not found.");
+  const scope = employeeSiteFilter(req.user);
+  if (scope !== null && scope !== row.site_id) throw new NotFoundError("Position not found.");
+  try {
+    await mutateConfiguration(req.user, "positions", row.id, async (client) => {
+      await client.query("DELETE FROM positions WHERE id = $1", [row.id]);
+      return { id: row.id };
+    });
+  } catch (error) {
+    if (error?.code === "23503") throw new ConflictError("This position is used by existing records. Archive it instead.");
+    throw error;
+  }
+  res.status(200).json({ success: true, data: { id: row.id, deleted: true } });
+});

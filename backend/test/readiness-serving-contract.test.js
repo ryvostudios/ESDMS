@@ -6,7 +6,7 @@ import pool from "../src/config/database.js";
 import { inspectSchemaCompatibility, EXPECTED_MIGRATION } from "../src/shared/db/schema-compatibility.js";
 import {
   RUNTIME_TABLE_PRIVILEGES,
-  RUNTIME_TABLES,
+  RUNTIME_FUNCTIONS, RUNTIME_TABLES,
   RUNTIME_POLICY_NAME,
   OWNER_ONLY_TABLES,
 } from "../src/shared/db/runtime-access-contract.js";
@@ -34,9 +34,9 @@ async function createProbeRole() {
   // it to the connected role makes this work for an ordinary owner too.
   await pool.query(`GRANT ${PROBE_ROLE} TO CURRENT_USER`);
   await pool.query(`GRANT USAGE ON SCHEMA public TO ${PROBE_ROLE}`);
-  await pool.query(
-    `GRANT EXECUTE ON FUNCTION public.esdms_schema_migration_state(text) TO ${PROBE_ROLE}`,
-  );
+  for (const fn of RUNTIME_FUNCTIONS) {
+    await pool.query(`GRANT EXECUTE ON FUNCTION public.${fn} TO ${PROBE_ROLE}`);
+  }
 
   for (const table of RUNTIME_TABLES) {
     const privileges = RUNTIME_TABLE_PRIVILEGES[table].join(", ");

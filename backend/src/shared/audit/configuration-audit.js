@@ -2,7 +2,7 @@ import { withTransaction } from '../db/with-transaction.js';
 import { recordGovernanceAudit } from './governance-audit.repository.js';
 
 // Only reference configuration, never employee values or integration secrets.
-const TABLES = new Set(['departments','positions','employment_types','employee_profile_sections',
+const TABLES = new Set(['departments','positions','employment_types','sites','units_of_measure','employee_profile_sections',
   'employee_custom_fields','employee_document_types','rotation_policies','leave_types']);
 const SAFE_FIELDS = ['id','name','code','label','field_key','field_type','is_active','site_id',
   'department_id','section_id','is_required','employee_can_view','employee_can_edit',
@@ -17,9 +17,10 @@ export async function mutateConfiguration(actor, table, id, mutate) {
     const before = id ? (await client.query(`SELECT * FROM ${table} WHERE id=$1 FOR UPDATE`,[id])).rows[0] : null;
     const result = await mutate(client);
     if (!result) return result;
-    const after = (await client.query(`SELECT * FROM ${table} WHERE id=$1`,[result.id])).rows[0];
+    // A missing row after an update means the mutation deleted it (V2.1 Phase C).
+    const after = (await client.query(`SELECT * FROM ${table} WHERE id=$1`,[result.id])).rows[0] ?? null;
     await recordGovernanceAudit(client,{actorUserId:actor.id,action:'CONFIGURATION_CHANGED',metadata:{
-      table, targetId:result.id, siteId:after.site_id ?? null, operation:id?'update':'create',
+      table, targetId:result.id, siteId:(after ?? before)?.site_id ?? null, operation:!id?'create':after?'update':'delete',
       before:project(before),after:project(after),
     }});
     return result;

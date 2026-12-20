@@ -146,7 +146,8 @@ const RUNTIME_APPLICATION_TABLES = [
   "public_holidays",
   "attendance_sessions",
   "attendance_records",
-  "attendance_correction_attachments", "attendance_correction_requests",
+  "attendance_correction_attachments", "attendance_correction_requests", "recycle_bin_items", "retention_policies", "legal_holds", "data_operations", "data_operation_items", "purge_evidence",
+  "gate_pass_purposes", "vehicle_types", "driver_types", "ipo_cancellation_categories", "receipt_discrepancy_types", "demand_exclusion_categories", "contract_types", "separation_reasons",
   "attendance_amendments",
   "attendance_events",
   "rotation_policy_versions",
@@ -528,7 +529,8 @@ test("runtime provisioning SQL is secret-safe, explicit, and contains no legacy 
   assert.doesNotMatch(executableSql, /GRANT[^;]+ON\s+ALL\s+SEQUENCES\s+IN\s+SCHEMA\s+public/is);
   assert.doesNotMatch(executableSql, /ALTER\s+DEFAULT\s+PRIVILEGES[^;]+GRANT/is);
   const runtimeFunctionGrants = [...executableSql.matchAll(/GRANT\s+EXECUTE\s+ON\s+FUNCTION\s+([^;]+)\s+TO\s+esdms_runtime/gi)];
-  assert.equal(runtimeFunctionGrants.length, 2, "only the two readiness diagnostic functions may be runtime-callable");
+  assert.equal(runtimeFunctionGrants.length, 5, "only the readiness diagnostics and the Data Management executor may be runtime-callable");
+  for (const name of ["dset_operation_plan\\(text, jsonb\\)", "dset_operation_execute\\(uuid\\)", "dset_plan_hash\\(jsonb\\)"]) assert.ok(runtimeFunctionGrants.some((grant) => new RegExp(`^public\\.${name}$`, "i").test(grant[1])), name);
   assert.ok(runtimeFunctionGrants.some((grant) => /^public\.esdms_schema_migration_state\(text\)$/i.test(grant[1])));
   assert.ok(runtimeFunctionGrants.some((grant) => /^public\.esdms_runtime_provisioning_version\(\)$/i.test(grant[1])));
   assert.match(sql, /REVOKE ALL ON FUNCTION public\.esdms_runtime_provisioning_version\(\) FROM PUBLIC/);
@@ -541,12 +543,12 @@ test("runtime provisioning SQL is secret-safe, explicit, and contains no legacy 
 
   const explicitGrant = sql.match(/GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE([\s\S]*?)TO esdms_runtime;/i)?.[1];
   assert.ok(explicitGrant, "expected one explicit runtime table grant");
-  for (const table of RUNTIME_APPLICATION_TABLES.filter((name) => !["cms_settings", "cloud_storage_connections", "cloud_storage_active", "cloud_storage_oauth_states", "cloud_storage_objects", "module_states", "it_authority_requests", "password_recovery_tokens", "attendance_policies", "attendance_statuses", "attendance_eligibility", "public_holidays", "attendance_sessions", "attendance_records", "attendance_correction_attachments", "attendance_correction_requests", "attendance_amendments", "attendance_events", "rotation_policy_versions", "rotation_enrollments", "leave_type_versions", "entitlement_adjustments", "entitlement_lots", "entitlement_allocations", "leave_request_messages", "leave_request_attachments", "module_event_cursors", "entitlement_settings", "dashboard_preferences", "dashboard_settings", "staffing_thresholds", "notification_reads", "notification_preferences", "notification_defaults", "notification_template_versions", "help_article_versions", "push_subscriptions", "job_runs", "announcements", "report_exports", "report_saved_configs", "job_schedules", "scheduler_nonces", "backup_settings", "backup_destinations", "backup_runs", "backup_uploads"].includes(name) && !CAPABILITY_BUNDLE_TABLES.includes(name))) {
+  for (const table of RUNTIME_APPLICATION_TABLES.filter((name) => !["cms_settings", "cloud_storage_connections", "cloud_storage_active", "cloud_storage_oauth_states", "cloud_storage_objects", "module_states", "it_authority_requests", "password_recovery_tokens", "attendance_policies", "attendance_statuses", "attendance_eligibility", "public_holidays", "attendance_sessions", "attendance_records", "attendance_correction_attachments", "recycle_bin_items", "retention_policies", "legal_holds", "data_operations", "data_operation_items", "purge_evidence", "attendance_correction_requests", "attendance_amendments", "attendance_events", "rotation_policy_versions", "rotation_enrollments", "leave_type_versions", "entitlement_adjustments", "entitlement_lots", "entitlement_allocations", "leave_request_messages", "leave_request_attachments", "module_event_cursors", "entitlement_settings", "dashboard_preferences", "dashboard_settings", "staffing_thresholds", "notification_reads", "notification_preferences", "notification_defaults", "notification_template_versions", "help_article_versions", "push_subscriptions", "job_runs", "announcements", "report_exports", "report_saved_configs", "job_schedules", "scheduler_nonces", "backup_settings", "backup_destinations", "backup_runs", "backup_uploads"].includes(name) && !CAPABILITY_BUNDLE_TABLES.includes(name))) {
     assert.match(explicitGrant, new RegExp(`public\\.${table}\\b`));
   }
-  assert.match(sql, /GRANT SELECT ON TABLE\s+public\.permission_bundles,\s+public\.permission_bundle_permissions\s+TO esdms_runtime/is);
+  assert.match(sql, /GRANT SELECT ON TABLE\s+public\.permission_bundles,\s+public\.permission_bundle_permissions,\s+public\.purge_evidence\s+TO esdms_runtime/is);
   assert.match(sql, /GRANT SELECT, INSERT, DELETE ON TABLE\s+public\.user_permission_bundle_assignments,\s+public\.cloud_storage_oauth_states\s+TO esdms_runtime/is);
-  assert.match(sql, /GRANT SELECT, UPDATE ON TABLE\s+public\.cms_settings,\s+public\.cloud_storage_connections,\s+public\.cloud_storage_active\s+TO esdms_runtime/is);
+  assert.match(sql, /GRANT SELECT, UPDATE ON TABLE\s+public\.cms_settings,\s+public\.cloud_storage_connections,\s+public\.cloud_storage_active,\s+public\.data_operation_items\s+TO esdms_runtime/is);
   assert.doesNotMatch(explicitGrant, /public\.cms_settings\b/);
   assert.doesNotMatch(explicitGrant, /pgmigrations/);
 
@@ -616,15 +618,15 @@ test("psql provisioning suppresses echo and converges twice to the verified leas
       [...RUNTIME_APPLICATION_TABLES].sort(),
     );
     for (const row of directTablePrivileges.rows) {
-      const expected = ["cms_settings", "cloud_storage_connections", "cloud_storage_active"].includes(row.table_name)
+      const expected = ["cms_settings", "cloud_storage_connections", "cloud_storage_active", "data_operation_items"].includes(row.table_name)
         ? ["SELECT", "UPDATE"]
         : ["notification_template_versions", "help_article_versions"].includes(row.table_name)
         ? ["INSERT", "SELECT"]
-        : ["cloud_storage_objects", "module_states", "it_authority_requests", "password_recovery_tokens", "attendance_policies", "attendance_statuses", "attendance_eligibility", "public_holidays", "attendance_sessions", "attendance_records", "attendance_correction_attachments", "attendance_correction_requests", "attendance_amendments", "attendance_events", "rotation_policy_versions", "rotation_enrollments", "leave_type_versions", "entitlement_adjustments", "entitlement_lots", "entitlement_allocations", "leave_request_messages", "leave_request_attachments", "module_event_cursors", "entitlement_settings", "dashboard_preferences", "dashboard_settings", "staffing_thresholds", "notification_reads", "notification_preferences", "notification_defaults", "notification_template_versions", "help_article_versions", "push_subscriptions", "job_runs", "announcements", "report_exports", "report_saved_configs", "job_schedules", "scheduler_nonces", "backup_settings", "backup_destinations", "backup_runs", "backup_uploads"].includes(row.table_name)
+        : ["cloud_storage_objects", "module_states", "it_authority_requests", "password_recovery_tokens", "attendance_policies", "attendance_statuses", "attendance_eligibility", "public_holidays", "attendance_sessions", "attendance_records", "attendance_correction_attachments", "recycle_bin_items", "retention_policies", "legal_holds", "data_operations", "attendance_correction_requests", "attendance_amendments", "attendance_events", "rotation_policy_versions", "rotation_enrollments", "leave_type_versions", "entitlement_adjustments", "entitlement_lots", "entitlement_allocations", "leave_request_messages", "leave_request_attachments", "module_event_cursors", "entitlement_settings", "dashboard_preferences", "dashboard_settings", "staffing_thresholds", "notification_reads", "notification_preferences", "notification_defaults", "notification_template_versions", "help_article_versions", "push_subscriptions", "job_runs", "announcements", "report_exports", "report_saved_configs", "job_schedules", "scheduler_nonces", "backup_settings", "backup_destinations", "backup_runs", "backup_uploads"].includes(row.table_name)
         ? ["INSERT", "SELECT", "UPDATE"]
         : ["user_permission_bundle_assignments", "cloud_storage_oauth_states"].includes(row.table_name)
         ? ["DELETE", "INSERT", "SELECT"]
-        : ["permission_bundles", "permission_bundle_permissions"].includes(row.table_name)
+        : ["permission_bundles", "permission_bundle_permissions", "purge_evidence"].includes(row.table_name)
           ? ["SELECT"]
           : ["DELETE", "INSERT", "SELECT", "UPDATE"];
       assert.deepEqual(row.privileges, expected, `${row.table_name} has only its reviewed runtime privileges`);
@@ -638,6 +640,13 @@ test("psql provisioning suppresses echo and converges twice to the verified leas
        WHERE has_table_privilege('esdms_runtime', 'public.pgmigrations', privilege_type)`,
     );
     assert.equal(pgmigrationsPrivileges.rowCount, 0);
+    // V2.1: the last-active-CEO counter is owner-only; only the SECURITY
+    // DEFINER users trigger may change it.
+    const invariantPrivileges = await pool.query(
+      `SELECT privilege_type FROM (VALUES ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE')) AS p(privilege_type)
+       WHERE has_table_privilege('esdms_runtime', 'public.platform_invariants', privilege_type)`,
+    );
+    assert.equal(invariantPrivileges.rowCount, 0);
 
     const rls = await pool.query(
       `SELECT c.relname, c.relrowsecurity

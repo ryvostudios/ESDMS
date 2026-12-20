@@ -105,6 +105,24 @@ export const RUNTIME_TABLE_PRIVILEGES = Object.freeze({
   attendance_sessions: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
   attendance_records: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
   attendance_correction_attachments: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
+  // Recycle-bin index: rows are closed by restore, never deleted.
+  recycle_bin_items: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
+  // V2.1 Phase E: policies/holds are deactivated or released, never deleted;
+  // operations and items change state; evidence is read-only (definer writes it).
+  retention_policies: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
+  legal_holds: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
+  data_operations: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
+  data_operation_items: Object.freeze(["SELECT", "UPDATE"]),
+  purge_evidence: READ_ONLY,
+  // V2.1 Phase C option lists: unused options may be deleted (FK RESTRICT protects used ones).
+  gate_pass_purposes: DML,
+  vehicle_types: DML,
+  driver_types: DML,
+  ipo_cancellation_categories: DML,
+  receipt_discrepancy_types: DML,
+  demand_exclusion_categories: DML,
+  contract_types: DML,
+  separation_reasons: DML,
   attendance_correction_requests: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
   attendance_amendments: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
   attendance_events: Object.freeze(["SELECT", "INSERT", "UPDATE"]),
@@ -155,8 +173,10 @@ export const RUNTIME_POLICY_NAME = "esdms_runtime_access";
 
 // Deliberately owner-only: the runtime role has no privilege and no policy
 // on the migration ledger, and readiness must never assert otherwise.
-export const OWNER_ONLY_TABLES = Object.freeze(["pgmigrations"]);
+// platform_invariants (V2.1): the last-active-CEO counter, maintained only by
+// the SECURITY DEFINER users trigger, so the API can never rewrite it.
+export const OWNER_ONLY_TABLES = Object.freeze(["pgmigrations", "platform_invariants"]);
 
 // The one function the runtime may execute — the narrow bridge that lets
 // readiness report migration state without granting access to pgmigrations.
-export const RUNTIME_FUNCTIONS = Object.freeze(["esdms_schema_migration_state(text)"]);
+export const RUNTIME_FUNCTIONS = Object.freeze(["esdms_schema_migration_state(text)", "dset_operation_plan(text,jsonb)", "dset_operation_execute(uuid)", "dset_plan_hash(jsonb)"]);

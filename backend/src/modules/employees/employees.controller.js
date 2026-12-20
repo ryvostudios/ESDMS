@@ -7,6 +7,10 @@ import {
   duplicateCheckSchema,
   createEmployeeSchema,
   updateEmployeeSchema,
+  correctAssignmentSchema,
+  bulkEmployeesSchema,
+  reverseTransferSchema,
+  changeEmployeeIdSchema,
   changeStatusSchema,
   createAssignmentSchema,
   createLoginSchema,
@@ -24,9 +28,11 @@ function toEmployeeDto(row) {
   return {
     id: row.id,
     employeeCode: row.employee_code,
+    revision: row.revision,
     fullLegalName: row.full_legal_name,
     primarySiteId: row.primary_site_id,
     status: row.status,
+    separationReason: row.separation_reason ?? null,
     joiningDate: row.joining_date,
     hasLogin: Boolean(row.user_id),
     departmentId: row.department_id,
@@ -99,10 +105,27 @@ export const update = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, data: updated });
 });
 
+export const changeEmployeeId = asyncHandler(async (req, res) => {
+  const input = parseBody(changeEmployeeIdSchema, req.body);
+  const updated = await service.changeEmployeeId(req.user, req.params.id, input);
+  res.status(200).json({ success: true, data: { id: updated.id, employeeCode: updated.employee_code, revision: updated.revision } });
+});
+
 export const changeStatus = asyncHandler(async (req, res) => {
   const input = parseBody(changeStatusSchema, req.body);
   const updated = await service.changeEmployeeStatus(req.user, req.params.id, input);
   res.status(200).json({ success: true, data: updated });
+});
+
+export const bulk = asyncHandler(async (req, res) => {
+  res.status(200).json({ success: true, data: await service.bulkEmployees(req.user, parseBody(bulkEmployeesSchema, req.body)) });
+});
+
+export const correctAssignment = asyncHandler(async (req, res) => {
+  res.status(200).json({ success: true, data: await service.correctAssignment(req.user, req.params.id, req.params.assignmentId, parseBody(correctAssignmentSchema, req.body)) });
+});
+export const reverseTransfer = asyncHandler(async (req, res) => {
+  res.status(200).json({ success: true, data: await service.reverseTransfer(req.user, req.params.id, req.params.assignmentId, parseBody(reverseTransferSchema, req.body)) });
 });
 
 export const transfer = asyncHandler(async (req, res) => {

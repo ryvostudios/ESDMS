@@ -53,6 +53,7 @@ statusRouter.post("/accrual/run", reply((req) => service.runAccrualFor(req.user,
 // /api/v1/rotation — HR workspace.
 const workspaceRouter = Router();
 workspaceRouter.use(authenticate, requirePasswordChanged);
+workspaceRouter.post("/adjustments/bulk", requirePermission("rotation.adjust"), reply((req) => service.bulkAdjust(req.user, req.body)));
 workspaceRouter.param("lotId", validateUuidParam("lotId"));
 workspaceRouter.get("/balances", requirePermission("rotation.view"), reply((req) => service.balances(req.user, req.query)));
 workspaceRouter.post("/lots/:lotId/resolve", requirePermission("rotation.adjust"), reply((req) => service.resolveReconciliation(req.user, req.params.lotId, req.body)));

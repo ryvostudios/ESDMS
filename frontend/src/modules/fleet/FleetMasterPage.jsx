@@ -11,6 +11,7 @@ import { useAuth } from "../../core/auth/AuthContext.jsx";
 import { apiErrorMessage } from "../../shared/utilities/api-error-message.js";
 import { DRIVER_CONFIG, VEHICLE_CONFIG } from "./fleet-configs.js";
 import styles from "./FleetMasterPage.module.css";
+import { useOptionList } from "../../shared/options/useOptionList.js";
 
 // One page component drives both Driver and Vehicle. They are the same
 // screen — a searchable site-scoped master list with add/edit and a
@@ -62,17 +63,11 @@ function FleetDialog({ config, row, onClose, onSaved }) {
         {config.fields.map((field) => (
           <FormField key={field.name} label={field.label} htmlFor={`fleet-${field.name}`} required={field.required}>
             {field.type === "select" ? (
-              <Select
-                id={`fleet-${field.name}`}
+              <OptionSelect
+                field={field}
                 value={values[field.name] || field.options[0]}
-                onChange={(event) => setValues({ ...values, [field.name]: event.target.value })}
-              >
-                {field.options.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </Select>
+                onChange={(value) => setValues({ ...values, [field.name]: value })}
+              />
             ) : field.type === "textarea" ? (
               <Textarea
                 id={`fleet-${field.name}`}
@@ -288,3 +283,15 @@ export function FleetMasterPage({ config }) {
 
 export const DriversPage = () => <FleetMasterPage config={DRIVER_CONFIG} />;
 export const VehiclesPage = () => <FleetMasterPage config={VEHICLE_CONFIG} />;
+
+// V2.1 Phase C: driver and vehicle types come from the configurable lists.
+function OptionSelect({ field, value, onChange }) {
+  const { options } = useOptionList(field.optionList, field.options, value);
+  return (
+    <Select id={`fleet-${field.name}`} value={value} onChange={(event) => onChange(event.target.value)}>
+      {options.map((option) => (
+        <option key={option.code} value={option.code}>{option.label}</option>
+      ))}
+    </Select>
+  );
+}

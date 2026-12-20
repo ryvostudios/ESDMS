@@ -8,3 +8,4 @@ export const listReceipts = (filters) => apiClient.get(`/receiving/receipts${bui
 export const getReceipt = (id) => apiClient.get(`/receiving/receipts/${id}`);
 export const acknowledgeHandover = (id) => apiClient.post(`/receiving/receipts/${id}/handover`, {});
 export const confirmReceipt = (id) => apiClient.post(`/receiving/receipts/${id}/confirm`, {});
+export const voidReceipt = (id, reason) => apiClient.post(`/receiving/receipts/${id}/void`, { reason });

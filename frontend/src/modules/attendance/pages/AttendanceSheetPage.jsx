@@ -5,6 +5,7 @@ import { API_BASE_URL } from "../../../core/config/env.js";
 import { Button } from "../../../shared/components/Button.jsx";
 import { Dialog } from "../../../shared/components/Dialog.jsx";
 import { ConfirmActionDialog } from "../../../shared/components/ConfirmActionDialog.jsx";
+import { ReasonActionDialog } from "../../../shared/components/ReasonActionDialog.jsx";
 import { Input, Select } from "../../../shared/components/FormField.jsx";
 import { Pagination } from "../../../shared/components/Pagination.jsx";
 import { SearchField } from "../../../shared/components/SearchField.jsx";
@@ -45,6 +46,7 @@ export function AttendanceSheetPage() {
   const [reloadKey, setReloadKey] = useState(0);
   // In-app confirmations (never the browser's blocking window.confirm).
   const [confirmAction, setConfirmAction] = useState(null);
+  const [reopenOpen, setReopenOpen] = useState(false);
   const unsaved = Object.keys(changes).length;
 
   useEffect(() => {
@@ -205,7 +207,22 @@ export function AttendanceSheetPage() {
 
       {data.holiday && <p className={styles.notice} role="status">Public holiday: {data.holiday.name}</p>}
       {data.leaveInformation === "unavailable" && <p className={styles.notice} role="status">Leave information is unavailable while the Leave module is turned off.</p>}
-      {finalized && <p className={styles.notice} role="status">This day is finalized. Changes now go through corrections{data.locked ? " — and this date is outside the correction window" : ""}.</p>}
+      {finalized && <p className={styles.notice} role="status">This day is finalized. Changes now go through corrections{data.locked ? " — and this date is outside the correction window" : ""}.
+        {hasPermission("attendance.reopen") && <>{" "}<Button variant="secondary" onClick={() => setReopenOpen(true)}>Reopen day</Button></>}</p>}
+      <ReasonActionDialog
+        open={reopenOpen}
+        onClose={() => setReopenOpen(false)}
+        title="Reopen this day?"
+        message="The day returns to draft so it can be corrected, then it must be finalized again. Until then it does not count toward rotation or reports. The reason and your name are recorded."
+        confirmLabel="Reopen day"
+        minLength={5}
+        onConfirm={async (reason) => {
+          await attendanceApi.reopen({ siteId, date, revision: data.session.revision, reason });
+          setReopenOpen(false);
+          setMessage({ tone: "success", text: "Day reopened. Correct it, then review and finalize again." });
+          setReloadKey((k) => k + 1);
+        }}
+      />
       {!data.rows.length && <p className={styles.empty}>Nobody is enrolled in on-site attendance at this site on this date. HR enrolls employees in Attendance settings.</p>}
       {message && <p className={message.tone === "error" ? styles.error : styles.success} role={message.tone === "error" ? "alert" : "status"}>{message.text}</p>}
 
