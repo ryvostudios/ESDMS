@@ -231,3 +231,21 @@ test("leave purge keeps approved leave whose balance ledger still refers to it",
   assert.equal(await count("leave_requests", "id = $1", [rejected]), 0);
   assert.equal(await count("leave_requests", "id = $1", [approved]), 1);
 });
+
+test("gate-pass purge removes passes whose photos refer back to their own files (reference cycle)", async () => {
+  await clearProtected(); await policies(1);
+  const dept = (await one("SELECT id FROM departments WHERE site_id = $1 LIMIT 1", [site])).id;
+  const pass = (await one(`INSERT INTO gate_passes (gate_pass_number, issuing_department_id, requested_by, destination, driver_name, driver_phone, vehicle_registration, purpose, created_by_user_id, site_id, status, cancelled_by_user_id, cancelled_at, cancellation_reason)
+    VALUES ($1,$2,'Req','Dest','Driver','0300','LEA-1',(SELECT code FROM gate_pass_purposes LIMIT 1),$3,$4,'CANCELLED',$3,now(),'Synthetic') RETURNING id`, [`GP-DM-${Date.now()}`, dept, hrId, site])).id;
+  const file = (await one("INSERT INTO gate_pass_files (gate_pass_id, file_type, storage_key, mime_type, size_bytes, checksum_sha256, created_by_user_id) VALUES ($1,'DEPARTURE_PHOTO','gp/dm-test.jpg','image/jpeg',10,repeat('a',64),$2) RETURNING id", [pass, hrId])).id;
+  await q("ALTER TABLE gate_passes DISABLE TRIGGER USER");
+  await q("UPDATE gate_passes SET departure_photo_file_id = $2, created_at = now() - interval '2 years', updated_at = now() - interval '2 years' WHERE id = $1", [pass, file]);
+  await q("ALTER TABLE gate_passes ENABLE TRIGGER USER");
+  await backup();
+  const op = await prepare("RETENTION_PURGE", { recordType: "GATE_PASS" });
+  assert.deepEqual(op.plan.roots, [pass], blockers(op.plan));
+  const result = await execute(op.id);
+  assert.equal(result.filesToRemove, 1, "the photo file is queued for storage removal");
+  assert.equal(await count("gate_passes", "id = $1", [pass]), 0);
+  assert.equal(await count("gate_pass_files", "id = $1", [file]), 0);
+});

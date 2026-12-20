@@ -585,6 +585,18 @@ export async function up(pgm) {
          WHERE fulfilled_document_id IN (SELECT id FROM employee_documents WHERE (ty = 'EMPLOYEE_DOCUMENT' AND id = ANY(ids)) OR (ty = 'EMPLOYEE_RECORD' AND employee_id = ANY(ids)));
         FOR g IN SELECT * FROM dset_purge_graph(ty) LOOP
           IF NOT (g.tbl = ANY(touched)) THEN EXECUTE format('ALTER TABLE public.%I DISABLE TRIGGER USER', g.tbl); touched := touched || g.tbl; END IF;
+        END LOOP;
+        -- Break reference cycles inside the purge (for example a gate pass that
+        -- points at its own departure photo): clear nullable references
+        -- between purged tables, on rows that are about to be deleted.
+        FOR fk IN SELECT c.conrelid::regclass::text AS child, a.attname AS col, x.pair_sql
+                    FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+                    JOIN dset_purge_graph(ty) x ON x.tbl = c.conrelid::regclass::text
+                   WHERE c.contype = 'f' AND NOT a.attnotnull AND c.connamespace = 'public'::regnamespace
+                     AND c.confrelid::regclass::text IN (SELECT y.tbl FROM dset_purge_graph(ty) y) LOOP
+          EXECUTE format('UPDATE public.%I x SET %I = NULL WHERE x.%I IS NOT NULL AND x.ctid IN (SELECT p.rid FROM (%s) p(root, rid))', fk.child, fk.col, fk.col, fk.pair_sql) USING ids;
+        END LOOP;
+        FOR g IN SELECT * FROM dset_purge_graph(ty) LOOP
           EXECUTE format('SELECT md5(coalesce(string_agg(x::text, ''|'' ORDER BY x::text), '''')) FROM public.%I x WHERE x.ctid IN (SELECT p.rid FROM (%s) p(root, rid))', g.tbl, g.pair_sql)
             INTO digest USING ids;
           EXECUTE format('DELETE FROM public.%I x WHERE x.ctid IN (SELECT p.rid FROM (%s) p(root, rid))', g.tbl, g.pair_sql) USING ids;
